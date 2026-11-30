@@ -18,7 +18,7 @@ const STAGE_NAME = { first: 'First Charleston', second: 'Second Charleston', cou
 const exps = (p) => p.exposures.map((e) => ({ t: e.t, n: e.n }));
 
 export function createAmericanTable(d) {
-  const { $, el, btn, sleep, fmt, signed, tileEl, openSheet, callout, settings, ui } = d;
+  const { $, el, btn, sleep, fmt, signed, tileEl, openSheet, sheetHead, callout, settings, ui } = d;
   const amTile = (id, opts = {}) => tileEl(id, { ...opts, am: true });
   const typeId = (t) => (t === 34 ? 136 : t === 35 ? 144 : t * 4 + 1);
   const typeTile = (t, opts) => amTile(typeId(t), opts);
@@ -175,6 +175,7 @@ export function createAmericanTable(d) {
     $('#wallLeft').textContent = H.wall.length;
     $('#centerRound').textContent = H.charleston ? `Pass ${DIR_NAME[H.charleston.dir]}` : H.phase === 'charleston' ? 'Charleston' : `Hand ${g.handNo + 1}`;
     $('#centerWall').textContent = H.charleston ? STAGE_NAME[H.charleston.stage] : `${H.wall.length} left`;
+    $('#centerCount').textContent = H.phase === 'play' ? `${seats[g.dealer].name} dealt` : '';
     $('.bar-dora small').textContent = g.card.name;
     const dr = $('#doraRow');
     dr.innerHTML = '';
@@ -534,14 +535,16 @@ export function createAmericanTable(d) {
     return span;
   }
 
-  function cardSheet(cardId) {
+  // back: where the ← arrow goes (the Cards list); without it the sheet just closes.
+  function cardSheet(cardId, back = null) {
     const g = game();
     const card = g && g.h ? g.card : cardById(cardId || settings.amCard);
     const cc = compileCard(card);
     let pause = null;
     if (g && g.h && d.pauseFor) pause = d.pauseFor();
     return openSheet((box, done) => {
-      box.appendChild(el('h2', '', card.name));
+      const close = () => { done(); if (pause) pause(); };
+      sheetHead(box, card.name, { back: back && (() => { done(); back(); }), close });
       const sum = summary(getRecord(), cc);
       box.appendChild(progressEl(sum));
       box.appendChild(el('p', 'sub', 'Colours mark suits, not particular ones: two groups in the same colour share a suit, different colours are different suits. 0 is the Soap (White dragon); D is the dragon of that group’s suit (Craks Red, Bams Green, Dots Soap). X: you may expose sets. C: concealed. Jokers fill sets of three or more, never pairs or singles.'));
@@ -569,9 +572,6 @@ export function createAmericanTable(d) {
         row.appendChild(targetRow(tg, b ? c : null, b ? ex : [], 'tg-row card-tiles'));
         box.appendChild(row);
       }
-      const btns = el('div', 'sheet-btns');
-      btns.appendChild(btn('Close', 'big', () => { done(); if (pause) pause(); }));
-      box.appendChild(btns);
     });
   }
 
@@ -657,9 +657,9 @@ export function createAmericanTable(d) {
       right = fmt(w.points);
     }
     const my = h.deltas[0];
-    li.appendChild(el('div', 'hl-head', `<span><b>Hand ${h.handNo + 1}</b> · ${title}</span><span>${right ? right + ' · ' : ''}<span class="${my > 0 ? 'pos' : my < 0 ? 'neg' : ''}">you ${signed(my)}</span></span>`));
+    li.appendChild(el('div', 'hl-head', `<span><b>Hand ${h.handNo + 1}</b> ${title}</span><span class="${my > 0 ? 'pos' : my < 0 ? 'neg' : 'meta'}">${signed(my)}</span>`));
     if (w) {
-      li.appendChild(el('div', 'yk', `${w.section}: ${w.handText} · ${w.base}${w.jokerless ? ' · jokerless ×2' : ''}`));
+      li.appendChild(el('div', 'yk', `<b>${right}</b> · ${w.section}: ${w.handText} · ${w.base}${w.jokerless ? ' · jokerless ×2' : ''}`));
       li.appendChild(winHandRow(w));
     }
     return li;
@@ -692,5 +692,5 @@ export function createAmericanTable(d) {
     <table class="yaku-table">${personas.map((p) => `<tr><td>${p.emoji} <b>${p.name}</b> · ${p.style}<small>${p.amBlurb}</small></td><td></td></tr>`).join('')}</table>`;
   }
 
-  return { human, botAgent, onEvent, render, cardSheet, cardProgressEl, historyItem, winHandRow, rulesHtml, handText, focusHands, focusInfo };
+  return { human, botAgent, onEvent, render, exposureEl, cardSheet, cardProgressEl, historyItem, winHandRow, rulesHtml, handText, focusHands, focusInfo };
 }

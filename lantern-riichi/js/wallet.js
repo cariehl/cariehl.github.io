@@ -13,7 +13,8 @@ export const STAKES = [
 ];
 export const stakeById = (id) => STAKES.find((s) => s.id === id) || STAKES[1];
 
-export const LOAN = { amount: 5000, interest: 0.1, maxDebt: 22000, autoRepay: 0.5 };
+// You can have up to maxBorrow coins on loan at once (what you owe, less the interest).
+export const LOAN = { amount: 5000, interest: 0.1, maxBorrow: 20000, autoRepay: 0.5 };
 
 // Cosmetics. `vars` are CSS custom properties set on the page; avatars change your emoji.
 export const COSMETICS = [
@@ -75,16 +76,22 @@ export function settleGame(w, stake, points) {
   return { stake: stake.id, buyIn: stake.buyIn, payout, profit, repaid };
 }
 
+// Coins still on loan: the debt without its interest.
+export const onLoan = (w) => Math.ceil(w.debt / (1 + LOAN.interest));
+// The next loan: a full LOAN.amount, or whatever is left under the limit.
+export const nextLoan = (w) => Math.max(0, Math.min(LOAN.amount, LOAN.maxBorrow - onLoan(w)));
+
 export function canBorrow(w) {
-  return w.debt + Math.round(LOAN.amount * (1 + LOAN.interest)) <= LOAN.maxDebt;
+  return nextLoan(w) > 0;
 }
 
 export function borrow(w) {
-  if (!canBorrow(w)) return false;
-  w.coins += LOAN.amount;
-  w.debt += Math.round(LOAN.amount * (1 + LOAN.interest));
+  const a = nextLoan(w);
+  if (!a) return false;
+  w.coins += a;
+  w.debt += Math.round(a * (1 + LOAN.interest));
   w.loans++;
-  return true;
+  return a;
 }
 
 export function repay(w, amount) {
@@ -94,10 +101,13 @@ export function repay(w, amount) {
   return a;
 }
 
-// Last resort when you can't afford any table and the bank won't lend: start over.
-export function declareBankruptcy(w) {
-  w.coins = Math.round(START_COINS / 2);
+// Start over: starting coins and no debt, but every cosmetic bought is lost.
+export function goBankrupt(w) {
+  const fresh = newWallet();
+  w.coins = fresh.coins;
   w.debt = 0;
+  w.owned = fresh.owned;
+  w.equipped = fresh.equipped;
   w.bankruptcies++;
 }
 

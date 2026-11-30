@@ -15,42 +15,40 @@
   <div class="menu-card">
     <div class="lanterns" aria-hidden="true"><span>🏮</span><span>🏮</span><span>🏮</span></div>
     <h1>Lantern Mahjong</h1>
-    <p class="lede" id="lede">Four-player riichi mahjong at a late-night table. Pick three opponents; each one plays its own way.</p>
+
+    <h2>Game Style</h2>
+    <div class="seg" id="modeSeg">
+      <button data-v="riichi">Riichi <small>Japanese rules</small></button>
+      <button data-v="american">American <small id="amSub">Lantern card 2026</small></button>
+    </div>
 
     <div class="wallet">
       <span class="av" id="walletAv">🙂</span>
       <span class="wallet-txt"><b id="walletCoins">🪙 10,000</b><small id="walletDebt">No debt</small></span>
       <button class="btn ghost small" id="bankBtn">Bank</button>
-      <button class="btn ghost small" id="shopBtn">Shop</button>
+      <button class="btn ghost small" id="shopBtn">Customize</button>
     </div>
 
-    <h2>Game</h2>
-    <div class="seg" id="modeSeg">
-      <button data-v="riichi">Riichi <small>Japanese rules, 136 tiles</small></button>
-      <button data-v="american">American <small id="amSub">2026 card, jokers, Charleston</small></button>
-    </div>
+    <h2>Opponents <button class="link-btn" id="oppEdit">Edit</button></h2>
+    <div id="oppRow" class="opp-row"></div>
 
-    <h2>Opponents <small id="pickCount">3 of 3</small></h2>
-    <div id="personaGrid" class="persona-grid"></div>
-    <div class="row-btns"><button class="btn ghost small" id="randomBtn">Random three</button></div>
-
-    <h2>Length</h2>
+    <h2>Game Length</h2>
     <div class="seg" id="lengthSeg">
       <button data-v="east"><span class="len-name">East round</span> <small class="len-sub">4+ hands</small></button>
       <button data-v="south"><span class="len-name">Half game</span> <small class="len-sub">East + South</small></button>
     </div>
 
-    <h2>Table</h2>
+    <h2>Table <small id="stakeNote"></small></h2>
     <div class="seg stakes" id="stakeSeg"></div>
     <p class="short-note" id="shortNote" hidden></p>
 
     <div class="menu-btns">
       <button class="btn big" id="startBtn">Sit down</button>
-      <button class="btn big ghost" id="continueBtn" hidden>Continue game</button>
+      <button class="btn big ghost" id="continueBtn" hidden>Continue<small>Your saved game</small></button>
     </div>
-    <div class="row-btns">
-      <button class="btn ghost" id="historyBtn">Game history</button>
-      <button class="btn ghost" id="rulesBtn">Rules &amp; yaku</button>
+    <div class="menu-links">
+      <button class="btn ghost" id="historyBtn">History</button>
+      <button class="btn ghost" id="rulesBtn">Rules</button>
       <button class="btn ghost" id="cardBtn" hidden>Cards</button>
       <button class="btn ghost" id="settingsBtn">Settings</button>
     </div>
@@ -59,24 +57,26 @@
 
 <div id="game" class="screen" hidden>
   <header id="bar">
-    <button class="icon-btn" id="pauseBtn" aria-label="Menu">☰</button>
+    <button class="icon-btn" id="pauseBtn" aria-label="Settings and menu" title="Settings and menu">⚙</button>
     <div class="bar-round"><b id="roundName">East 1</b><small id="roundSub">0 honba</small></div>
     <div class="bar-dora"><small>Dora</small><div id="doraRow" class="tiles"></div></div>
     <div class="bar-wall"><b id="wallLeft">70</b><small>left</small></div>
     <button class="icon-btn" id="focusBtn" aria-label="Focus mode" title="Focus mode: big hand, closest hands, tiles left">◎</button>
   </header>
+  <button class="icon-btn" id="cardFab" aria-label="Your card" title="Your card">Card</button>
   <div id="opps">
     <div class="plate" data-rel="3"></div>
     <div class="plate" data-rel="2"></div>
     <div class="plate" data-rel="1"></div>
   </div>
   <div id="tableWrap">
+    <div id="tableDora"><small>Dora</small><div class="tiles" id="tableDoraRow"></div></div>
     <div id="table">
       <div class="layer" data-rel="0"><div class="river"></div><div class="melds"></div><div class="seatinfo"></div><div class="stick"></div></div>
       <div class="layer" data-rel="1"><div class="river"></div><div class="melds"></div><div class="seatinfo"></div><div class="stick"></div></div>
       <div class="layer" data-rel="2"><div class="river"></div><div class="melds"></div><div class="seatinfo"></div><div class="stick"></div></div>
       <div class="layer" data-rel="3"><div class="river"></div><div class="melds"></div><div class="seatinfo"></div><div class="stick"></div></div>
-      <div id="center"><b id="centerRound">East 1</b><small id="centerWall">70 left</small></div>
+      <div id="center" role="button" tabindex="0" aria-label="Show opponents"><b id="centerRound">East 1</b><small id="centerWall">70 left</small><small id="centerCount"></small></div>
       <div id="callout" hidden></div>
     </div>
   </div>
@@ -92,8 +92,13 @@
 </div>
 
 <div id="history" class="screen" hidden>
-  <header class="page-bar"><button class="icon-btn" id="historyBack" aria-label="Back">←</button><h1>Game history</h1><span></span></header>
+  <header class="page-bar"><button class="icon-btn" id="historyBack" aria-label="Back">←</button><h1>Game History</h1><span></span></header>
   <div id="historyBody" class="page-body"></div>
+</div>
+
+<div id="replay" class="screen" hidden>
+  <header class="page-bar"><button class="icon-btn" id="replayBack" aria-label="Back">←</button><h1 id="replayTitle">Replay</h1><span></span></header>
+  <div id="replayBody" class="replay-body"></div>
 </div>
 
 <div id="rules" class="screen" hidden>
@@ -102,6 +107,7 @@
 </div>
 
 <div id="sheet" hidden><div class="sheet-card" id="sheetCard"></div></div>
+<div id="ask" hidden><div class="sheet-card ask-card" id="askCard" role="alertdialog"></div></div>
 
 <script type="module" src="js/ui.js"></script>
 </body>

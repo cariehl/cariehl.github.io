@@ -576,6 +576,8 @@ export class Game {
     const P = this.h ? this.h.players : [];
     record.riichi = [0, 1, 2, 3].filter((s) => P[s] && P[s].riichi);
     record.open = [0, 1, 2, 3].filter((s) => P[s] && P[s].melds.some((m) => m.kind !== 'ankan'));
+    // the whole indicator set, flipped and not, for the result sheet
+    if (this.h) record.indicators = { dora: this.h.doraInd.slice(), ura: this.h.uraInd.slice(), shown: this.h.doraShown };
     this.log.push(record);
     this.handNo++;
     const wasDealer = this.dealer;

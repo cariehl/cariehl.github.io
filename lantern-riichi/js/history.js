@@ -2,6 +2,9 @@
 
 const KEY = 'lantern-riichi.history.v1';
 const MAX = 200;
+// Hand replays (a few KB a game) are kept for the newest REPLAY_GAMES games and for every
+// starred game; older unstarred games lose theirs. Starred games are never trimmed away.
+export const REPLAY_GAMES = 25;
 
 export function loadHistory() {
   try {
@@ -12,14 +15,41 @@ export function loadHistory() {
   }
 }
 
+const noReplays = (g) => { const { replays, ...rest } = g; return rest; };
+
+// What gets stored: at most MAX games plus any older starred ones, replays trimmed as above.
+export function trimHistory(list) {
+  return list
+    .filter((g, i) => i < MAX || g.starred)
+    .map((g, i) => (i >= REPLAY_GAMES && !g.starred && g.replays ? noReplays(g) : g));
+}
+
 function saveHistory(list) {
+  list = trimHistory(list);
   try {
-    localStorage.setItem(KEY, JSON.stringify(list.slice(0, MAX)));
+    localStorage.setItem(KEY, JSON.stringify(list));
   } catch {
-    // full: drop hand details from the oldest games and try again
-    const slim = list.slice(0, MAX).map((g, i) => (i > 20 ? { ...g, hands: [] } : g));
+    // full: drop unstarred replays, then hand details of older unstarred games, and try again
+    const slim = list.map((g, i) => (g.starred ? g : i > 20 ? { ...noReplays(g), hands: [] } : i > 5 ? noReplays(g) : g));
     try { localStorage.setItem(KEY, JSON.stringify(slim)); } catch { /* give up */ }
   }
+}
+
+// Star or unstar a game. Returns the game as stored.
+export function setStarred(id, on) {
+  const list = loadHistory();
+  const g = list.find((x) => x.id === id);
+  if (!g) return null;
+  if (on) g.starred = true; else delete g.starred;
+  saveHistory(list);
+  return loadHistory().find((x) => x.id === id) || null;
+}
+
+// Would unstarring this game delete its replays?
+export function losesReplays(id) {
+  const list = loadHistory();
+  const i = list.findIndex((x) => x.id === id);
+  return i >= REPLAY_GAMES && !!(list[i].replays && list[i].replays.some(Boolean));
 }
 
 export function addGame(record) {
@@ -32,7 +62,9 @@ export function deleteGame(id) {
   saveHistory(loadHistory().filter((g) => g.id !== id));
 }
 
-export function clearHistory() {
+// Delete every game, or only the ones `which` picks.
+export function clearHistory(which = null) {
+  if (which) { saveHistory(loadHistory().filter((g) => !which(g))); return; }
   try { localStorage.removeItem(KEY); } catch { /* ignore */ }
 }
 
@@ -40,7 +72,8 @@ export function clearHistory() {
 export const modeOf = (g) => (g.mode === 'american' ? 'american' : 'riichi');
 
 // Build the stored record from a finished game. seats[0] is the human.
-export function makeRecord(game, seats) {
+// replays: one per hand of game.result.log, from js/replay.js's recorder (null where missing).
+export function makeRecord(game, seats, replays = null) {
   const r = game.result;
   return {
     id: `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`,
@@ -51,6 +84,7 @@ export function makeRecord(game, seats) {
     firstDealer: r.firstDealer,
     final: r.final,
     hands: r.log,
+    ...(replays && replays.some(Boolean) ? { replays: r.log.map((_, i) => replays[i] || null) } : {}),
   };
 }
 

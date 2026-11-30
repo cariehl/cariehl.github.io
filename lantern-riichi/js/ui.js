@@ -6,14 +6,16 @@ import { waitsOf, shanten } from './shanten.js';
 import { scoreWin } from './score.js';
 import { Game, roundName, RULES } from './game.js';
 import { PERSONAS, personaById, botTurn, botReaction } from './bots.js';
-import { loadHistory, addGame, makeRecord, stats, deleteGame, clearHistory, modeOf } from './history.js';
+import { loadHistory, addGame, makeRecord, stats, deleteGame, clearHistory, modeOf, setStarred, losesReplays, REPLAY_GAMES } from './history.js';
 import * as W from './wallet.js';
-import { amType, amTileName, amTileLongName } from './american/tiles.js';
+import { amType, amTileName, amTileLongName, amSort } from './american/tiles.js';
 import { AmericanGame } from './american/game.js';
 import { createAmericanTable } from './american/table.js';
 import { createFocus, LAYOUTS } from './focus.js';
 import { setCustomCards, allCards, cardById } from './american/card.js';
 import { loadCustomCards, saveCustomCards, parseCardText, cardToText, TEMPLATE } from './american/custom.js';
+import { createRecorder } from './replay.js';
+import { createReplayView } from './replay-view.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, cls, html) => {
@@ -67,9 +69,16 @@ function applyLooks() {
 // In portrait the ◎ button floats at the bottom right, within thumb reach, just above
 // whatever is pinned to the bottom of the screen (the hand and its buttons, or focus mode's tabs).
 const PORTRAIT = '(max-aspect-ratio: 1/1)';
+// In landscape, at the table, ⚙ and ◎ sit either side of your hand (--hand-mid: from the
+// bottom of the screen to the middle of the hand).
 function placeFocusBtn() {
   const g = document.getElementById('game');
-  if (!g || !matchMedia(PORTRAIT).matches) return;
+  if (!g) return;
+  if (!matchMedia(PORTRAIT).matches) {
+    const r = document.getElementById('hand').getBoundingClientRect();
+    if (r.height) g.style.setProperty('--hand-mid', `${Math.round(innerHeight - (r.top + r.height / 2))}px`);
+    return;
+  }
   const top = (s) => { const e = document.querySelector(s); const r = e && e.getBoundingClientRect(); return r && r.height ? r.top : Infinity; };
   let t = innerHeight;
   if (!settings.focus) t = Math.min(top('#dock'), top('#actions'), top('#waits'));
@@ -80,7 +89,7 @@ addEventListener('resize', placeFocusBtn);
 matchMedia(PORTRAIT).addEventListener('change', placeFocusBtn);
 if (window.ResizeObserver) {
   const ro = new ResizeObserver(placeFocusBtn);
-  for (const s of ['#dock', '#actions', '#waits', '#focus .fx-head']) { const e = document.querySelector(s); if (e) ro.observe(e); }
+  for (const s of ['#dock', '#hand', '#actions', '#waits', '#focus .fx-head']) { const e = document.querySelector(s); if (e) ro.observe(e); }
 }
 function myAvatar() {
   return W.cosmeticById(wallet.equipped.avatar) || W.cosmeticById('av-smile');
@@ -160,47 +169,37 @@ const isAm = () => settings.mode === 'american';
 function renderMenu() {
   const am = isAm();
   for (const b of document.querySelectorAll('#modeSeg button')) b.classList.toggle('on', b.dataset.v === settings.mode);
-  const amCard = cardById(settings.amCard);
-  $('#amSub').textContent = `${amCard.name}, jokers, Charleston`;
-  $('#lede').textContent = am
-    ? `American mahjong against ${amCard.custom ? 'your card' : 'the 2026 card'}: Charleston, jokers and exposures. Pick three opponents; each one plays its own way.`
-    : 'Four-player riichi mahjong at a late-night table. Pick three opponents; each one plays its own way.';
+  $('#amSub').textContent = cardById(settings.amCard).name;
   const lens = am ? [['Short game', '4 hands'], ['Long game', '8 hands']] : [['East round', '4+ hands'], ['Half game', 'East + South']];
   document.querySelectorAll('#lengthSeg button').forEach((b, i) => { $('.len-name', b).textContent = lens[i][0]; $('.len-sub', b).textContent = lens[i][1]; });
-  $('#rulesBtn').textContent = am ? 'Rules' : 'Rules & yaku';
   $('#cardBtn').hidden = !am;
-  const grid = $('#personaGrid');
-  grid.innerHTML = '';
-  for (const p of PERSONAS) {
-    const b = el('button', 'persona' + (settings.opponents.includes(p.id) ? ' on' : ''));
-    b.innerHTML = `<span class="av" style="--c:${p.color}">${p.emoji}</span><b>${p.name}</b><span class="style">${p.style}</span><p>${am ? p.amBlurb : p.blurb}</p>`;
-    b.onclick = () => {
-      const o = settings.opponents;
-      if (o.includes(p.id)) settings.opponents = o.filter((x) => x !== p.id);
-      else { o.push(p.id); if (o.length > 3) o.shift(); }
-      saveSettings();
-      renderMenu();
-    };
-    grid.appendChild(b);
+  // the three chosen opponents; the full list with descriptions is behind Edit
+  const row = $('#oppRow');
+  row.innerHTML = '';
+  for (let i = 0; i < 3; i++) {
+    const p = personaById(settings.opponents[i]);
+    const b = el('button', 'opp-chip' + (p ? '' : ' empty'));
+    b.innerHTML = p ? `<span class="av" style="--c:${p.color}">${p.emoji}</span><b>${p.name}</b><small>${p.style}</small>` : '<span class="av">+</span><b>Pick one</b>';
+    b.onclick = () => opponentsSheet();
+    row.appendChild(b);
   }
-  $('#pickCount').textContent = `${settings.opponents.length} of 3`;
-  $('#startBtn').disabled = settings.opponents.length !== 3;
-  $('#startBtn').style.opacity = settings.opponents.length === 3 ? 1 : 0.5;
   for (const b of document.querySelectorAll('#lengthSeg button')) b.classList.toggle('on', b.dataset.v === settings.length);
   $('#continueBtn').hidden = !readJSON(SAVE_KEY);
   const stakeBox = $('#stakeSeg');
   stakeBox.innerHTML = '';
   for (const st of W.STAKES) {
-    const b = el('button', st.id === settings.stake ? 'on' : '', `${st.name}<small>${st.blurb}</small>`);
+    const b = el('button', st.id === settings.stake ? 'on' : '', `${st.name.replace(' stakes', '')}<small>${st.buyIn ? fmt(st.buyIn) : 'Free'}</small>`);
+    b.title = st.blurb;
     if (!W.canAfford(wallet, st)) b.classList.add('short');
     b.onclick = () => { settings.stake = st.id; saveSettings(); renderMenu(); };
     stakeBox.appendChild(b);
   }
   const stake = W.stakeById(settings.stake);
+  $('#stakeNote').textContent = stake.blurb;
   const ok = settings.opponents.length === 3 && W.canAfford(wallet, stake);
   $('#startBtn').disabled = !ok;
   $('#startBtn').style.opacity = ok ? 1 : 0.5;
-  $('#startBtn').textContent = stake.buyIn ? `Sit down · buy in ${fmt(stake.buyIn)}` : 'Sit down';
+  $('#startBtn').innerHTML = settings.opponents.length !== 3 ? 'Pick three opponents' : `Sit down<small>${stake.buyIn ? `Buy in ${fmt(stake.buyIn)}` : 'Friendly game'}</small>`;
   $('#walletCoins').textContent = coins(wallet.coins);
   $('#walletDebt').textContent = wallet.debt ? `Owes the bank ${fmt(wallet.debt)}` : 'No debt';
   $('#walletDebt').classList.toggle('neg', wallet.debt > 0);
@@ -211,12 +210,43 @@ function renderMenu() {
   $('#walletAv').style.setProperty('--c', av.color);
 }
 
-$('#randomBtn').onclick = () => {
-  const ids = PERSONAS.map((p) => p.id).sort(() => Math.random() - 0.5);
-  settings.opponents = ids.slice(0, 3);
-  saveSettings();
-  renderMenu();
-};
+// Pick three opponents, with each one's description. Picking a fourth drops the oldest pick.
+function opponentsSheet() {
+  return openSheet((card, done) => {
+    const close = () => { done(); renderMenu(); };
+    const draw = () => {
+      const scroll = card.scrollTop;
+      card.innerHTML = '';
+      sheetHead(card, 'Opponents', { close });
+      card.appendChild(el('p', 'sub', `Pick three; each one plays its own way. <b class="pick-count">${settings.opponents.length} of 3</b> chosen.`));
+      const grid = el('div', 'persona-grid');
+      for (const p of PERSONAS) {
+        const b = el('button', 'persona' + (settings.opponents.includes(p.id) ? ' on' : ''));
+        b.innerHTML = `<span class="av" style="--c:${p.color}">${p.emoji}</span><b>${p.name}</b><span class="style">${p.style}</span><p>${isAm() ? p.amBlurb : p.blurb}</p>`;
+        b.onclick = () => {
+          const o = settings.opponents;
+          if (o.includes(p.id)) settings.opponents = o.filter((x) => x !== p.id);
+          else { o.push(p.id); if (o.length > 3) o.shift(); }
+          saveSettings();
+          draw();
+        };
+        grid.appendChild(b);
+      }
+      card.appendChild(grid);
+      const btns = el('div', 'sheet-btns');
+      btns.appendChild(btn('Random three', 'ghost', () => {
+        settings.opponents = PERSONAS.map((p) => p.id).sort(() => Math.random() - 0.5).slice(0, 3);
+        saveSettings();
+        draw();
+      }));
+      card.appendChild(btns);
+      card.scrollTop = scroll;
+    };
+    draw();
+  });
+}
+
+$('#oppEdit').onclick = () => opponentsSheet();
 for (const b of document.querySelectorAll('#modeSeg button')) b.onclick = () => { settings.mode = b.dataset.v; saveSettings(); renderMenu(); };
 $('#cardBtn').onclick = () => cardsSheet();
 $('#focusBtn').onclick = () => setFocus(!settings.focus);
@@ -230,8 +260,8 @@ function storeCustomCards() { saveCustomCards(customCards); setCustomCards(custo
 
 function cardsSheet() {
   return openSheet((box, done) => {
-    box.appendChild(el('h2', '', 'Cards'));
-    box.appendChild(el('p', 'sub', 'Pick the card American games are played against. The official card is published each year by the National Mah Jongg League, which sells it and holds its copyright, so it isn’t included here. If you have this year’s or last year’s card, add it below by typing its hands: it stays in this browser and nowhere else.'));
+    sheetHead(box, 'Cards', { close: () => done() });
+    box.appendChild(el('p', 'sub', 'The American Mah Jongg cards you can play against. Use one of the default Lantern cards, or add your own.'));
     for (const card of allCards()) {
       const row = el('div', 'card-pick' + (card.id === settings.amCard ? ' on' : ''));
       const n = card.sections.reduce((a, sec) => a + sec.hands.length, 0);
@@ -239,11 +269,11 @@ function cardsSheet() {
       pick.onclick = () => { settings.amCard = card.id; saveSettings(); renderMenu(); done(); cardsSheet(); };
       row.appendChild(pick);
       const acts = el('div', 'cp-acts');
-      acts.appendChild(btn('View', 'ghost small', () => { done(); AM.cardSheet(card.id); }));
+      acts.appendChild(btn('View', 'ghost small', () => { done(); AM.cardSheet(card.id, () => cardsSheet()); }));
       if (card.custom) {
         acts.appendChild(btn('Edit', 'ghost small', () => { done(); cardEditor(card); }));
-        acts.appendChild(btn('Delete', 'danger small', () => {
-          if (!confirm(`Delete “${card.name}”? Your record of hands made on it is kept.`)) return;
+        acts.appendChild(btn('Delete', 'danger small', async () => {
+          if (!await ask({ title: `Delete “${card.name}”?`, body: 'Your record of hands made on it is kept.', ok: 'Delete', danger: true })) return;
           customCards = customCards.filter((c) => c.id !== card.id);
           storeCustomCards();
           if (settings.amCard === card.id) { settings.amCard = 'lantern-2026'; saveSettings(); }
@@ -254,8 +284,7 @@ function cardsSheet() {
       box.appendChild(row);
     }
     const btns = el('div', 'sheet-btns');
-    btns.appendChild(btn('Add your card', 'ghost', () => { done(); cardEditor(null); }));
-    btns.appendChild(btn('Done', 'big', () => done()));
+    btns.appendChild(btn('Add your card', '', () => { done(); cardEditor(null); }));
     box.appendChild(btns);
   });
 }
@@ -265,12 +294,18 @@ const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&
 // Type or paste a card, or load a .txt file; the hands are checked as you type.
 function cardEditor(card) {
   return openSheet((box, done) => {
-    box.appendChild(el('h2', '', card ? `Edit ${esc(card.name)}` : 'Add your card'));
+    const back = async () => {
+      if (ta.value !== start && !await ask({ title: 'Discard your changes?', body: 'What you typed here hasn’t been saved.', ok: 'Discard', danger: true })) return;
+      done();
+      cardsSheet();
+    };
+    sheetHead(box, card ? `Edit ${card.name}` : 'Add your card', { back });
     box.appendChild(el('p', 'sub', 'One hand per line, in the card’s own order. Write each group with a suit letter: groups with the same letter share a suit, different letters are different suits (any suits you like), just like the card’s colours. <b>0</b> is Soap (White dragon), <b>D</b> the dragon of the group’s suit, <b>F</b> a flower, <b>N E W S</b> winds. After the hand, separated by <b>|</b>: its value, <b>C</b> if concealed, <b>shift 1</b> for “any consecutive numbers” (<b>shift 2</b> for any even or odd), and a note. Write <b>or</b> between versions of one hand. <b>[Name]</b> starts a section, <b>#</b> names the card.'));
     box.appendChild(el('pre', 'cp-example', esc('# My 2026 card\n[2026]\nFFFF 2026a 222b 222c or FFFF 2026a 555b 555c | 25 | Kongs 2s or 5s\n[Quints]\n11111a 2222b 33333c | 40 | shift 1 | Any 3 consec. nos.\n[Singles and Pairs]\nFF 2026a 2026b 22c 66c | 50 | C')));
     const ta = el('textarea', 'cp-text');
     ta.spellcheck = false;
     ta.value = card ? card.source : TEMPLATE;
+    const start = ta.value;
     box.appendChild(ta);
     const status = el('div', 'cp-status');
     box.appendChild(status);
@@ -292,11 +327,14 @@ function cardEditor(card) {
     box.appendChild(file);
     const btns = el('div', 'sheet-btns');
     btns.appendChild(btn('Load a .txt file', 'ghost', () => file.click()));
-    btns.appendChild(btn('Copy the Lantern card as a start', 'ghost', () => { if (ta.value.trim() && !confirm('Replace what you have typed?')) return; ta.value = cardToText(cardById('lantern-2026')); check(); }));
-    btns.appendChild(btn('Cancel', 'pass', () => { done(); cardsSheet(); }));
-    const save = btn('Save card', 'big', () => {
+    btns.appendChild(btn('Copy the Lantern card as a start', 'ghost', async () => {
+      if (ta.value.trim() && ta.value !== TEMPLATE && !await ask({ title: 'Replace what you typed?', body: 'The Lantern card’s hands take the place of everything in the box.', ok: 'Replace' })) return;
+      ta.value = cardToText(cardById('lantern-2026'));
+      check();
+    }));
+    const save = btn('Save card', 'big', async () => {
       if (!parsed || !parsed.card) return;
-      if (parsed.errors.length && !confirm(`${parsed.errors.length} line${parsed.errors.length === 1 ? '' : 's'} couldn’t be read and will be left out. Save anyway?`)) return;
+      if (parsed.errors.length && !await ask({ title: 'Save anyway?', body: `${parsed.errors.length} line${parsed.errors.length === 1 ? '' : 's'} couldn’t be read and will be left out.`, ok: 'Save' })) return;
       const i = customCards.findIndex((c) => c.id === parsed.card.id);
       if (i >= 0) customCards[i] = parsed.card; else customCards.push(parsed.card);
       storeCustomCards();
@@ -314,7 +352,7 @@ function cardEditor(card) {
 for (const b of document.querySelectorAll('#lengthSeg button')) b.onclick = () => { settings.length = b.dataset.v; saveSettings(); renderMenu(); };
 $('#startBtn').onclick = () => { if (settings.opponents.length === 3) startGame(null); };
 $('#continueBtn').onclick = () => { const s = readJSON(SAVE_KEY); if (s) startGame(s); };
-$('#historyBtn').onclick = () => { renderHistory(); show('history'); };
+$('#historyBtn').onclick = () => { histMode = settings.mode; renderHistory(); show('history'); };
 $('#historyBack').onclick = () => { renderMenu(); show('menu'); };
 $('#rulesBtn').onclick = () => { renderRules(); show('rules'); };
 $('#rulesBack').onclick = () => show('menu');
@@ -326,15 +364,17 @@ function bankSheet() {
   return openSheet((card, done) => {
     const draw = () => {
       card.innerHTML = '';
-      card.appendChild(el('h2', '', 'The bank'));
-      card.appendChild(el('p', 'sub', `Loans come in ${fmt(W.LOAN.amount)} coins, and you pay back ${Math.round(W.LOAN.interest * 100)}% more. Half of any winnings go to the bank while you owe it. You can owe up to ${fmt(W.LOAN.maxDebt)}.`));
+      sheetHead(card, 'The bank', { close: () => { done(); renderMenu(); } });
+      card.appendChild(el('p', 'sub', `Loans come in ${fmt(W.LOAN.amount)} coins, and you pay back ${Math.round(W.LOAN.interest * 100)}% more. Half of any winnings go to the bank while you owe it. You can have up to ${fmt(W.LOAN.maxBorrow)} on loan at once.`));
       const grid = el('div', 'stat-grid');
       grid.appendChild(el('div', 'stat', `<b>${fmt(wallet.coins)}</b><small>coins</small>`));
       grid.appendChild(el('div', 'stat', `<b class="${wallet.debt ? 'neg' : ''}">${fmt(wallet.debt)}</b><small>owed</small>`));
+      grid.appendChild(el('div', 'stat', `<b>${fmt(W.LOAN.maxBorrow - W.onLoan(wallet))}</b><small>left to borrow</small>`));
       card.appendChild(grid);
       const btns = el('div', 'sheet-btns');
-      const b1 = btn(`Borrow ${fmt(W.LOAN.amount)}`, '', () => { W.borrow(wallet); saveWallet(); draw(); });
-      b1.disabled = !W.canBorrow(wallet);
+      const next = W.nextLoan(wallet);
+      const b1 = btn(`Borrow ${fmt(next || W.LOAN.amount)}`, '', () => { W.borrow(wallet); saveWallet(); draw(); });
+      b1.disabled = !next;
       if (b1.disabled) b1.style.opacity = 0.5;
       btns.appendChild(b1);
       const amt = Math.min(wallet.debt, wallet.coins);
@@ -343,14 +383,24 @@ function bankSheet() {
       if (!amt) b2.style.opacity = 0.5;
       btns.appendChild(b2);
       card.appendChild(btns);
-      if (W.isBroke(wallet)) {
-        card.appendChild(el('p', 'sub', `You can't afford any table and the bank won't lend more. Declaring bankruptcy clears your debt and starts you again on ${fmt(Math.round(W.START_COINS / 2))} coins. Your cosmetics stay.`));
-        const b3 = btn('Declare bankruptcy', 'danger', () => { W.declareBankruptcy(wallet); saveWallet(); draw(); });
-        card.appendChild(b3);
-      }
-      const close = el('div', 'sheet-btns');
-      close.appendChild(btn('Done', 'big', () => { done(); renderMenu(); }));
-      card.appendChild(close);
+      card.appendChild(el('h3', 'shop-h', 'Start over'));
+      const bk = el('div', 'bankrupt');
+      bk.appendChild(el('p', 'sub', `Going bankrupt wipes your debt and puts you back on ${fmt(W.START_COINS)} coins, but the bank takes every cosmetic you have bought.`));
+      bk.appendChild(btn('Go bankrupt', 'danger', async () => {
+        const lost = wallet.owned.filter((id) => W.cosmeticById(id)?.price > 0).length;
+        const ok = await ask({
+          title: 'Go bankrupt?',
+          body: `Your debt of ${fmt(wallet.debt)} is cleared and your coins are set to ${fmt(W.START_COINS)}. <b>You lose ${lost ? `all ${lost} cosmetic${lost === 1 ? '' : 's'} you have bought` : 'any cosmetics you have bought'}</b>: tile backs, felt, tile faces and avatar go back to the starting set. This can’t be undone.`,
+          ok: 'Go bankrupt',
+          danger: true,
+        });
+        if (!ok) return;
+        W.goBankrupt(wallet);
+        saveWallet();
+        applyLooks();
+        draw();
+      }));
+      card.appendChild(bk);
     };
     draw();
   });
@@ -361,7 +411,7 @@ function shopSheet() {
     const draw = () => {
       const scroll = card.scrollTop;
       card.innerHTML = '';
-      card.appendChild(el('h2', '', 'Shop'));
+      sheetHead(card, 'Customize', { close: () => { done(); renderMenu(); } });
       card.appendChild(el('p', 'sub', `You have ${coins(wallet.coins)}. Buying something puts it on straight away. Tap anything you own to use it.`));
       for (const [kind, label] of W.KINDS) {
         card.appendChild(el('h3', 'shop-h', label));
@@ -375,8 +425,16 @@ function shopSheet() {
           b.appendChild(el('span', 'pr', on ? 'In use' : owned ? 'Owned' : coins(c.price)));
           b.onclick = () => {
             if (owned) W.equip(wallet, c.id);
-            else if (wallet.coins >= c.price && confirm(`Buy ${c.name} for ${fmt(c.price)} coins?`)) W.buy(wallet, c.id);
-            else return;
+            else if (wallet.coins >= c.price) {
+              ask({ title: `Buy ${c.name}?`, body: `It costs ${coins(c.price)}. You have ${coins(wallet.coins)}.`, ok: 'Buy' }).then((yes) => {
+                if (!yes) return;
+                W.buy(wallet, c.id);
+                saveWallet();
+                applyLooks();
+                draw();
+              });
+              return;
+            } else return;
             saveWallet();
             applyLooks();
             draw();
@@ -385,9 +443,6 @@ function shopSheet() {
         }
         card.appendChild(grid);
       }
-      const close = el('div', 'sheet-btns');
-      close.appendChild(btn('Done', 'big', () => { done(); renderMenu(); }));
-      card.appendChild(close);
       card.scrollTop = scroll;
     };
     draw();
@@ -454,7 +509,7 @@ function botAgent(persona) {
 
 // The American table (js/american/table.js), given what it needs from this page.
 const AM = createAmericanTable({
-  $, el, btn, sleep, fmt, signed, tileEl, openSheet, callout, settings, ui,
+  $, el, btn, sleep, fmt, signed, tileEl, openSheet, sheetHead, callout, settings, ui,
   game: () => game,
   seats: () => seats,
   speed: () => SPEED[settings.speed] || 520,
@@ -475,6 +530,18 @@ const AM = createAmericanTable({
 });
 
 // Focus mode (js/focus.js): a big hand and a panel in place of the table.
+// Replays open from the history page and go back to it where you left it.
+let histScroll = 0;
+const REPLAY = createReplayView({
+  $, el, tileEl, meldEl, exposureEl: (e) => AM.exposureEl(e), show, roundName, signed, fmt, amSort,
+  tileName: (id, am) => (am ? amTileLongName(amType(id)) : tileLongName(typeOf(id))),
+  onBack: () => { show('history'); window.scrollTo(0, histScroll); },
+});
+function openReplay(g, i) {
+  histScroll = window.scrollY;
+  REPLAY.open(g, i);
+}
+
 const FOCUS = createFocus({
   $, el, settings, ui, saveSettings, typeTile,
   game: () => game,
@@ -567,6 +634,7 @@ async function startGame(save) {
   }
   game.opponents = opp;
   game.stake = stake;
+  game.recorder = createRecorder(save && save.replays ? save.replays : []);
   Object.assign(ui, { turn: null, react: null, selected: null, riichiMode: false, reveal: false, pass: null, vote: null, courtesy: null, swapPick: false, fresh: null, amPin: null, lastDiscard: null });
   FOCUS.reset();
   document.body.classList.toggle('american', american);
@@ -587,9 +655,10 @@ async function onEvent(type, d, g) {
   if (g !== game) throw new Quit(); // the player left this game
   await waitUnpaused();
   if (g !== game) throw new Quit();
+  g.recorder.event(type, d, g);
   logEvent(type, d, g);
   if (g.mode === 'american') {
-    if (type === 'handStart') writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id });
+    if (type === 'handStart') writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id, replays: g.recorder.replays });
     if (type === 'gameEnd') await finishGame(d, g);
     else await AM.onEvent(type, d, g);
     if (g !== game) throw new Quit();
@@ -599,7 +668,7 @@ async function onEvent(type, d, g) {
     case 'handStart':
       ui.reveal = false;
       ui.lastDiscard = null;
-      writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id });
+      writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id, replays: g.recorder.replays });
       render();
       await callout(`${roundName(g.round)}${g.honba ? ` · ${g.honba} honba` : ''}`, null, 1000);
       break;
@@ -645,7 +714,7 @@ async function finishGame(d, g) {
   const me = d.final.find((f) => f.seat === 0);
   const money = W.settleGame(wallet, g.stake, me.points);
   saveWallet();
-  const rec = makeRecord(g, seats);
+  const rec = makeRecord(g, seats, g.recorder.replays);
   rec.money = money;
   addGame(rec);
   await endSheet(d, g, money);
@@ -665,6 +734,21 @@ async function callout(text, seat, ms) {
 
 // ---------------------------------------------------------------- table rendering
 
+// Corner labels and Clear tiles read in letters, so the seat winds do too.
+const latinWinds = () => settings.tileStyle === 'labels' || settings.tileStyle === 'clear';
+
+// Opponents' cards are hidden at the table; tapping its centre shows them for 10 seconds.
+let oppsTimer = null;
+function showOpps(on) {
+  clearTimeout(oppsTimer);
+  document.body.classList.toggle('show-opps', on);
+  if (on) oppsTimer = setTimeout(() => showOpps(false), 10000);
+}
+$('#center').addEventListener('click', () => showOpps(!document.body.classList.contains('show-opps')));
+$('#center').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#center').click(); } });
+$('#opps').addEventListener('click', () => showOpps(false));
+$('#cardFab').onclick = () => AM.cardSheet();
+
 function render(fresh = false) {
   if (!game || !game.h) return;
   if (game.mode === 'american') return AM.render(fresh);
@@ -675,10 +759,14 @@ function render(fresh = false) {
   $('#wallLeft').textContent = H.wall.length;
   $('#centerRound').textContent = roundName(g.round);
   $('#centerWall').textContent = `${H.wall.length} left`;
+  $('#centerCount').textContent = `${g.honba} honba · ${g.sticks} riichi`;
   const dr = $('#doraRow');
   dr.innerHTML = '';
   doraTypes = new Set(H.doraInd.slice(0, H.doraShown).map((id) => doraOf(typeOf(id))));
   for (let i = 0; i < 5; i++) dr.appendChild(i < H.doraShown ? tileEl(H.doraInd[i], { dora: false }) : tileEl(null, { back: true }));
+  const cd = $('#tableDoraRow');
+  cd.innerHTML = '';
+  for (let i = 0; i < 5; i++) cd.appendChild(i < H.doraShown ? tileEl(H.doraInd[i], { dora: false }) : tileEl(null, { back: true }));
 
   const turnSeat = currentTurnSeat();
   for (let s = 0; s < 4; s++) {
@@ -697,7 +785,7 @@ function render(fresh = false) {
     for (const m of p.melds.slice().reverse()) melds.appendChild(meldEl(m));
     const info = $('.seatinfo', layer);
     const wind = g.seatWind(s);
-    info.innerHTML = `<span class="wind${wind === 0 ? ' dealer' : ''}">${WIND_KANJI[wind]}</span><b>${fmt(g.scores[s])}</b>`;
+    info.innerHTML = `<span class="wind${wind === 0 ? ' dealer' : ''}${latinWinds() ? ' am' : ''}">${latinWinds() ? 'ESWN'[wind] : WIND_KANJI[wind]}</span><b>${fmt(g.scores[s])}</b>`;
     info.classList.toggle('turn', turnSeat === s);
     const plate = $(`.plate[data-rel="${s}"]`);
     if (plate) {
@@ -934,15 +1022,64 @@ function visibleRemaining(seat, hand) {
 
 // ---------------------------------------------------------------- sheets
 
+// A sheet that calls sheetHead() is a menu panel: tapping outside it (or Escape) does what
+// its back arrow does, or its close button when it has no back arrow. Result sheets have no
+// head and stay open until you press their button.
+let sheetDismiss = null;
 function openSheet(build) {
   return new Promise((resolve) => {
     const card = $('#sheetCard');
     card.innerHTML = '';
     card.scrollTop = 0;
-    build(card, (v) => { $('#sheet').hidden = true; resolve(v); });
+    sheetDismiss = null;
+    build(card, (v) => { $('#sheet').hidden = true; sheetDismiss = null; resolve(v); });
     $('#sheet').hidden = false;
   });
 }
+
+// The one header every menu panel uses: back arrow on the left (when there is somewhere to
+// go back to), a title that stays put while the panel scrolls, and ✕ on the right.
+function sheetHead(card, title, { back = null, close = null } = {}) {
+  const h = el('div', 'sh-head');
+  const b = el('button', 'icon-btn sh-back', '←');
+  b.setAttribute('aria-label', 'Back');
+  if (back) b.onclick = back; else b.style.visibility = 'hidden';
+  h.appendChild(b);
+  h.appendChild(el('h2')).textContent = title;
+  const x = el('button', 'icon-btn sh-close', '✕');
+  x.setAttribute('aria-label', 'Close');
+  if (close) x.onclick = close; else x.style.visibility = 'hidden';
+  h.appendChild(x);
+  card.appendChild(h);
+  sheetDismiss = back || close;
+  return h;
+}
+
+$('#sheet').addEventListener('click', (e) => { if (e.target === e.currentTarget && sheetDismiss && $('#ask').hidden) sheetDismiss(); });
+
+// A small yes/no pop-up above everything else. body may hold HTML.
+let askCancel = null;
+function ask({ title, body = '', ok = 'OK', cancel = 'Cancel', danger = false }) {
+  return new Promise((resolve) => {
+    const box = $('#ask'), card = $('#askCard');
+    card.innerHTML = '';
+    const finish = (v) => { box.hidden = true; askCancel = null; resolve(v); };
+    card.appendChild(el('h2')).textContent = title;
+    if (body) card.appendChild(el('p', 'sub', body));
+    const btns = el('div', 'sheet-btns');
+    btns.appendChild(btn(cancel, 'ghost', () => finish(false)));
+    btns.appendChild(btn(ok, danger ? 'danger solid' : '', () => finish(true)));
+    card.appendChild(btns);
+    askCancel = () => finish(false);
+    box.hidden = false;
+  });
+}
+$('#ask').addEventListener('click', (e) => { if (e.target === e.currentTarget && askCancel) askCancel(); });
+addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (askCancel) askCancel();
+  else if (!$('#sheet').hidden && sheetDismiss) sheetDismiss();
+});
 
 function handRow(hand, melds, winTile) {
   const row = el('div', 'res-hand');
@@ -983,21 +1120,42 @@ function winBlock(w, rec, names) {
   const pointsText = w.limit || `${w.han} han ${w.fu} fu`;
   b.appendChild(el('p', 'sub', `${roundName(rec.round)}${rec.honba ? `, ${rec.honba} honba` : ''} · ${pointsText}${w.pao !== null && w.pao !== undefined ? ` · ${names[w.pao]} ${w.pao === 0 ? "are" : "is"} liable` : ''}`));
   b.appendChild(handRow(w.hand, w.melds, w.tile));
-  const dora = el('div', 'res-dora');
-  const d1 = el('div', '', '<small>Dora indicators</small>');
-  d1.appendChild(tilesRow(rec.dora || [], { dora: false }));
-  dora.appendChild(d1);
-  if (w.riichi && w.ura && w.ura.length) {
-    const d2 = el('div', '', '<small>Ura indicators</small>');
-    d2.appendChild(tilesRow(w.ura, { dora: false }));
-    dora.appendChild(d2);
-  }
-  b.appendChild(dora);
+  b.appendChild(indicatorsEl(rec, w));
   const ul = el('ul', 'yaku');
   for (const y of w.yaku) ul.appendChild(el('li', '', `<span>${y.name}</span><span>${typeof y.han === 'number' ? y.han + ' han' : y.han}</span>`));
   b.appendChild(ul);
   b.appendChild(el('div', 'total', `<span>${w.yakuman ? w.limit : `${w.han} han · ${w.fu} fu`}${!w.yakuman && w.limit ? ` <small>${w.limit}</small>` : ''}</span><span>${fmt(w.points)}</span>`));
   return b;
+}
+
+// The whole dead-wall indicator set after a hand: dora indicators on top, ura below, all
+// turned face up. Ones that didn't count (not flipped, or ura without riichi) are faded.
+function indicatorsEl(rec, w = null) {
+  const box = el('div', 'res-dora');
+  const ind = rec.indicators;
+  if (!ind) { // hands saved before the full set was kept
+    const d1 = el('div', '', '<small>Dora indicators</small>');
+    d1.appendChild(tilesRow(rec.dora || [], { dora: false }));
+    box.appendChild(d1);
+    if (w && w.riichi && w.ura && w.ura.length) {
+      const d2 = el('div', '', '<small>Ura indicators</small>');
+      d2.appendChild(tilesRow(w.ura, { dora: false }));
+      box.appendChild(d2);
+    }
+    return box;
+  }
+  const uraCounts = !!(w && w.riichi);
+  const set = el('div', 'ind-set');
+  const row = (ids, label, counted) => {
+    set.appendChild(el('small', '', label));
+    const r = el('div', 'tiles');
+    ids.forEach((id, i) => r.appendChild(tileEl(id, { dora: false, cls: counted(i) ? '' : 'unused' })));
+    set.appendChild(r);
+  };
+  row(ind.dora, 'Dora', (i) => i < ind.shown);
+  row(ind.ura, 'Ura', (i) => uraCounts && i < ind.shown);
+  box.appendChild(set);
+  return box;
 }
 
 function handSheet(rec, g) {
@@ -1017,6 +1175,7 @@ function handSheet(rec, g) {
       card.appendChild(el('h2', '', 'Abortive draw'));
       card.appendChild(el('p', 'sub', rec.reason));
     }
+    if (rec.kind !== 'ron' && rec.kind !== 'tsumo' && rec.indicators) card.appendChild(indicatorsEl(rec));
     card.appendChild(deltasEl(rec.deltas, rec.scores));
     const btns = el('div', 'sheet-btns');
     btns.appendChild(btn(rec.last ? 'See results' : 'Next hand', 'big', () => done()));
@@ -1038,7 +1197,7 @@ function endSheet(res, g, money) {
       else if (wallet.debt) card.appendChild(el('p', 'sub', `You owe the bank ${fmt(wallet.debt)}.`));
     }
     const btns = el('div', 'sheet-btns');
-    btns.appendChild(btn('History', 'ghost', () => { done(); game = null; renderHistory(); show('history'); }));
+    btns.appendChild(btn('History', 'ghost', () => { done(); game = null; histMode = g.mode === 'american' ? 'american' : 'riichi'; renderHistory(); show('history'); }));
     btns.appendChild(btn('Main menu', 'ghost', () => { done(); game = null; renderMenu(); show('menu'); }));
     btns.appendChild(btn('Play again', 'big', () => {
       done();
@@ -1151,11 +1310,8 @@ function styleRow(card) {
 
 function settingsSheet() {
   return openSheet((card, done) => {
-    card.appendChild(el('h2', '', 'Settings'));
+    sheetHead(card, 'Settings', { close: () => done() });
     settingToggles(card);
-    const btns = el('div', 'sheet-btns');
-    btns.appendChild(btn('Done', 'big', () => done()));
-    card.appendChild(btns);
   });
 }
 
@@ -1167,7 +1323,7 @@ $('#pauseBtn').onclick = () => {
   const unpause = () => { pauseGate = null; release(); };
   openSheet((card, done0) => {
     const done = () => { done0(); unpause(); };
-    card.appendChild(el('h2', '', 'Paused'));
+    sheetHead(card, 'Paused', { close: done });
     card.appendChild(el('p', 'sub', `${game.mode === 'american' ? game.handName() : roundName(game.round)} · leaving keeps the game (and its buy-in); it restarts from the beginning of this hand.`));
     settingToggles(card, game.mode === 'american' ? 'american' : 'riichi');
     const btns = el('div', 'sheet-btns');
@@ -1179,110 +1335,174 @@ $('#pauseBtn').onclick = () => {
 
 // ---------------------------------------------------------------- history page
 
+// The history page's own Riichi / American switch: it never changes the menu's game style.
+let histMode = settings.mode;
+let histStarred = false; // show only starred games
+const PLACE = ['1st', '2nd', '3rd', '4th'];
+const avEl = (st, cls = '') => `<span class="av ${cls}" style="--c:${st.color}" title="${st.name}">${st.emoji}</span>`;
+
 function renderHistory() {
   const body = $('#historyBody');
   body.innerHTML = '';
   const all = loadHistory();
-  const am = isAm();
-  const seg = el('div', 'seg hist-mode');
+  const am = histMode === 'american';
+  const seg = el('div', 'hist-mode');
   for (const [v, label] of [['riichi', 'Riichi'], ['american', 'American']]) {
     const n = all.filter((g) => modeOf(g) === v).length;
-    const b = el('button', settings.mode === v ? 'on' : '', `${label}<small>${n} game${n === 1 ? '' : 's'}</small>`);
-    b.onclick = () => { settings.mode = v; saveSettings(); renderHistory(); };
+    const b = el('button', histMode === v ? 'on' : '', `${label} <small>${n}</small>`);
+    b.onclick = () => { histMode = v; renderHistory(); };
     seg.appendChild(b);
   }
   body.appendChild(seg);
-  const list = all.filter((g) => modeOf(g) === settings.mode);
+  const list = all.filter((g) => modeOf(g) === histMode);
   if (!list.length) {
     body.appendChild(el('p', 'empty', `No finished ${am ? 'American' : 'riichi'} games yet. They show up here when a game ends.`));
     return;
   }
   const s = stats(list);
-  const avg = s.games ? (s.place.reduce((a, n, i) => a + n * (i + 1), 0) / s.games).toFixed(2) : '-';
-  const pct = (a, b) => (b ? `${((100 * a) / b).toFixed(1)}%` : '-');
-  const grid = el('div', 'stat-grid');
-  const stat = (v, label) => grid.appendChild(el('div', 'stat', `<b>${v}</b><small>${label}</small>`));
-  stat(s.games, 'games');
-  stat(avg, 'average place');
-  stat(pct(s.place[0], s.games), 'first place');
-  stat(`${s.points >= 0 ? '+' : ''}${s.points.toFixed(1)}`, am ? 'total points' : 'total points (uma)');
-  stat(signed(s.coins), 'coins won');
+  const pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '-');
+
+  // summary: average place beside a bar of how often you finished where, then the numbers
+  const sum = el('section', 'hist-sum');
+  const avg = (s.place.reduce((a, n, i) => a + n * (i + 1), 0) / s.games).toFixed(2);
+  const top = el('div', 'hs-top');
+  top.appendChild(el('div', 'hs-avg', `<b>${avg}</b><small>average place<br>${s.games} game${s.games === 1 ? '' : 's'}</small>`));
+  const bars = el('div', 'hs-places');
+  s.place.forEach((n, i) => {
+    const r = el('div', 'hs-pl');
+    r.innerHTML = `<span>${PLACE[i]}</span><i><em style="width:${s.games ? (100 * n) / s.games : 0}%"></em></i><b>${n}</b>`;
+    bars.appendChild(r);
+  });
+  top.appendChild(bars);
+  sum.appendChild(top);
+  const grid = el('div', 'hs-grid');
+  const stat = (v, label, cls = '') => grid.appendChild(el('div', 'hs-stat', `<b class="${cls}">${v}</b><small>${label}</small>`));
+  stat(`${s.points > 0 ? '+' : ''}${s.points.toFixed(1)}`, am ? 'points' : 'points (uma)', s.points > 0 ? 'pos' : s.points < 0 ? 'neg' : '');
+  stat(signed(s.coins), 'coins', s.coins > 0 ? 'pos' : s.coins < 0 ? 'neg' : '');
   stat(pct(s.wins, s.hands), 'hands won');
-  stat(pct(s.dealIns, s.hands), am ? 'threw the winning tile' : 'dealt in');
-  if (am) stat(s.wins ? pct(s.jokerless || 0, s.wins) : '-', 'wins jokerless');
-  else stat(pct(s.riichi, s.hands), 'riichi');
-  stat(pct(s.open, s.hands), am ? 'exposed' : 'opened hand');
   stat(s.wins ? fmt(Math.round(s.winPoints / s.wins)) : '-', 'average win');
-  body.appendChild(grid);
+  stat(pct(s.dealIns, s.hands), am ? 'fed a win' : 'dealt in');
+  if (am) stat(s.wins ? pct(s.jokerless || 0, s.wins) : '-', 'jokerless');
+  else stat(pct(s.riichi, s.hands), 'riichi');
+  stat(pct(s.open, s.hands), am ? 'exposed' : 'opened');
+  stat(pct(s.place[0], s.games), 'first place');
+  sum.appendChild(grid);
+  body.appendChild(sum);
+
   if (am) {
     body.appendChild(el('h2', '', 'Your card'));
     body.appendChild(AM.cardProgressEl());
   }
-  const places = el('div', 'places');
-  s.place.forEach((n) => { const sp = el('span'); sp.style.flex = n; places.appendChild(sp); });
-  body.appendChild(el('small', '', `Places: ${s.place.map((n, i) => `${['1st', '2nd', '3rd', '4th'][i]} ${n}`).join(' · ')}`)).style.color = 'var(--muted)';
-  body.appendChild(places);
-  if (s.best && am) {
+  if (s.best) {
     body.appendChild(el('h2', '', 'Best hand'));
-    const b = el('div', 'game-row');
-    b.style.padding = '10px 12px';
-    b.appendChild(el('div', '', `<b>${s.best.section}</b> · ${fmt(s.best.points)}${s.best.jokerless ? ' · jokerless' : ''} <span class="meta">· ${new Date(s.best.date).toLocaleDateString()}</span>`));
-    b.appendChild(el('div', 'meta', s.best.handText));
-    b.appendChild(AM.winHandRow(s.best));
-    body.appendChild(b);
-  } else if (s.best) {
-    body.appendChild(el('h2', '', 'Best hand'));
-    const b = el('div', 'game-row');
-    b.style.padding = '10px 12px';
-    b.appendChild(el('div', '', `<b>${s.best.yakuman ? s.best.limit : `${s.best.han} han ${s.best.fu} fu${s.best.limit ? ' · ' + s.best.limit : ''}`}</b> · ${fmt(s.best.points)} <span class="meta">· ${new Date(s.best.date).toLocaleDateString()}</span>`));
-    b.appendChild(el('div', 'meta', s.best.yaku.map((y) => y.name).join(', ')));
-    b.appendChild(handRow(s.best.hand, s.best.melds, s.best.tile));
+    const b = el('div', 'hist-best');
+    const date = `<span class="meta">${new Date(s.best.date).toLocaleDateString([], { month: 'short', day: 'numeric' })}</span>`;
+    if (am) {
+      b.appendChild(el('div', 'hb-head', `<span><b>${s.best.section}</b>${s.best.jokerless ? ' · jokerless' : ''}</span><span><b class="gold">${fmt(s.best.points)}</b> ${date}</span>`));
+      b.appendChild(el('div', 'meta', s.best.handText));
+      b.appendChild(AM.winHandRow(s.best));
+    } else {
+      b.appendChild(el('div', 'hb-head', `<span><b>${s.best.yakuman ? s.best.limit : `${s.best.han} han ${s.best.fu} fu${s.best.limit ? ' · ' + s.best.limit : ''}`}</b></span><span><b class="gold">${fmt(s.best.points)}</b> ${date}</span>`));
+      b.appendChild(el('div', 'meta', s.best.yaku.map((y) => y.name).join(', ')));
+      b.appendChild(handRow(s.best.hand, s.best.melds, s.best.tile));
+    }
     body.appendChild(b);
   }
-  const vs = Object.entries(s.vs);
+  const vs = Object.entries(s.vs).sort((a, b) => b[1].games - a[1].games);
   if (vs.length) {
-    body.appendChild(el('h2', '', 'Against each bot'));
-    const t = el('table', 'standings');
+    body.appendChild(el('h2', '', 'Against each bot <small>you finished ahead</small>'));
+    const box = el('div', 'hist-vs');
     for (const [id, v] of vs) {
       const p = personaById(id);
-      const tr = el('tr');
-      tr.innerHTML = `<td><span class="av" style="--c:${p.color};width:28px;height:28px;font-size:16px;display:inline-grid;vertical-align:middle;margin-right:8px">${p.emoji}</span><b>${p.name}</b><br><small style="color:var(--muted)">${p.style} · ${v.games} game${v.games === 1 ? '' : 's'} · its average place ${(v.theirPlace / v.games).toFixed(2)}</small></td><td class="num">you finished ahead<br><b>${pct(v.beat, v.games)}</b></td>`;
-      t.appendChild(tr);
+      const share = v.beat / v.games;
+      box.appendChild(el('div', 'hv-row', `${avEl(p)}<span class="hv-name"><b>${p.name}</b><small>${v.games} game${v.games === 1 ? '' : 's'} · its avg place ${(v.theirPlace / v.games).toFixed(1)}</small></span><i class="hv-bar"><em style="width:${100 * share}%"></em></i><b class="hv-pct">${Math.round(100 * share)}%</b>`));
     }
-    body.appendChild(t);
+    body.appendChild(box);
   }
-  body.appendChild(el('h2', '', 'Games'));
-  for (const g of list) body.appendChild(gameRow(g));
-  const clear = btn('Clear history', 'danger', () => {
-    if (confirm('Delete every saved game?')) { clearHistory(); renderHistory(); }
+  // games, with a filter for starred ones
+  const nStar = list.filter((g) => g.starred).length;
+  if (!nStar) histStarred = false;
+  const gh = el('h2', 'games-h', 'Games');
+  if (nStar) {
+    const f = el('button', 'star-filter' + (histStarred ? ' on' : ''), `★ Starred ${nStar}`);
+    f.onclick = () => { histStarred = !histStarred; renderHistory(); };
+    gh.appendChild(f);
+  }
+  body.appendChild(gh);
+  const games = el('div', 'hist-games');
+  for (const g of histStarred ? list.filter((x) => x.starred) : list) games.appendChild(gameRow(g));
+  body.appendChild(games);
+  body.appendChild(el('p', 'hist-note', `Replays are kept for your last ${REPLAY_GAMES} games. Star a game (☆) to keep its replays for good.`));
+  const clear = btn('Clear history', 'danger small', async () => {
+    if (await ask({ title: `Delete every ${am ? 'American' : 'riichi'} game?`, body: `Your saved games of this style and their stats are removed for good.${nStar ? ` Your ${nStar} starred game${nStar === 1 ? ' is' : 's are'} kept.` : ''}`, ok: 'Delete all', danger: true })) {
+      clearHistory((g) => modeOf(g) === histMode && !g.starred);
+      renderHistory();
+    }
   });
-  clear.style.marginTop = '20px';
+  clear.classList.add('hist-clear');
   body.appendChild(clear);
 }
 
 function gameRow(g) {
   const row = el('div', 'game-row');
   const me = g.final.find((f) => f.seat === 0);
-  const head = el('button');
-  const opp = g.seats.slice(1).map((st) => `<span class="av" style="--c:${st.color}" title="${st.name}">${st.emoji}</span>`).join('');
-  head.innerHTML = `<span class="place">${me.place}</span><span><b>${lengthName(g.mode, g.length)}</b> <span class="meta">${new Date(g.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span><span class="opp">${opp}</span></span><span class="pts"><b>${fmt(me.score)}</b><br><span class="${me.points >= 0 ? 'pos' : 'neg'}">${me.points > 0 ? '+' : ''}${me.points.toFixed(1)}</span>${g.money && g.money.buyIn ? `<br><span class="meta ${g.money.profit >= 0 ? 'pos' : 'neg'}">🪙 ${signed(g.money.profit)}</span>` : ''}</span>`;
+  const head = el('button', 'gr-head');
+  const opp = g.seats.slice(1).map((st) => avEl(st)).join('');
+  const d = new Date(g.date);
+  const when = d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const money = g.money && g.money.buyIn ? `<span class="${g.money.profit >= 0 ? 'pos' : 'neg'}">🪙 ${signed(g.money.profit)}</span>` : '<span class="meta">friendly</span>';
+  head.innerHTML = `<span class="medal p${me.place}">${me.place}</span>` +
+    `<span class="gr-mid"><b>${g.mode === 'american' ? (g.length === 'east' ? 'Short game' : 'Long game') : lengthName(g.mode, g.length)}</b><span class="meta">${when}</span></span>` +
+    `<span class="opp">${opp}</span>` +
+    `<span class="pts"><b class="${me.points >= 0 ? 'pos' : 'neg'}">${me.points > 0 ? '+' : ''}${me.points.toFixed(1)}</b>${money}</span>`;
+  const star = el('button', 'star-btn' + (g.starred ? ' on' : ''), g.starred ? '★' : '☆');
+  star.setAttribute('aria-label', g.starred ? 'Unstar this game' : 'Star this game: keep its replays');
+  star.title = g.starred ? 'Starred: its replays are kept' : 'Star to keep this game’s replays';
+  star.onclick = async () => {
+    if (g.starred && losesReplays(g.id) && !await ask({ title: 'Unstar this game?', body: `It is older than your last ${REPLAY_GAMES} games, so its replays will be deleted.`, ok: 'Unstar', danger: true })) return;
+    const y = window.scrollY;
+    setStarred(g.id, !g.starred);
+    renderHistory();
+    window.scrollTo(0, y);
+  };
   const detail = el('div', 'game-detail');
   detail.hidden = true;
   head.onclick = () => {
     detail.hidden = !detail.hidden;
+    row.classList.toggle('open', !detail.hidden);
     if (!detail.hidden && !detail.childElementCount) buildDetail(detail, g);
   };
-  row.appendChild(head);
+  const line = el('div', 'gr-line');
+  line.appendChild(head);
+  line.appendChild(star);
+  row.appendChild(line);
   row.appendChild(detail);
   return row;
 }
 
+// Final table in one line per player, then each hand.
+function finalLine(g) {
+  const am = g.mode === 'american';
+  const box = el('div', 'gd-final');
+  for (const f of g.final.slice().sort((a, b) => a.place - b.place)) {
+    const st = g.seats[f.seat] || { name: '?', emoji: '?', color: '#555' };
+    box.appendChild(el('div', 'gd-p' + (f.seat === 0 ? ' me' : ''), `<span class="medal sm p${f.place}">${f.place}</span>${avEl(st, 'xs')}<span class="nm">${st.name}</span><span class="num">${am ? signed(f.score) : fmt(f.score)}</span><span class="num ${f.points >= 0 ? 'pos' : 'neg'}">${f.points > 0 ? '+' : ''}${f.points.toFixed(1)}</span>`));
+  }
+  return box;
+}
+
 function buildDetail(box, g) {
-  box.appendChild(standingsTable(g.final, g.seats, g.mode === 'american'));
+  box.appendChild(finalLine(g));
   const names = g.seats.map((s) => s.name);
   const ul = el('ul', 'hand-log');
-  for (const h of g.hands || []) {
-    if (g.mode === 'american') { ul.appendChild(AM.historyItem(h, names)); continue; }
+  // a ▶ Replay button on each hand that was recorded
+  const replayBtn = (li, i) => {
+    if (!g.replays || !g.replays[i]) return;
+    const b = btn('▶ Replay', 'ghost small replay-btn', () => openReplay(g, i));
+    $('.hl-head', li).appendChild(b);
+  };
+  (g.hands || []).forEach((h, i) => {
+    if (g.mode === 'american') { const li = AM.historyItem(h, names); replayBtn(li, i); ul.appendChild(li); return; }
     const li = el('li');
     let title = '', right = '';
     if (h.kind === 'ron' || h.kind === 'tsumo') {
@@ -1292,16 +1512,20 @@ function buildDetail(box, g) {
       title = h.nagashi && h.nagashi.length ? 'Nagashi mangan' : `Draw · ready: ${h.tenpai.length ? h.tenpai.map((s) => names[s]).join(', ') : 'nobody'}`;
     } else title = `Abortive draw · ${h.reason}`;
     const myDelta = h.deltas[0];
-    li.appendChild(el('div', 'hl-head', `<span><b>${roundName(h.round)}${h.honba ? `-${h.honba}` : ''}</b> · ${title}</span><span>${right ? right + ' · ' : ''}<span class="${myDelta > 0 ? 'pos' : myDelta < 0 ? 'neg' : ''}">you ${signed(myDelta)}</span></span>`));
+    li.appendChild(el('div', 'hl-head', `<span><b>${roundName(h.round)}${h.honba ? `-${h.honba}` : ''}</b> ${title}</span><span class="${myDelta > 0 ? 'pos' : myDelta < 0 ? 'neg' : 'meta'}">${signed(myDelta)}</span>`));
     for (const w of h.wins || []) {
-      li.appendChild(el('div', 'yk', `${w.yakuman ? w.limit : `${w.han} han ${w.fu} fu${w.limit ? ' ' + w.limit : ''}`}: ${w.yaku.map((y) => (typeof y.han === 'number' && y.han > 1 ? `${y.name} ${y.han}` : y.name)).join(', ')}`));
+      li.appendChild(el('div', 'yk', `${right ? `<b>${fmt(w.points)}</b> · ` : ''}${w.yakuman ? w.limit : `${w.han} han ${w.fu} fu${w.limit ? ' ' + w.limit : ''}`}: ${w.yaku.map((y) => (typeof y.han === 'number' && y.han > 1 ? `${y.name} ${y.han}` : y.name)).join(', ')}`));
       li.appendChild(handRow(w.hand, w.melds, w.tile));
     }
+    replayBtn(li, i);
     ul.appendChild(li);
-  }
+  });
   box.appendChild(ul);
-  const del = btn('Delete this game', 'danger small', () => { deleteGame(g.id); renderHistory(); });
-  del.style.marginTop = '8px';
+  if (g.hands && g.hands.length && !(g.replays && g.replays.some(Boolean))) box.appendChild(el('p', 'hist-note', `No replays for this game: they are kept for your last ${REPLAY_GAMES} games and starred ones.`));
+  const del = btn('Delete this game', 'danger small', async () => {
+    if (await ask({ title: 'Delete this game?', body: 'It is removed from your history and stats.', ok: 'Delete', danger: true })) { deleteGame(g.id); renderHistory(); }
+  });
+  del.classList.add('gd-del');
   box.appendChild(del);
 }
 
