@@ -3,7 +3,7 @@
 // ui.js owns the screens and passes in what this needs (see createAmericanTable's argument).
 
 import { amType, amCounts, amSort, isJoker, JOKER } from './tiles.js';
-import { parseGroups, missing, exposuresFit, compileCard } from './hands.js';
+import { parseGroups, missing, exposuresFit, compileCard, strengthScores } from './hands.js';
 import { amBotTurn, amBotReaction, amBotPass, amBotVote, amBotCourtesy, closestTargets } from './bots.js';
 import { AM_RULES } from './game.js';
 import { cardById } from './card.js';
@@ -230,6 +230,8 @@ export function createAmericanTable(d) {
     const allowed = ui.turn ? new Set(ui.turn.opts.discards) : ui.pass ? new Set(p.hand.filter((id) => !isJoker(id))) : null;
     // focus mode with a hand pinned: mark the tiles that hand has no use for
     const spare = spareTiles(p);
+    // the tile strength hint: one number per tile type, from the whole hand
+    const strength = settings.amStrength && !ui.reveal ? strengthScores(game().cc, amCounts(p.hand), exps(p)) : null;
     if (ui.hover !== null && (!allowed || !allowed.has(ui.hover))) ui.hover = null;
     const add = (id, gap) => {
       const dim = allowed && !allowed.has(id);
@@ -238,6 +240,7 @@ export function createAmericanTable(d) {
       let sp = false;
       if (spare && spare[amType(id)] > 0) { spare[amType(id)]--; sp = true; }
       const e = amTile(id, { cls: (dim ? 'dim' : '') + (gap ? ' gap' : '') + (sel ? ' sel' : '') + (hl ? ' hl' : '') + (sp ? ' spare' : '') });
+      if (strength) e.appendChild(el('b', 'str' + (strength[amType(id)] ? '' : ' zero'), String(strength[amType(id)])));
       e.onclick = () => onTileTap(id);
       e.onpointerenter = (ev) => { if (ev.pointerType === 'mouse' && ui.turn) { ui.hover = id; d.updateMatches(); renderHint(); d.renderFocus(); } };
       e.onpointerleave = () => { if (ui.hover === id) { ui.hover = null; d.updateMatches(); renderHint(); d.renderFocus(); } };

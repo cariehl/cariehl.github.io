@@ -205,6 +205,8 @@ h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; letter-sp
 #sheet { position: fixed; inset: 0; background: rgba(5, 10, 9, 0.6); display: flex; align-items: center; justify-content: center; padding: 12px; z-index: 10; backdrop-filter: blur(2px); }
 .sheet-card { width: 100%; max-width: 560px; max-height: calc(100dvh - 24px); overflow: auto; background: #1b2c27; border-radius: 16px; padding: 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5), inset 0 0 0 1px var(--line); }
 .sheet-card h2 { margin: 0 0 4px; font-family: Georgia, serif; font-size: 24px; }
+.sheet-card h3.set-head { margin: 18px 0 0; padding-bottom: 6px; border-bottom: 2px solid var(--accent); font: 700 13px/1.2 system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.sheet-card h3.set-head small { margin-left: 8px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted); }
 .sheet-card .sub { color: var(--muted); margin: 0 0 12px; }
 .sheet-card .tile { --w: min(30px, calc((100vw - 70px) / 15)); }
 .res-hand { display: flex; align-items: flex-end; gap: 1px; flex-wrap: wrap; margin: 8px 0; }
@@ -344,6 +346,9 @@ body.focus.american #dock.acting #waits { bottom: auto; }
 /* tiles your pinned hand has no use for */
 #hand .tile.spare::after { content: ''; position: absolute; left: 50%; bottom: calc(var(--hw) * -0.2); width: 60%; height: 3px; border-radius: 3px; background: var(--bad); transform: translateX(-50%); }
 #hand .tile.spare { filter: saturate(0.6) brightness(0.88); }
+/* American tile strength hint: a number in the bottom-right corner */
+#hand .tile .str { position: absolute; right: -5%; bottom: 3%; z-index: 2; min-width: 1.3em; padding: 0.08em 0.12em; border-radius: 0.35em; font: 800 max(9px, calc(var(--w) * 0.28))/1 system-ui, sans-serif; text-align: center; color: #fff; background: rgba(20, 70, 52, 0.9); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5); font-variant-numeric: tabular-nums; pointer-events: none; }
+#hand .tile .str.zero { background: rgba(150, 40, 32, 0.9); }
 
 #focus { grid-area: focus; min-height: 0; display: flex; flex-direction: column; }
 .fx-head { display: flex; align-items: center; gap: 10px; padding: 4px 8px; border-bottom: 1px solid var(--line); min-height: 44px; }

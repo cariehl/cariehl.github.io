@@ -31,7 +31,7 @@ const signed = (n) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : '0');
 const SETTINGS_KEY = 'lantern-riichi.settings.v1';
 const SAVE_KEY = 'lantern-riichi.save.v1';
 const settings = Object.assign(
-  { mode: 'riichi', amCard: 'lantern-2026', opponents: ['mashi', 'fuku', 'kame'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', tapMode: 'auto', focus: false, focusTab: 'hands', focusLayout: 'list', focusLow: false },
+  { mode: 'riichi', amCard: 'lantern-2026', opponents: ['mashi', 'fuku', 'kame'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', tapMode: 'auto', focus: false, focusTab: 'hands', focusLayout: 'list', focusLow: false, amStrength: false },
   readJSON(SETTINGS_KEY) || {},
 );
 function readJSON(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }
@@ -1072,36 +1072,54 @@ function standingsTable(final, seatList, am = false) {
   return t;
 }
 
-function settingToggles(card) {
+// Settings in sections: General, then the ones for each mode. only: 'riichi' or 'american'
+// shows General and that mode's section (the pause menu, during a game of that mode).
+function settingToggles(card, only = null) {
+  const onChange = () => { saveSettings(); applyLooks(); if (game) render(); };
+  const section = (title, blurb) => {
+    const h = el('h3', 'set-head', title);
+    if (blurb) h.appendChild(el('small', '', blurb));
+    card.appendChild(h);
+  };
   const tog = (key, label, hint) => {
     const row = el('label', 'toggle', `<span>${label}<small>${hint}</small></span>`);
     const input = el('input');
     input.type = 'checkbox';
     input.checked = !!settings[key];
-    input.onchange = () => { settings[key] = input.checked; saveSettings(); applyLooks(); if (game) render(); };
+    input.onchange = () => { settings[key] = input.checked; onChange(); };
     row.appendChild(input);
     card.appendChild(row);
   };
-  tog('focus', 'Focus mode', 'A big hand and a panel of hands you are close to, tiles left and the table log, in place of the table (also the ◎ button at the table)');
-  tog('focusLow', 'Focus: tiles at the bottom', 'In focus mode, put your hand, its buttons and the tabs at the bottom of the screen, where your thumb reaches them, with the panel above');
-  tog('showWaits', 'Show waits', 'Show which tiles finish a ready hand, mark discards that leave you ready, and warn on furiten');
-  tog('autoWin', 'Auto-win', 'Declare ron and tsumo for you');
-  tog('noCalls', 'No calls', 'Skip pon, chi and kan prompts');
-  tog('redTint', 'Red five shading', 'Give red fives a red-tinted tile');
-  tog('doraTint', 'Dora shading', 'Give dora tiles a gold tint (gold and red stripes on a red five that is also dora)');
   const sel = (key, label, hint, options) => {
     const row = el('label', 'toggle', `<span>${label}<small>${hint}</small></span>`);
     const s = el('select');
     for (const [v, t] of options) { const o = el('option', '', t); o.value = v; s.appendChild(o); }
     s.value = settings[key];
-    s.onchange = () => { settings[key] = s.value; saveSettings(); applyLooks(); if (game) render(); };
+    s.onchange = () => { settings[key] = s.value; onChange(); };
     row.appendChild(s);
     card.appendChild(row);
   };
+
+  section('General', 'Both riichi and American');
+  tog('focus', 'Focus mode', 'A big hand and a panel of hands you are close to, tiles left and the table log, in place of the table (also the ◎ button at the table)');
+  tog('focusLow', 'Focus: tiles at the bottom', 'In focus mode, put your hand, its buttons and the tabs at the bottom of the screen, where your thumb reaches them, with the panel above');
+  tog('showWaits', 'Show waits', 'Riichi: show which tiles finish a ready hand, mark discards that leave you ready, and warn on furiten. American: show your closest hand above your tiles');
+  tog('autoWin', 'Auto-win', 'Declare ron, tsumo and Mahjong for you');
+  tog('noCalls', 'No calls', 'Skip pon, chi, kan and pung/kong prompts');
   styleRow(card);
   sel('speed', 'Bot speed', 'How long the bots think', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']]);
   sel('tapMode', 'Discarding', 'One tap discards; Two taps: tap to lift a tile, tap it again to discard; Discard button: tap to lift a tile, then press Discard', [['auto', 'Auto (mouse: one, touch: two)'], ['one', 'One tap'], ['two', 'Two taps'], ['button', 'Discard button']]);
-  sel('focusLayout', 'Riichi focus layout', 'How focus mode shows your riichi hand: List (advice in words), Table (stats and one discard table), Dashboard (stats, discards, yaku and opponents side by side) or Matrix (every tile in a grid)', LAYOUTS);
+
+  if (only !== 'american') {
+    section('Riichi');
+    tog('redTint', 'Red five shading', 'Give red fives a red-tinted tile');
+    tog('doraTint', 'Dora shading', 'Give dora tiles a gold tint (gold and red stripes on a red five that is also dora)');
+    sel('focusLayout', 'Focus layout', 'How focus mode shows your riichi hand: List (advice in words), Table (stats and one discard table), Dashboard (stats, discards, yaku and opponents side by side) or Matrix (every tile in a grid)', LAYOUTS);
+  }
+  if (only !== 'riichi') {
+    section('American');
+    tog('amStrength', 'Tile strength', 'A number in the corner of each of your tiles: how much the hands on your card want it, 0 to 99. Every hand the tile fits adds to it, and closer hands count far more: a hand counts as much as three hands one tile further away. 99 is your strongest tile; 0 means no hand on your card wants it');
+  }
 }
 
 // Tile style picker: each choice shows a few tiles drawn in that style.
@@ -1151,7 +1169,7 @@ $('#pauseBtn').onclick = () => {
     const done = () => { done0(); unpause(); };
     card.appendChild(el('h2', '', 'Paused'));
     card.appendChild(el('p', 'sub', `${game.mode === 'american' ? game.handName() : roundName(game.round)} · leaving keeps the game (and its buy-in); it restarts from the beginning of this hand.`));
-    settingToggles(card);
+    settingToggles(card, game.mode === 'american' ? 'american' : 'riichi');
     const btns = el('div', 'sheet-btns');
     btns.appendChild(btn('Leave table', 'danger', () => { done(); game = null; renderMenu(); show('menu'); }));
     btns.appendChild(btn('Resume', '', () => done()));

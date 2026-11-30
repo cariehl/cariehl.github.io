@@ -175,3 +175,45 @@ export function bestWin(compiledCard, c, exposures, exposedJokers = 0) {
   }
   return best;
 }
+
+// How much each tile type in a hand is worth keeping, for the strength hint.
+// A tile fits a target when taking one copy away leaves that target further off (so a
+// third copy of a tile the target wants two of doesn't fit, and a joker fits only while the
+// target has a set for it to stand in). Each hand on the card adds, for every tile that fits
+// one of its versions, a weight that falls steeply with how far that version is:
+// STRENGTH_BASE ** -away, so one hand 8 away outweighs two hands 9 away. Only the closest
+// fitting version of each hand counts, so hands with many suit choices don't count extra.
+// Returns an array by tile type (0 for types the hand doesn't hold or no hand wants).
+export const STRENGTH_BASE = 3;
+export function tileStrength(compiledCard, c, exposures = []) {
+  const held = [];
+  for (let t = 0; t < NTYPES; t++) if (c[t] > 0) held.push(t);
+  const best = new Map(); // hand index -> Float64Array of the best weight per type
+  const less = c.slice();
+  for (const tg of compiledCard.targets) {
+    const m0 = missing(tg, c, exposures);
+    if (m0 < 0) continue;
+    let row = best.get(tg.hand.index);
+    const w = STRENGTH_BASE ** -m0;
+    for (const t of held) {
+      if (row && row[t] >= w) continue;
+      less[t]--;
+      const fits = missing(tg, less, exposures) > m0;
+      less[t]++;
+      if (!fits) continue;
+      if (!row) best.set(tg.hand.index, (row = new Float64Array(NTYPES)));
+      row[t] = w;
+    }
+  }
+  const out = new Array(NTYPES).fill(0);
+  for (const row of best.values()) for (let t = 0; t < NTYPES; t++) out[t] += row[t];
+  return out;
+}
+
+// The strength hint as numbers 0-99 by tile type: 99 for the hand's strongest tile, the rest
+// in proportion (at least 1, so that only a tile no hand wants shows 0).
+export function strengthScores(compiledCard, c, exposures = []) {
+  const raw = tileStrength(compiledCard, c, exposures);
+  const top = Math.max(...raw);
+  return raw.map((v) => (top > 0 && v > 0 ? Math.max(1, Math.round((99 * v) / top)) : 0));
+}
