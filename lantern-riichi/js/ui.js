@@ -33,7 +33,7 @@ const signed = (n) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : '0');
 const SETTINGS_KEY = 'lantern-riichi.settings.v1';
 const SAVE_KEY = 'lantern-riichi.save.v1';
 const settings = Object.assign(
-  { mode: 'riichi', amCard: 'lantern-2026', opponents: ['mashi', 'fuku', 'kame'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', tapMode: 'auto', focus: false, focusTab: 'hands', focusLayout: 'list', focusLow: false, amStrength: false },
+  { mode: 'riichi', amCard: 'lantern-2026', opponents: ['mashi', 'fuku', 'kame'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', tapMode: 'auto', focus: false, focusTab: 'hands', focusLayout: 'split', focusSort: 'likely', focusLow: false, amStrength: false },
   readJSON(SETTINGS_KEY) || {},
 );
 function readJSON(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }
@@ -41,6 +41,8 @@ function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } c
 // older saves kept corner labels as their own switch
 if (settings.tileLabels && settings.tileStyle !== 'clear') settings.tileStyle = 'labels';
 delete settings.tileLabels;
+// the List, Table and Dashboard focus layouts were replaced by Split and Waits
+if (!['split', 'waits', 'matrix'].includes(settings.focusLayout)) settings.focusLayout = 'split';
 function saveSettings() { writeJSON(SETTINGS_KEY, settings); }
 const SPEED = { slow: 900, normal: 520, fast: 220 };
 
@@ -1273,7 +1275,7 @@ function settingToggles(card, only = null) {
     section('Riichi');
     tog('redTint', 'Red five shading', 'Give red fives a red-tinted tile');
     tog('doraTint', 'Dora shading', 'Give dora tiles a gold tint (gold and red stripes on a red five that is also dora)');
-    sel('focusLayout', 'Focus layout', 'How focus mode shows your riichi hand: List (advice in words), Table (stats and one discard table), Dashboard (stats, discards, yaku and opponents side by side) or Matrix (every tile in a grid)', LAYOUTS);
+    sel('focusLayout', 'Focus layout', 'How focus mode shows your riichi hand: Split (tiles that help, discards and a carousel of ready hands in reach), Waits (the tiles you could win on, what leads to each and what each is worth, with discard numbers on your tiles) or Matrix (every tile in a grid)', LAYOUTS);
   }
   if (only !== 'riichi') {
     section('American');
@@ -1407,17 +1409,6 @@ function renderHistory() {
       b.appendChild(handRow(s.best.hand, s.best.melds, s.best.tile));
     }
     body.appendChild(b);
-  }
-  const vs = Object.entries(s.vs).sort((a, b) => b[1].games - a[1].games);
-  if (vs.length) {
-    body.appendChild(el('h2', '', 'Against each bot <small>you finished ahead</small>'));
-    const box = el('div', 'hist-vs');
-    for (const [id, v] of vs) {
-      const p = personaById(id);
-      const share = v.beat / v.games;
-      box.appendChild(el('div', 'hv-row', `${avEl(p)}<span class="hv-name"><b>${p.name}</b><small>${v.games} game${v.games === 1 ? '' : 's'} · its avg place ${(v.theirPlace / v.games).toFixed(1)}</small></span><i class="hv-bar"><em style="width:${100 * share}%"></em></i><b class="hv-pct">${Math.round(100 * share)}%</b>`));
-    }
-    body.appendChild(box);
   }
   // games, with a filter for starred ones
   const nStar = list.filter((g) => g.starred).length;

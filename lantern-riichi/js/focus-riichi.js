@@ -1,9 +1,10 @@
-// Riichi focus mode: the numbers behind your hand (shanten, tiles that help, danger, yaku in
-// reach) and three ways to lay them out on one screen, picked in Settings (Riichi focus layout)
-// alongside focus.js's original list:
-//   table   one discard table under a strip of stats (keeps the Tiles and Table tabs)
-//   dash    a three-column dashboard: stats and scores | discards | yaku and threats
+// Riichi focus mode: the numbers behind your hand and three ways to lay them out on one screen,
+// picked in Settings (Focus layout):
+//   split   shanten by hand type, Tiles that help | Discards, and a carousel of target hands
+//   waits   a carousel of the tiles you could win on, the tiles that lead to each, its value,
+//           and on your hand tiles how many waits each cut keeps and how dangerous it is
 //   matrix  every tile type in a 4×9 grid, coloured by what it does for you, with stats beside
+// Split and Waits are built on target hands (targets.js): ready hands within 3 draws.
 // ui.js passes `d` (the same helpers focus.js gets).
 
 import { typeOf, counts, isYaochu, suitOf, doraOf, isRed } from './tiles.js';
@@ -12,7 +13,9 @@ import { dangerReport } from './bots.js';
 
 const SUITS = ['Man', 'Pin', 'Sou'];
 const HONOR_NAMES = ['East', 'South', 'West', 'North', 'White', 'Green', 'Red'];
-const WIND = ['E', 'S', 'W', 'N'];
+import { findTargets, sortTargets, helpers, targetsKept, waitGroups, MAX_SHANTEN } from './targets.js';
+
+export const LAYOUTS = [['split', 'Split'], ['waits', 'Waits'], ['matrix', 'Matrix']];
 
 // ------------------------------------------------------------ the numbers
 
@@ -128,56 +131,7 @@ export function createRiichiLayouts(d) {
   const pct = (x) => Math.min(99, Math.round(x * 100));
   const awayCell = (v) => `<td class="lx-away ${v === null ? 'no' : v === 0 ? 'win' : v <= 2 ? 'near' : v <= 4 ? 'mid' : ''}">${v === null ? '–' : v === 0 ? '✓' : v}</td>`;
 
-  function dangerCell(a, x) {
-    const td = el('td', 'lx-dg');
-    if (!a.anyThreat) { td.textContent = '–'; td.classList.add('muted'); return td; }
-    const v = pct(x);
-    td.innerHTML = v === 0 ? '<span class="safe">safe</span>' : `<span class="bar"><i style="width:${v}%;background:${v >= 60 ? 'var(--bad)' : v >= 30 ? 'var(--accent)' : 'var(--good)'}"></i></span><span class="n">${v}</span>`;
-    return td;
-  }
-
-  function tileCell(t, cls = '') {
-    const td = el('td', 'lx-tile ' + cls);
-    td.appendChild(d.typeTile(t));
-    return td;
-  }
-
-  function accTiles(a, list, max = 12) {
-    const box = el('span', 'lx-acc');
-    for (const t of list.slice(0, max)) {
-      const it = el('span', 'lx-ac');
-      it.appendChild(d.typeTile(t));
-      it.appendChild(el('small', '', String(a.rem[t])));
-      box.appendChild(it);
-    }
-    if (list.length > max) box.appendChild(el('small', 'muted', `+${list.length - max}`));
-    return box;
-  }
-
   const lift = (o) => () => { if (ui.turn && ui.turn.opts.discards.includes(o.id)) { ui.selected = o.id; d.render(); } };
-
-  function discardTable(a, { cols = ['after', 'tiles', 'kinds', 'danger', 'acc'], max = 99 } = {}) {
-    const t = el('table', 'lx-tbl lx-disc');
-    const names = { after: 'After', tiles: 'Tiles', kinds: 'Kinds', danger: 'Danger', acc: 'Takes' };
-    t.appendChild(el('thead', '', `<tr><th>Cut</th>${cols.map((c) => `<th class="c-${c}">${names[c]}</th>`).join('')}</tr>`));
-    const tb = el('tbody');
-    const top = a.discards[0];
-    for (const o of a.discards.slice(0, max)) {
-      const tr = el('tr', (o.s === top.s && o.n === top.n ? 'best' : '') + (ui.selected === o.id ? ' on' : ''));
-      tr.appendChild(tileCell(o.t));
-      for (const c of cols) {
-        if (c === 'after') tr.appendChild(el('td', `num sh${o.s <= 0 ? ' win' : ''}`, shWord(o.s)));
-        if (c === 'tiles') tr.appendChild(el('td', 'num strong', String(o.n)));
-        if (c === 'kinds') tr.appendChild(el('td', 'num', String(o.acc.length)));
-        if (c === 'danger') tr.appendChild(dangerCell(a, o.danger));
-        if (c === 'acc') { const td = el('td', 'lx-acc-td'); td.appendChild(accTiles(a, o.acc)); tr.appendChild(td); }
-      }
-      tr.onclick = lift(o);
-      tb.appendChild(tr);
-    }
-    t.appendChild(tb);
-    return t;
-  }
 
   function yakuTable(a, { why = true } = {}) {
     const t = el('table', 'lx-tbl lx-yaku');
@@ -196,12 +150,7 @@ export function createRiichiLayouts(d) {
     return el('div', 'lx-stat ' + cls, `<small>${label}</small><b>${value}</b>${sub ? `<span>${sub}</span>` : ''}`);
   }
 
-  const shSub = (a) => `std ${shWord(a.std)}${a.pairs !== null ? ` · 7p ${shWord(a.pairs)} · 13o ${shWord(a.orphans)}` : ''}`;
-  const threatNames = (a) => a.threats.map((x, s) => ({ x, s })).filter((o) => o.x > 0).map((o) => {
-    const q = a.g.h.players[o.s];
-    return `${d.seats()[o.s].name}${q.riichi ? ' (R)' : ` (${q.melds.filter((m) => m.kind !== 'ankan').length} calls)`}`;
-  });
-
+  const shSub = (a) => `std ${shWord(a.std)}${a.pairs !== null ? ` · chiitoi ${shWord(a.pairs)} · kokushi ${shWord(a.orphans)}` : ''}`;
   function doraStat(a) {
     const box = stat('Dora', String(a.dora), '', 'lx-dora');
     const row = el('span', 'tiles');
@@ -210,102 +159,331 @@ export function createRiichiLayouts(d) {
     return box;
   }
 
-  // ------------------------------------------------------------ A: table
+  // ------------------------------------------------------------ target hands
 
-  function table(box) {
-    const a = analyze(d.game(), d, ui);
-    const g = a.g;
-    const strip = el('div', 'lx-strip');
-    strip.appendChild(stat(a.full ? 'Shanten after best cut' : 'Shanten', shWord(a.s), shSub(a), a.s <= 0 ? 'win' : a.s === 1 ? 'near' : ''));
-    strip.appendChild(stat(a.s === 0 && !a.full ? 'Waits' : 'Tiles that help', String(a.accN), `${a.acc.length} kinds`));
-    strip.appendChild(stat('Wall', String(a.wall), `${Math.ceil(a.wall / 4)} draws each`));
-    strip.appendChild(doraStat(a));
-    strip.appendChild(stat('Wind', `${WIND[g.seatWind(0)]}/${WIND[g.roundWind]}`, 'seat/round'));
-    const th = threatNames(a);
-    strip.appendChild(stat('Threats', th.length ? String(th.length) : '0', th.join(', ') || 'nobody yet', th.length ? 'bad' : ''));
-    box.appendChild(strip);
-    if (a.full && a.discards.length) box.appendChild(discardTable(a));
-    else if (a.s >= 0) {
-      const t = el('table', 'lx-tbl');
-      t.appendChild(el('thead', '', `<tr><th>${a.s === 0 ? 'Waits' : 'Tiles that help'}</th><th class="num">Left</th></tr>`));
-      const tb = el('tbody');
-      const tr = el('tr');
-      const td = el('td', 'lx-acc-td');
-      td.appendChild(accTiles(a, a.acc, 34));
-      tr.appendChild(td);
-      tr.appendChild(el('td', 'num strong', String(a.accN)));
-      tb.appendChild(tr);
-      t.appendChild(tb);
-      box.appendChild(t);
-    }
-    box.appendChild(yakuTable(a));
+  // The search runs in a worker from 2 tiles away (it can take a second at 3); closer hands
+  // are quick enough to do on the spot. One result is kept, for the hand on screen.
+  let worker = null, workerFailed = false, pendingKey = null;
+  let cache = { key: null, res: null };
+  const view = { idx: 0, pin: null, hand: null };
+
+  function getWorker() {
+    if (worker || workerFailed) return worker;
+    try {
+      worker = new Worker(new URL('./targets-worker.js', import.meta.url), { type: 'module' });
+      worker.onmessage = (e) => {
+        if (e.data.key !== pendingKey) return;
+        pendingKey = null;
+        cache = { key: e.data.key, res: e.data.res };
+        d.render();
+      };
+      worker.onerror = () => { workerFailed = true; worker = null; pendingKey = null; d.render(); };
+    } catch { workerFailed = true; worker = null; }
+    return worker;
   }
 
-  // ------------------------------------------------------------ B: dashboard
+  // { res: { s, targets } | null, loading } for the hand on screen
+  function targetState(a) {
+    const g = a.g, H = g.h, p = a.p;
+    if (a.s < 0 || a.s > MAX_SHANTEN) return { res: null, loading: false };
+    const job = {
+      hand: p.hand.slice(), melds: p.melds.map((m) => ({ kind: m.kind, tiles: m.tiles.slice() })), rem: a.rem.slice(),
+      seatWind: g.seatWind(0), roundWind: g.roundWind, dealer: g.seatWind(0) === 0, dora: H.doraInd.slice(0, H.doraShown).map(typeOf),
+    };
+    const key = JSON.stringify([job.hand.slice().sort((x, y) => x - y), job.melds.map((m) => m.tiles), job.rem, job.dora, job.seatWind, job.roundWind]);
+    const handKey = job.hand.slice().sort((x, y) => x - y).join(',');
+    if (view.hand !== handKey) { view.hand = handKey; view.idx = 0; }
+    if (cache.key === key) return { res: cache.res, loading: false };
+    const w = a.s >= 2 ? getWorker() : null;
+    if (!w) {
+      cache = { key, res: findTargets(job) };
+      return { res: cache.res, loading: false };
+    }
+    if (pendingKey !== key) { pendingKey = key; w.postMessage({ key, job }); }
+    return { res: null, loading: true };
+  }
 
-  function dash(box) {
+  const sortBy = () => (d.settings.focusSort === 'value' ? 'value' : 'likely');
+  const pinned = (list) => (view.pin === null ? null : list.find((tg) => tg.key === view.pin) || null);
+
+  function sortToggle() {
+    const s = el('div', 'rx-seg');
+    for (const [k, label] of [['likely', 'Most likely'], ['value', 'Most valuable']]) {
+      const b = el('button', sortBy() === k ? 'on' : '', label);
+      b.onclick = () => { d.settings.focusSort = k; d.saveSettings(); view.idx = 0; d.render(); };
+      s.appendChild(b);
+    }
+    return s;
+  }
+
+  // ------------------------------------------------------------ shared pieces (split, waits)
+
+  const fmtPts = (n) => n.toLocaleString('en-US');
+  const short = (n) => (n >= 1000 ? (n / 1000).toFixed(n % 1000 ? 1 : 0) + 'k' : String(n));
+  const dgColor = (v) => (v >= 45 ? 'var(--bad)' : v >= 25 ? 'var(--accent)' : 'var(--good)');
+  const vbar = (v, cls = '') => `<span class="rx-bar ${cls}"><i style="width:${v}%"></i></span>`;
+  function dangerHtml(a, x) {
+    if (!a.anyThreat) return '<span class="muted">–</span>';
+    const v = pct(x);
+    if (!v) return '<span class="rx-safe">safe</span>';
+    return `<span class="rx-bar"><i style="width:${v}%;background:${dgColor(v)}"></i></span><span class="rx-n">${v}%</span>`;
+  }
+  function small(t, w, cls = '') {
+    const e = d.typeTile(t);
+    if (cls) e.classList.add(...cls.split(' '));
+    e.style.setProperty('--w', w + 'px');
+    return e;
+  }
+
+  function shRow(a) {
+    const r = el('div', 'rx-sh');
+    const w = (s) => (s === null || s === undefined ? '–' : shWord(s));
+    r.innerHTML = `<span class="lbl">Shanten</span><b class="big ${a.s <= 0 ? 'win' : ''}">${shWord(a.s)}</b>`
+      + `<span class="kinds"><span><b>${w(a.std)}</b><small>Standard</small></span><span><b>${w(a.pairs)}</b><small>Chiitoitsu</small></span><span><b>${w(a.orphans)}</b><small>Kokushi</small></span></span>`;
+    return r;
+  }
+
+  // Tile types you hold (allowed discards on your turn) with what cutting each does.
+  // targets: kept-target counts ('hands'); none: tiles that help after the cut ('tiles').
+  function discardRows(a, T, pin) {
+    const c0 = a.c;
+    const rows = [];
+    if (a.full) for (const o of a.discards) rows.push({ id: o.id, t: o.t, s: o.s, tiles: o.n, danger: o.danger });
+    else for (let t = 0; t < 34; t++) if (c0[t]) rows.push({ id: a.p.hand.find((id) => typeOf(id) === t), t, s: null, tiles: null, danger: a.danger[t] });
+    const targets = T.res ? T.res.targets : null;
+    if (targets && targets.length) for (const r of rows) {
+      const kept = targetsKept(targets, c0, r.t);
+      r.hands = kept.length;
+      r.waits = new Set(kept.flatMap((tg) => tg.waits.map((w) => w.t))).size;
+      r.pin = pin ? pin.c[r.t] < c0[r.t] : null;
+    }
+    const best = a.full ? a.s : null;
+    for (const r of rows) r.back = best !== null && r.s > best;
+    rows.sort((x, y) => (x.back - y.back) || ((y.hands ?? y.tiles ?? 0) - (x.hands ?? x.tiles ?? 0)) || x.danger - y.danger || x.t - y.t);
+    return rows;
+  }
+
+  // Tiles that help when there are no targets: every tile that gets you a step closer.
+  function plainHelpers(a) {
+    const set = new Set(a.full ? a.discards.filter((o) => o.s === a.s).flatMap((o) => o.acc) : a.acc);
+    return [...set].map((t) => ({ t, left: a.rem[t], value: null })).sort((x, y) => y.left - x.left || x.t - y.t);
+  }
+
+  function helpPanel(a, T, pin) {
+    const p = el('section', 'rx-panel');
+    const targets = T.res ? T.res.targets : [];
+    let rows = targets.length ? helpers(targets, a.rem, pin) : plainHelpers(a);
+    let title = 'Tiles that help';
+    // ready (or one cut from it): nothing left to draw but the waits themselves
+    if (!rows.length && targets.length) {
+      title = 'Waits';
+      const gs = waitGroups(targets, a.rem);
+      const top = Math.max(1, ...gs.map((x) => x.best.pts));
+      rows = gs.map((x) => ({ t: x.t, left: x.left, value: Math.round((x.best.pts / top) * 99) }));
+    }
+    p.appendChild(el('h4', '', `${title}${pin ? ' <span class="rx-pinned">★ pinned</span>' : ''}`));
+    const sc = el('div', 'rx-scroll');
+    const tb = el('table', 'rx-tbl');
+    tb.innerHTML = `<thead><tr><th></th><th class="ctr">Left</th><th>${targets.length || T.loading ? 'Value' : ''}</th></tr></thead>`;
+    const body = el('tbody');
+    for (const h of rows) {
+      const tr = el('tr', h.left ? '' : 'gone');
+      const td = el('td', 'tc'); td.appendChild(small(h.t, 24)); tr.appendChild(td);
+      tr.appendChild(el('td', 'ctr strong', String(h.left)));
+      tr.appendChild(el('td', 'rx-v', T.loading ? '<span class="rx-wait">…</span>' : h.value === null ? '' : `${vbar(h.value, 'gold')}<span class="rx-n">+${h.value}</span>`));
+      body.appendChild(tr);
+    }
+    if (!rows.length) body.appendChild(el('tr', '', `<td colspan="3" class="muted rx-empty">${a.s < 0 ? 'Complete hand' : 'Nothing gets you closer'}</td>`));
+    tb.appendChild(body); sc.appendChild(tb); p.appendChild(sc);
+    return p;
+  }
+
+  function discPanel(a, T, pin) {
+    const p = el('section', 'rx-panel');
+    const has = !!(T.res && T.res.targets.length);
+    p.appendChild(el('h4', '', a.full ? 'Discards' : 'Your tiles'));
+    const sc = el('div', 'rx-scroll');
+    const tb = el('table', 'rx-tbl rx-disc');
+    tb.innerHTML = `<thead><tr><th></th><th class="ctr">${has || T.loading ? 'Hands' : 'Tiles'}</th><th>Danger</th></tr></thead>`;
+    const body = el('tbody');
+    const rows = discardRows(a, T, pin);
+    rows.forEach((r, i) => {
+      const tr = el('tr', (i === 0 && a.full ? 'best' : '') + (r.back ? ' back' : '') + (r.pin === false ? ' breaks' : '') + (ui.selected === r.id ? ' on' : ''));
+      const td = el('td', 'tc'); td.appendChild(small(r.t, 24)); tr.appendChild(td);
+      const n = r.back ? `<span class="neg">↑${r.s}</span>` : T.loading ? '<span class="rx-wait">…</span>' : has ? `${r.hands}${r.pin ? ' <span class="rx-pinned">★</span>' : ''}` : r.tiles === null ? '–' : String(r.tiles);
+      tr.appendChild(el('td', 'ctr strong', n));
+      tr.appendChild(el('td', 'rx-v', dangerHtml(a, r.danger)));
+      tr.onclick = lift(r);
+      body.appendChild(tr);
+    });
+    tb.appendChild(body); sc.appendChild(tb); p.appendChild(sc);
+    return p;
+  }
+
+  function cardHead(title, i, n, loading, right = '') {
+    const head = el('div', 'rx-th');
+    head.innerHTML = `<h4>${title} <small>${n ? `${i + 1} / ${n}` : ''}</small></h4>${loading ? '<span class="rx-spin" role="status" aria-label="Updating"></span><small class="rx-upd">Updating…</small>' : ''}${right}`;
+    return head;
+  }
+  function arrows(row, n, i, onMove) {
+    const prev = el('button', 'rx-arr', '‹'), next = el('button', 'rx-arr', '›');
+    prev.setAttribute('aria-label', 'Previous'); next.setAttribute('aria-label', 'Next');
+    prev.disabled = next.disabled = n < 2;
+    prev.onclick = () => onMove((i + n - 1) % n);
+    next.onclick = () => onMove((i + 1) % n);
+    row.prepend(prev);
+    row.appendChild(next);
+  }
+  const valueLine = (w) => (w.pts ? `<b>${fmtPts(w.pts)}</b><small>${w.han} han ${w.fu} fu${w.limit ? ' · ' + w.limit : ''}</small>` : '<b class="neg">No yaku</b><small>can’t win on this</small>');
+
+  // ------------------------------------------------------------ split
+
+  function targetCard(a, T) {
+    const card = el('section', 'rx-target' + (T.loading ? ' loading' : ''));
+    const list = T.res ? sortTargets(T.res.targets, sortBy()) : [];
+    const pin = pinned(list);
+    if (view.pin !== null && !pin) view.pin = null;
+    const i = pin ? list.indexOf(pin) : Math.min(view.idx, Math.max(0, list.length - 1));
+    const tg = list[i];
+    if (!tg) {
+      card.appendChild(cardHead('Target hand', 0, 0, T.loading));
+      card.appendChild(sortToggle());
+      card.appendChild(el('div', 'rx-empty', T.loading ? 'Finding the ready hands in reach…' : 'No ready hand in reach'));
+      return card;
+    }
+    const best = tg.waits.reduce((x, w) => (w.pts > x.pts ? w : x), tg.waits[0]);
+    const head = cardHead('Target hand', i, list.length, T.loading, best.pts ? `<span class="rx-hf">${best.han} han ${best.fu} fu</span>` : '<span class="rx-hf neg">No yaku</span>');
+    const pinBtn = el('button', 'rx-pin' + (pin ? ' on' : ''), pin ? '★ Pinned' : '☆ Pin');
+    pinBtn.onclick = () => { view.pin = pin ? null : tg.key; d.render(); };
+    head.appendChild(pinBtn);
+    card.appendChild(head);
+    card.appendChild(sortToggle());
+    const row = el('div', 'rx-tr');
+    const tiles = el('div', 'rx-tt');
+    for (let t = 0; t < 34; t++) for (let k = 0; k < tg.c[t]; k++) tiles.appendChild(small(t, 26, k >= a.c[t] ? 'rx-new' : ''));
+    row.appendChild(tiles);
+    if (!pin) arrows(row, list.length, i, (k) => { view.idx = k; d.render(); });
+    card.appendChild(row);
+    if (tg.needs.length || tg.cuts.length) {
+      const path = el('div', 'rx-path');
+      if (tg.needs.length) { path.appendChild(el('span', '', 'Draw')); for (const t of tg.needs) path.appendChild(small(t, 18, 'rx-new')); }
+      if (tg.cuts.length) { path.appendChild(el('span', 'sep', 'Cut')); for (const t of tg.cuts) path.appendChild(small(t, 18, 'rx-cut')); }
+      card.appendChild(path);
+    }
+    const ws = el('div', 'rx-waits');
+    for (const w of tg.waits) {
+      const x = el('div', 'rx-w' + (w.left ? '' : ' gone'));
+      x.appendChild(small(w.t, 22));
+      x.appendChild(el('span', 'wl', `<b>${w.left}</b> left`));
+      x.appendChild(el('span', 'wv', valueLine(w)));
+      ws.appendChild(x);
+    }
+    card.appendChild(ws);
+    return card;
+  }
+
+  function split(box) {
     const a = analyze(d.game(), d, ui);
-    const g = a.g, H = g.h, seats = d.seats();
-    const grid = el('div', 'lx-dash');
+    const T = targetState(a);
+    const pin = T.res ? pinned(T.res.targets) : null;
+    box.appendChild(shRow(a));
+    const cols = el('div', 'rx-cols');
+    cols.appendChild(helpPanel(a, T, pin));
+    cols.appendChild(discPanel(a, T, pin));
+    box.appendChild(cols);
+    if (a.s >= 0 && a.s <= MAX_SHANTEN) box.appendChild(targetCard(a, T));
+  }
 
-    const c1 = el('section', 'lx-col');
-    c1.appendChild(el('h4', '', 'Hand'));
-    const kv = el('table', 'lx-tbl lx-kv');
-    const rows = [
-      ['Shanten', `<b class="${a.s <= 0 ? 'pos' : ''}">${shWord(a.s)}</b>`],
-      ['Std / 7p / 13o', `${shWord(a.std)} / ${a.pairs ?? '–'} / ${a.orphans ?? '–'}`],
-      [a.s === 0 && !a.full ? 'Waits' : 'Tiles that help', `<b>${a.accN}</b> <span class="muted">(${a.acc.length} kinds)</span>`],
-      ['Dora held', `<b>${a.dora}</b>`],
-      ['Wall', `${a.wall} <span class="muted">(${Math.ceil(a.wall / 4)} draws)</span>`],
-      ['Seat / round', `${WIND[g.seatWind(0)]} / ${WIND[g.roundWind]}`],
-    ];
-    kv.innerHTML = `<tbody>${rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</tbody>`;
-    c1.appendChild(kv);
-    c1.appendChild(el('h4', '', 'Scores'));
-    const sc = el('table', 'lx-tbl lx-scores');
-    const order = [0, 1, 2, 3].sort((x, y) => g.scores[y] - g.scores[x]);
-    sc.innerHTML = `<tbody>${order.map((s, i) => `<tr class="${s === 0 ? 'me' : ''}"><td>${i + 1}</td><td>${seats[s].emoji} ${seats[s].name}${H.players[s].riichi ? ' <span class="riichi-tag">R</span>' : ''}</td><td class="num">${g.scores[s].toLocaleString('en-US')}</td><td class="num muted">${s === 0 ? '' : (g.scores[s] - g.scores[0] > 0 ? '+' : '') + (g.scores[s] - g.scores[0]).toLocaleString('en-US')}</td></tr>`).join('')}</tbody>`;
-    c1.appendChild(sc);
-    grid.appendChild(c1);
+  // ------------------------------------------------------------ waits
 
-    const c2 = el('section', 'lx-col');
-    if (a.full && a.discards.length) {
-      c2.appendChild(el('h4', '', 'Discards'));
-      c2.appendChild(discardTable(a, { cols: ['after', 'tiles', 'kinds', 'danger'], max: 9 }));
-    } else {
-      c2.appendChild(el('h4', '', a.s === 0 ? 'Waits' : 'Tiles that help'));
-      const t = el('table', 'lx-tbl');
-      t.appendChild(el('thead', '', '<tr><th>Tile</th><th class="num">Left</th><th class="c-danger">Danger</th></tr>'));
-      const tb = el('tbody');
-      for (const x of a.acc) {
-        const tr = el('tr');
-        tr.appendChild(tileCell(x));
-        tr.appendChild(el('td', 'num strong', String(a.rem[x])));
-        tr.appendChild(dangerCell(a, a.danger[x]));
-        tb.appendChild(tr);
+  function waits(box) {
+    const a = analyze(d.game(), d, ui);
+    const T = targetState(a);
+    box.appendChild(shRow(a));
+    const has = !!(T.res && T.res.targets.length);
+    if (!has && !T.loading) {
+      // too far (or nothing in reach): the same lists Split shows
+      const cols = el('div', 'rx-cols');
+      cols.appendChild(helpPanel(a, T, null));
+      cols.appendChild(discPanel(a, T, null));
+      box.appendChild(cols);
+      if (a.s >= 0) box.appendChild(el('div', 'rx-note', `Waits show up once you are ${MAX_SHANTEN} tiles or fewer from ready.`));
+      decorateHand(a, null);
+      return;
+    }
+    const gs = has ? waitGroups(T.res.targets, a.rem, sortBy()) : [];
+    const i = Math.min(view.idx, Math.max(0, gs.length - 1));
+    const g = gs[i];
+    const card = el('section', 'rx-target rx-wait' + (T.loading ? ' loading' : ''));
+    card.appendChild(cardHead('Target wait', i, gs.length, T.loading));
+    card.appendChild(sortToggle());
+    if (!g) {
+      card.appendChild(el('div', 'rx-empty', 'Finding the waits in reach…'));
+      box.appendChild(card);
+      decorateHand(a, null);
+      return;
+    }
+    const row = el('div', 'rx-wrow');
+    const mid = el('div', 'rx-wmid');
+    mid.appendChild(small(g.t, 44, 'rx-win'));
+    mid.appendChild(el('div', 'rx-wnum', `<b>${g.left}</b><small>left to win on</small>`));
+    const range = g.worst.pts !== g.best.pts ? `<span class="rng">from ${short(g.worst.pts)}</span>` : '';
+    mid.appendChild(el('div', 'rx-wval', `${valueLine(g.best)}${range}<span class="wy">${g.best.yaku.join(', ')}</span>`));
+    row.appendChild(mid);
+    arrows(row, gs.length, i, (k) => { view.idx = k; d.render(); });
+    card.appendChild(row);
+    if (g.lead.length) {
+      card.appendChild(el('div', 'rx-lh', `<span>Tiles that lead here</span><b>${g.leadN}</b><small>tiles · ${g.lead.length} kind${g.lead.length === 1 ? '' : 's'} · ${g.hands} ready hand${g.hands === 1 ? '' : 's'}</small>`));
+      const chips = el('div', 'rx-lead');
+      for (const x of g.lead) {
+        const c = el('div', 'rx-lc' + (x.left ? '' : ' gone'));
+        c.appendChild(small(x.t, 28));
+        c.appendChild(el('b', '', String(x.left)));
+        chips.appendChild(c);
       }
-      t.appendChild(tb);
-      c2.appendChild(t);
-    }
-    grid.appendChild(c2);
+      card.appendChild(chips);
+    } else card.appendChild(el('div', 'rx-lh', '<span>You are ready</span><small>this wait is live now</small>'));
+    box.appendChild(card);
 
-    const c3 = el('section', 'lx-col');
-    c3.appendChild(el('h4', '', 'Yaku'));
-    c3.appendChild(yakuTable(a, { why: false }));
-    c3.appendChild(el('h4', '', 'Opponents'));
-    const op = el('table', 'lx-tbl lx-opp');
-    op.appendChild(el('thead', '', '<tr><th>Who</th><th class="num">Calls</th><th class="num">Disc.</th><th class="num">Threat</th></tr>'));
-    const ob = el('tbody');
-    for (const s of [1, 2, 3]) {
-      const q = H.players[s];
-      const tr = el('tr', a.threats[s] >= 1 ? 'hot' : '');
-      tr.innerHTML = `<td>${seats[s].emoji} ${seats[s].name}${q.riichi ? ' <span class="riichi-tag">R</span>' : ''}</td><td class="num">${q.melds.filter((m) => m.kind !== 'ankan').length}</td><td class="num">${q.discards.length}</td><td class="num ${a.threats[s] >= 0.7 ? 'neg' : a.threats[s] > 0 ? 'warn' : 'muted'}">${a.threats[s] ? pct(a.threats[s]) : '–'}</td>`;
-      ob.appendChild(tr);
+    const all = el('section', 'rx-panel rx-list');
+    all.appendChild(el('h4', '', 'All waits in reach'));
+    const tb = el('table', 'rx-tbl');
+    tb.innerHTML = '<thead><tr><th>Wait</th><th class="ctr">Left</th><th class="ctr">Lead</th><th class="num">Value</th></tr></thead>';
+    const body = el('tbody');
+    const topV = Math.max(1, ...gs.map((x) => x.best.pts));
+    gs.forEach((x, k) => {
+      const tr = el('tr', k === i ? 'on' : '');
+      const td = el('td', 'tc'); td.appendChild(small(x.t, 22)); tr.appendChild(td);
+      tr.appendChild(el('td', 'ctr strong', String(x.left)));
+      tr.appendChild(el('td', 'ctr', String(x.leadN)));
+      tr.appendChild(el('td', 'num rx-wv2', x.best.pts ? `${vbar(Math.round((x.best.pts / topV) * 100), 'gold')}<b>${short(x.best.pts)}</b><small>${x.best.han}h${x.best.fu}</small>` : '<span class="neg">no yaku</span>'));
+      tr.onclick = () => { view.idx = k; d.render(); };
+      body.appendChild(tr);
+    });
+    tb.appendChild(body);
+    const sc = el('div', 'rx-scroll'); sc.appendChild(tb); all.appendChild(sc);
+    box.appendChild(all);
+    box.appendChild(el('div', 'rx-note', `<span><b class="rx-kp best">12</b> on a tile: waits still in reach if you cut it</span> <span><i class="rx-ks"></i> danger</span> <span><b class="neg">↑</b> goes back a step</span>`));
+    decorateHand(a, T);
+  }
+
+  // Waits layout: on each of your tiles, how many waits survive cutting it, and its danger.
+  function decorateHand(a, T) {
+    const tiles = document.querySelectorAll('#hand .tile[data-id]');
+    if (!tiles.length) return;
+    const rows = new Map(discardRows(a, T || { res: null }, null).map((r) => [r.t, r]));
+    const best = a.full ? discardRows(a, T || { res: null }, null)[0] : null;
+    for (const e of tiles) {
+      const t = typeOf(+e.dataset.id);
+      const r = rows.get(t);
+      if (!r) continue;
+      const v = r.back ? '↑' : T && T.loading ? '…' : r.waits !== undefined ? String(r.waits) : r.tiles !== null ? String(r.tiles) : '';
+      if (v) e.appendChild(el('span', 'rx-kp' + (r.back ? ' back' : '') + (best && best.t === t && !r.back ? ' best' : ''), v));
+      if (a.anyThreat) {
+        const x = pct(r.danger);
+        e.appendChild(el('span', 'rx-dgs', `<i style="width:${Math.max(8, x)}%;background:${x ? dgColor(x) : 'var(--good)'}"></i>`));
+      }
     }
-    op.appendChild(ob);
-    c3.appendChild(op);
-    grid.appendChild(c3);
-    box.appendChild(grid);
   }
 
   // ------------------------------------------------------------ C: matrix
@@ -353,5 +531,5 @@ export function createRiichiLayouts(d) {
     box.appendChild(el('div', 'lx-legend', '<span><i class="k held"></i>in hand ×n</span><span><i class="k helps"></i>would help</span><span><i class="k best"></i>best cut</span><span>Right of each tile: <b class="hd">×n</b> held · <b>12</b> tiles that help if you cut it (↑ goes backwards) · <b class="lft">3</b> unseen</span>' + (a.anyThreat ? '<span><i class="k dg"></i>dangerous</span>' : '')));
   }
 
-  return { table, dash, matrix };
+  return { split, waits, matrix };
 }

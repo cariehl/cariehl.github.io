@@ -89,7 +89,7 @@ export function makeRecord(game, seats, replays = null) {
 }
 
 export function stats(list) {
-  const s = { games: list.length, coins: 0, place: [0, 0, 0, 0], points: 0, hands: 0, wins: 0, dealIns: 0, riichi: 0, open: 0, winPoints: 0, best: null, vs: {} };
+  const s = { games: list.length, coins: 0, place: [0, 0, 0, 0], points: 0, hands: 0, wins: 0, dealIns: 0, riichi: 0, open: 0, winPoints: 0, best: null };
   for (const g of list) {
     const me = g.final.find((f) => f.seat === 0);
     if (!me) continue;
@@ -110,15 +110,6 @@ export function stats(list) {
         }
         if (w.from === 0) s.dealIns++;
       }
-    }
-    for (const f of g.final) {
-      if (f.seat === 0) continue;
-      const seat = g.seats[f.seat];
-      if (!seat || !seat.persona) continue;
-      const v = (s.vs[seat.persona] ||= { games: 0, theirPlace: 0, beat: 0 });
-      v.games++;
-      v.theirPlace += f.place;
-      if (me.place < f.place) v.beat++;
     }
   }
   return s;
