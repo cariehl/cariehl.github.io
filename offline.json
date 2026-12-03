@@ -227,8 +227,8 @@
    ]
   },
   "lantern-riichi": {
-   "version": "b9176c5a512a",
-   "bytes": 454297,
+   "version": "3dd2976aea40",
+   "bytes": 459779,
    "files": [
     "lantern-riichi/",
     "lantern-riichi/css/style.css",
@@ -248,6 +248,7 @@
     "lantern-riichi/js/game.js",
     "lantern-riichi/js/hand-order.js",
     "lantern-riichi/js/history.js",
+    "lantern-riichi/js/morph.js",
     "lantern-riichi/js/replay-view.js",
     "lantern-riichi/js/replay.js",
     "lantern-riichi/js/score.js",

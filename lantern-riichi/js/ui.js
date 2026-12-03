@@ -13,6 +13,7 @@ import { AmericanGame } from './american/game.js';
 import { createAmericanTable } from './american/table.js';
 import { createFocus, LAYOUTS } from './focus.js';
 import { arrangeHand, dragToArrange, arranging } from './hand-order.js';
+import { morph, morphHTML, draft, commit, setText } from './morph.js';
 import { setCustomCards, allCards, cardById } from './american/card.js';
 import { loadCustomCards, saveCustomCards, parseCardText, cardToText, TEMPLATE } from './american/custom.js';
 import { createRecorder } from './replay.js';
@@ -983,44 +984,38 @@ function render(fresh = false) {
   if (!game || !game.h) return;
   if (game.mode === 'american') return AM.render(fresh);
   const g = game, H = g.h;
-  $('.bar-dora small').textContent = 'Dora';
-  $('#roundName').textContent = roundName(g.round);
-  $('#roundSub').textContent = `${g.honba} honba · ${g.sticks} riichi`;
-  $('#wallLeft').textContent = H.wall.length;
-  $('#centerRound').textContent = roundName(g.round);
-  $('#centerWall').textContent = `${H.wall.length} left`;
-  $('#centerCount').textContent = `${g.honba} honba · ${g.sticks} riichi`;
-  const dr = $('#doraRow');
-  dr.innerHTML = '';
+  // Each part is built afresh and morphed onto the page (js/morph.js): only what changed is touched.
+  setText($('.bar-dora small'), 'Dora');
+  setText($('#roundName'), roundName(g.round));
+  setText($('#roundSub'), `${g.honba} honba · ${g.sticks} riichi`);
+  setText($('#wallLeft'), H.wall.length);
+  setText($('#centerRound'), roundName(g.round));
+  setText($('#centerWall'), `${H.wall.length} left`);
+  setText($('#centerCount'), `${g.honba} honba · ${g.sticks} riichi`);
   doraTypes = new Set(H.doraInd.slice(0, H.doraShown).map((id) => doraOf(typeOf(id))));
-  for (let i = 0; i < 5; i++) dr.appendChild(i < H.doraShown ? tileEl(H.doraInd[i], { dora: false }) : tileEl(null, { back: true }));
-  const cd = $('#tableDoraRow');
-  cd.innerHTML = '';
-  for (let i = 0; i < 5; i++) cd.appendChild(i < H.doraShown ? tileEl(H.doraInd[i], { dora: false }) : tileEl(null, { back: true }));
+  for (const row of [$('#doraRow'), $('#tableDoraRow')]) {
+    morph(row, (dr) => { for (let i = 0; i < 5; i++) dr.appendChild(i < H.doraShown ? tileEl(H.doraInd[i], { dora: false }) : tileEl(null, { back: true })); });
+  }
 
   const turnSeat = currentTurnSeat();
   for (let s = 0; s < 4; s++) {
     const p = H.players[s];
     const layer = $(`.layer[data-rel="${s}"]`);
-    const river = $('.river', layer);
-    river.innerHTML = '';
-    p.discards.forEach((d, i) => {
+    morph($('.river', layer), (river) => p.discards.forEach((d, i) => {
       const side = i === p.riichiIndex;
       const cls = (d.called ? 'called' : '') + (ui.lastDiscard === s && i === p.discards.length - 1 ? ' last' + (fresh ? ' fresh' : '') : '');
       river.appendChild(tileEl(d.id, { side, cls }));
-    });
+    }));
     $('.stick', layer).classList.toggle('on', p.riichi);
-    const melds = $('.melds', layer);
-    melds.innerHTML = '';
-    for (const m of p.melds.slice().reverse()) melds.appendChild(meldEl(m));
+    morph($('.melds', layer), (melds) => { for (const m of p.melds.slice().reverse()) melds.appendChild(meldEl(m)); });
     const info = $('.seatinfo', layer);
     const wind = g.seatWind(s);
-    info.innerHTML = `<span class="wind${wind === 0 ? ' dealer' : ''}${latinWinds() ? ' am' : ''}">${latinWinds() ? 'ESWN'[wind] : WIND_KANJI[wind]}</span><b>${fmt(g.scores[s])}</b>`;
+    morphHTML(info, `<span class="wind${wind === 0 ? ' dealer' : ''}${latinWinds() ? ' am' : ''}">${latinWinds() ? 'ESWN'[wind] : WIND_KANJI[wind]}</span><b>${fmt(g.scores[s])}</b>`);
     info.classList.toggle('turn', turnSeat === s);
     const plate = $(`.plate[data-rel="${s}"]`);
     if (plate) {
       const st = seats[s];
-      plate.innerHTML = `<span class="av" style="--c:${st.color}">${st.emoji}</span><span class="who"><b>${esc(st.tag || st.name)}</b><small>${p.riichi ? '<span class="riichi-tag">Riichi</span>' : ''}${WIND_NAMES[wind]}${wind === 0 ? ' · dealer' : ''}</small>${s ? `<small>${st.style}</small>` : ''}</span><span class="dir">${['you', 'right', 'across', 'left'][s]}</span>`;
+      morphHTML(plate, `<span class="av" style="--c:${st.color}">${st.emoji}</span><span class="who"><b>${esc(st.tag || st.name)}</b><small>${p.riichi ? '<span class="riichi-tag">Riichi</span>' : ''}${WIND_NAMES[wind]}${wind === 0 ? ' · dealer' : ''}</small>${s ? `<small>${st.style}</small>` : ''}</span><span class="dir">${['you', 'right', 'across', 'left'][s]}</span>`);
       plate.classList.toggle('turn', turnSeat === s);
     }
   }
@@ -1047,8 +1042,7 @@ function currentTurnSeat() {
 function renderHand() {
   if (arranging()) return;
   const H = game.h, p = H.players[0];
-  const hand = $('#hand');
-  hand.innerHTML = '';
+  const hand = draft($('#hand'));
   hand.classList.toggle('mine', !!ui.turn);
   const t = ui.turn;
   let ids = p.hand.slice().sort((a, b) => a - b);
@@ -1074,6 +1068,7 @@ function renderHand() {
   };
   ids.forEach((id) => add(id, false));
   if (drawn !== null) add(drawn, true);
+  commit(hand);
 }
 
 // Tile types in a 14-tile hand whose discard leaves the hand ready (tenpai),
@@ -1157,9 +1152,8 @@ function btn(label, cls, fn) {
   return b;
 }
 
-function renderActions() {
-  const box = $('#actions');
-  box.innerHTML = '';
+function renderActions() { morph($('#actions'), fillActions); }
+function fillActions(box) {
   if (ui.turn) {
     const o = ui.turn.opts;
     if (ui.kanPick) {
@@ -1212,9 +1206,8 @@ function chiLikeBtn(types, fn, label = '') {
   return b;
 }
 
-function renderWaits() {
-  const box = $('#waits');
-  box.innerHTML = '';
+function renderWaits() { morph($('#waits'), fillWaits); }
+function fillWaits(box) {
   box.hidden = true;
   if (!settings.showWaits || !game || !game.h) return;
   const H = game.h, p = H.players[0];

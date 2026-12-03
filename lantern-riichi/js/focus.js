@@ -6,6 +6,7 @@
 
 import { createRiichiLayouts, LAYOUTS } from './focus-riichi.js';
 import { dangerReport } from './bots.js';
+import { morph } from './morph.js';
 
 export { LAYOUTS };
 
@@ -61,29 +62,33 @@ export function createFocus(d) {
     return settings.discardHint === 'always' || (on && settings.discardHint === 'focus');
   }
 
-  function tabsRow(tabs, list, on, pick) {
-    tabs.innerHTML = '';
-    for (const [k, label] of list) {
-      const b = el('button', k === on ? 'on' : '', label);
-      b.onclick = () => { pick(k); d.saveSettings(); render(); for (const x of document.querySelectorAll('#focus .fx-body, .hud-side .fx-body')) x.scrollTop = 0; };
-      tabs.appendChild(b);
-    }
+  function tabsRow(live, list, on, pick) {
+    morph(live, (tabs) => {
+      for (const [k, label] of list) {
+        const b = el('button', k === on ? 'on' : '', label);
+        b.onclick = () => { pick(k); d.saveSettings(); render(); for (const x of document.querySelectorAll('#focus .fx-body, .hud-side .fx-body')) x.scrollTop = 0; };
+        tabs.appendChild(b);
+      }
+    });
   }
 
   // one panel: the hands (American) or a riichi layout, the unseen tiles, or the table
-  function fill(body, tab, g, layout) {
+  // Built afresh and morphed onto the page (js/morph.js), so the panel and anything scrolled
+  // inside it keep their place; a different tab or layout starts at the top.
+  function fill(live, tab, g, layout) {
     const key = tab + (tab === 'hands' ? layout : '');
-    const keep = body.dataset.tab === key ? body.scrollTop : 0;
-    body.innerHTML = '';
-    body.dataset.tab = key;
-    body.className = 'fx-body' + (tab === 'hands' && g.mode !== 'american' ? ` fxl-${layout}` : '');
-    if (tab === 'hands') {
-      if (g.mode === 'american') d.amHands(body);
-      else RL[layout](body);
-    }
-    else if (tab === 'tiles') tilesTab(body, d.info());
-    else tableTab(body, d.info());
-    body.scrollTop = keep;
+    const same = live.dataset.tab === key;
+    morph(live, (body) => {
+      body.dataset.tab = key;
+      body.className = 'fx-body' + (tab === 'hands' && g.mode !== 'american' ? ` fxl-${layout}` : '');
+      if (tab === 'hands') {
+        if (g.mode === 'american') d.amHands(body);
+        else RL[layout](body);
+      }
+      else if (tab === 'tiles') tilesTab(body, d.info());
+      else tableTab(body, d.info());
+    });
+    if (!same) live.scrollTop = 0;
   }
 
   // Wide desktop screens keep the table in the middle: your hand on the left (with the riichi
@@ -91,7 +96,7 @@ export function createFocus(d) {
   function renderHud(g, layout) {
     const L = $('#hudL'), R = $('#hudR');
     const lt = $('.fx-tabs', L);
-    if (g.mode === 'american') { lt.innerHTML = ''; lt.appendChild(el('button', 'on', 'Hands')); }
+    if (g.mode === 'american') morph(lt, (x) => x.appendChild(el('button', 'on', 'Hands')));
     else tabsRow(lt, LAYOUTS, layout, (k) => { settings.focusLayout = k; });
     fill($('.fx-body', L), 'hands', g, layout);
     const rtab = settings.hudTab === 'tiles' ? 'tiles' : 'table';
@@ -100,8 +105,8 @@ export function createFocus(d) {
   }
 
   // The last discard, big, with who threw it: the tile you'd be calling.
-  function renderLast(box, g) {
-    box.innerHTML = '';
+  function renderLast(live, g) { morph(live, (box) => fillLast(box, g)); }
+  function fillLast(box, g) {
     const s = ui.lastDiscard;
     const H = g.h;
     if (s === null || s === undefined || !H.players[s].discards.length) {

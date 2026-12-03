@@ -7,6 +7,7 @@ import { arrangeHand, arranging } from '../hand-order.js';
 import { parseGroups, missing, exposuresFit, compileCard, strengthScores } from './hands.js';
 import { amBotTurn, amBotReaction, amBotPass, amBotVote, amBotCourtesy, closestTargets } from './bots.js';
 import { AM_RULES } from './game.js';
+import { morph, morphHTML, draft, commit, setText } from '../morph.js';
 import { cardById } from './card.js';
 import { loadRecord, saveRecord, noteHand, noteGame, backfill, summary } from './record.js';
 import { loadHistory } from '../history.js';
@@ -171,39 +172,34 @@ export function createAmericanTable(d) {
     const g = game();
     if (!g || !g.h) return;
     const H = g.h, seats = d.seats();
-    $('#roundName').textContent = `Hand ${g.handNo + 1}/${g.totalHands}`;
-    $('#roundSub').textContent = H.charleston ? `${STAGE_NAME[H.charleston.stage]}` : H.phase === 'charleston' ? 'Charleston' : `${seats[g.dealer].name} dealt`;
-    $('#wallLeft').textContent = H.wall.length;
-    $('#centerRound').textContent = H.charleston ? `Pass ${DIR_NAME[H.charleston.dir]}` : H.phase === 'charleston' ? 'Charleston' : `Hand ${g.handNo + 1}`;
-    $('#centerWall').textContent = H.charleston ? STAGE_NAME[H.charleston.stage] : `${H.wall.length} left`;
-    $('#centerCount').textContent = H.phase === 'play' ? `${seats[g.dealer].name} dealt` : '';
-    $('.bar-dora small').textContent = g.card.name;
-    const dr = $('#doraRow');
-    dr.innerHTML = '';
-    dr.appendChild(btn('Card', 'ghost small card-btn', () => cardSheet()));
+    // each part is built afresh and morphed onto the page (js/morph.js): only what changed is touched
+    setText($('#roundName'), `Hand ${g.handNo + 1}/${g.totalHands}`);
+    setText($('#roundSub'), H.charleston ? `${STAGE_NAME[H.charleston.stage]}` : H.phase === 'charleston' ? 'Charleston' : `${seats[g.dealer].name} dealt`);
+    setText($('#wallLeft'), H.wall.length);
+    setText($('#centerRound'), H.charleston ? `Pass ${DIR_NAME[H.charleston.dir]}` : H.phase === 'charleston' ? 'Charleston' : `Hand ${g.handNo + 1}`);
+    setText($('#centerWall'), H.charleston ? STAGE_NAME[H.charleston.stage] : `${H.wall.length} left`);
+    setText($('#centerCount'), H.phase === 'play' ? `${seats[g.dealer].name} dealt` : '');
+    setText($('.bar-dora small'), g.card.name);
+    morph($('#doraRow'), (dr) => dr.appendChild(btn('Card', 'ghost small card-btn', () => cardSheet())));
 
     const ts = turnSeat(H);
     for (let s = 0; s < 4; s++) {
       const p = H.players[s];
       const layer = $(`.layer[data-rel="${s}"]`);
-      const river = $('.river', layer);
-      river.innerHTML = '';
-      p.discards.forEach((x, i) => {
+      morph($('.river', layer), (river) => p.discards.forEach((x, i) => {
         const cls = (x.called ? 'called' : '') + (ui.lastDiscard === s && i === p.discards.length - 1 ? ' last' + (fresh ? ' fresh' : '') : '');
         river.appendChild(amTile(x.id, { cls }));
-      });
+      }));
       $('.stick', layer).classList.remove('on');
-      const melds = $('.melds', layer);
-      melds.innerHTML = '';
-      for (const e of p.exposures.slice().reverse()) melds.appendChild(exposureEl(e));
+      morph($('.melds', layer), (melds) => { for (const e of p.exposures.slice().reverse()) melds.appendChild(exposureEl(e)); });
       const w = g.seatWind(s);
       const info = $('.seatinfo', layer);
-      info.innerHTML = `<span class="wind am${w === 0 ? ' dealer' : ''}">${WIND_LETTER[w]}</span><b>${signed(g.scores[s])}</b>`;
+      morphHTML(info, `<span class="wind am${w === 0 ? ' dealer' : ''}">${WIND_LETTER[w]}</span><b>${signed(g.scores[s])}</b>`);
       info.classList.toggle('turn', ts === s);
       const plate = $(`.plate[data-rel="${s}"]`);
       if (plate) {
         const st = seats[s];
-        plate.innerHTML = `<span class="av" style="--c:${st.color}">${st.emoji}</span><span class="who"><b>${String(st.tag || st.name).replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`)}</b><small>${WIND_WORD[w]}${w === 0 ? ' · dealer' : ''}${p.exposures.length ? ` · ${p.exposures.length} exposed` : ''}</small>${s ? `<small>${st.style}</small>` : ''}</span><span class="dir">${['you', 'right', 'across', 'left'][s]}</span>`;
+        morphHTML(plate, `<span class="av" style="--c:${st.color}">${st.emoji}</span><span class="who"><b>${String(st.tag || st.name).replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`)}</b><small>${WIND_WORD[w]}${w === 0 ? ' · dealer' : ''}${p.exposures.length ? ` · ${p.exposures.length} exposed` : ''}</small>${s ? `<small>${st.style}</small>` : ''}</span><span class="dir">${['you', 'right', 'across', 'left'][s]}</span>`);
         plate.classList.toggle('turn', ts === s);
       }
     }
@@ -220,8 +216,7 @@ export function createAmericanTable(d) {
   function renderHand() {
     if (arranging()) return;
     const H = game().h, p = H.players[0];
-    const hand = $('#hand');
-    hand.innerHTML = '';
+    const hand = draft($('#hand'));
     hand.classList.toggle('mine', !!(ui.turn || ui.pass));
     let ids = amSort(p.hand);
     let drawn = null;
@@ -251,6 +246,7 @@ export function createAmericanTable(d) {
     };
     ids.forEach((id) => add(id, false));
     if (drawn !== null) add(drawn, true);
+    commit(hand);
   }
 
   function onTileTap(id) {
@@ -288,9 +284,8 @@ export function createAmericanTable(d) {
     return b;
   }
 
-  function renderActions() {
-    const box = $('#actions');
-    box.innerHTML = '';
+  function renderActions() { morph($('#actions'), fillActions); }
+  function fillActions(box) {
     const g = game();
     if (ui.pass) {
       const { count, dir, stage, sel } = ui.pass;
@@ -392,9 +387,8 @@ export function createAmericanTable(d) {
     return row;
   }
 
-  function renderHint() {
-    const box = $('#waits');
-    box.innerHTML = '';
+  function renderHint() { morph($('#waits'), fillHint); }
+  function fillHint(box) {
     box.hidden = true;
     box.classList.remove('am-hint');
     const g = game();
