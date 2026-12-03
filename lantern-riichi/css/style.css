@@ -109,10 +109,6 @@ h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; letter-sp
   .menu-card h2 { margin: 11px 0 6px; }
 }
 .menu-links { display: flex; gap: 8px; margin-top: 10px; }
-.backup-note { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 13.5px; color: var(--muted); }
-.backup-note[hidden] { display: none; }
-.backup-note span { flex: 1; }
-.backup-note .btn { flex: none; min-height: 36px; }
 .sheet-card .data-note { margin-top: 10px; }
 .sheet-card .data-last { margin: 4px 0 0; font-size: 13px; }
 .data-status { margin-top: 8px; font-size: 13.5px; }

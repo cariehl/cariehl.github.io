@@ -16,7 +16,7 @@ import { setCustomCards, allCards, cardById } from './american/card.js';
 import { loadCustomCards, saveCustomCards, parseCardText, cardToText, TEMPLATE } from './american/custom.js';
 import { createRecorder } from './replay.js';
 import { createReplayView } from './replay-view.js';
-import { makeBackup, backupFileName, readBackup, restoreBackup, summarize, loadMeta, saveMeta, shouldNudge, requestPersist, isPersisted } from './backup.js';
+import { makeBackup, backupFileName, readBackup, restoreBackup, summarize, loadMeta, saveMeta, requestPersist, isPersisted } from './backup.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const el = (tag, cls, html) => {
@@ -218,7 +218,6 @@ function renderMenu() {
   $('#walletDebt').classList.toggle('neg', wallet.debt > 0);
   $('#shortNote').hidden = W.canAfford(wallet, stake);
   $('#shortNote').textContent = W.canBorrow(wallet) ? `You need ${fmt(stake.buyIn - wallet.coins)} more for this table. Visit the bank for a loan, or pick a smaller table.` : 'The bank won\'t lend you more. Pick a smaller table, play a friendly game, or visit the bank.';
-  $('#backupNote').hidden = !shouldNudge({ meta: loadMeta(), games: loadHistory().length, persisted: dataKept });
   const av = myAvatar();
   $('#walletAv').textContent = av.emoji;
   $('#walletAv').style.setProperty('--c', av.color);
@@ -1336,7 +1335,7 @@ function settingsSheet() {
 
 // Whether the browser has promised to keep this site's data (navigator.storage.persisted).
 let dataKept = false;
-isPersisted().then((v) => { dataKept = v; if (!$('#menu').hidden) renderMenu(); });
+isPersisted().then((v) => { dataKept = v; });
 
 const fmtDate = (iso) => new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 const summaryText = (s) => `${s.games} game${s.games === 1 ? '' : 's'}${s.coins === null ? '' : `, ${coins(s.coins)}`}${s.cards ? `, ${s.cards} card${s.cards === 1 ? '' : 's'} you typed in` : ''}${s.inProgress ? ', a game in progress' : ''}`;
@@ -1408,7 +1407,6 @@ function dataControls(card) {
     status.innerHTML = '';
     if (await exportBackup()) {
       last.textContent = `Last backup: ${fmtDate(new Date().toISOString())}`;
-      $('#backupNote').hidden = true;
     }
   }));
   card.appendChild(file);
@@ -1416,14 +1414,6 @@ function dataControls(card) {
   card.appendChild(status);
 }
 
-function dataSheet() {
-  return openSheet((card, done) => {
-    sheetHead(card, 'Back up your games', { close: () => { done(); renderMenu(); } });
-    dataControls(card);
-  });
-}
-$('#backupGo').onclick = () => dataSheet();
-$('#backupLater').onclick = () => { saveMeta({ ...loadMeta(), snoozed: new Date().toISOString() }); $('#backupNote').hidden = true; };
 
 // pause menu
 $('#pauseBtn').onclick = () => {

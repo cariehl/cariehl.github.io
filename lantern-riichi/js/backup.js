@@ -12,13 +12,10 @@ export const KEYS = [
   'lantern-riichi.cards.v1',
   'lantern-riichi.amcard.v1',
 ];
-// When you last exported and when the menu reminder was put off. Not itself backed up.
+// When you last exported. Not itself backed up.
 export const META_KEY = 'lantern-riichi.backup.v1';
 export const FORMAT = 'lantern-mahjong-backup';
 export const VERSION = 1;
-const DAY = 864e5;
-export const NUDGE_EVERY = 14 * DAY; // remind again this long after an export or a "Later"
-export const NUDGE_MIN_GAMES = 3; // no reminder until there is something worth keeping
 
 function getStore() {
   try { return globalThis.localStorage || null; } catch { return null; }
@@ -86,19 +83,11 @@ export function restoreBackup(backup, store = getStore()) {
 }
 
 export function loadMeta(store = getStore()) {
-  try { return { lastExport: null, snoozed: null, ...JSON.parse(store.getItem(META_KEY) || '{}') }; } catch { return { lastExport: null, snoozed: null }; }
+  try { return { lastExport: null, ...JSON.parse(store.getItem(META_KEY) || '{}') }; } catch { return { lastExport: null }; }
 }
 
 export function saveMeta(meta, store = getStore()) {
   try { store.setItem(META_KEY, JSON.stringify(meta)); } catch { /* storage unavailable */ }
-}
-
-// Should the menu remind you to back up? Not while the browser has promised to keep the
-// data, not before there are a few games, and not within NUDGE_EVERY of an export or a "Later".
-export function shouldNudge({ meta, games, persisted, now = Date.now() }) {
-  if (persisted || games < NUDGE_MIN_GAMES) return false;
-  const last = Math.max(meta.lastExport ? Date.parse(meta.lastExport) : 0, meta.snoozed ? Date.parse(meta.snoozed) : 0);
-  return now - last >= NUDGE_EVERY;
 }
 
 // Ask the browser to keep this site's data (navigator.storage.persist). Chrome and Safari
