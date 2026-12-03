@@ -363,7 +363,21 @@ function cardEditor(card) {
   });
 }
 for (const b of document.querySelectorAll('#lengthSeg button')) b.onclick = () => { settings.length = b.dataset.v; saveSettings(); renderMenu(); };
-$('#startBtn').onclick = () => { if (settings.opponents.length === 3) startGame(null); };
+$('#startBtn').onclick = async () => {
+  if (settings.opponents.length !== 3) return;
+  if (!await confirmOverwrite()) return;
+  startGame(null);
+};
+
+// A new game takes the place of the saved one, and the saved game's buy-in is lost: ask first.
+function confirmOverwrite() {
+  const save = readJSON(SAVE_KEY);
+  if (!save) return Promise.resolve(true);
+  const buyIn = W.stakeById(save.stake || 'free').buyIn;
+  return ask(buyIn
+    ? { title: 'Warning!', body: `You have a game in progress. Starting a new game will <b>cancel</b> your in-progress game, and you will lose your buy-in of ${coins(buyIn)}.`, ok: `Forfeit ${fmt(buyIn)}`, cancel: 'Go back', danger: true }
+    : { title: 'Warning!', body: 'You have a game in progress. Starting a new game will <b>cancel</b> it.', ok: 'Start new game', cancel: 'Go back', danger: true });
+}
 $('#continueBtn').onclick = () => { const s = readJSON(SAVE_KEY); if (s) startGame(s); };
 $('#historyBtn').onclick = () => { histMode = settings.mode; renderHistory(); show('history'); };
 $('#historyBack').onclick = () => { renderMenu(); show('menu'); };
