@@ -901,3 +901,5 @@ body.hud .lx-cut { font-size: 10px; }
 .rx-yk b { font-size: 10.5px; color: #1d1606; background: var(--gold); border-radius: 4px; padding: 0 4px; }
 .rx-yk.dora b { background: rgba(232, 163, 61, 0.8); }
 .rx-yk.some { opacity: 0.7; } .rx-yk.some b { background: transparent; color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+/* Discard hints at the table: room above the tiles for the numbers */
+#hand:has(.rx-kp) { padding-top: calc(var(--hw) * 0.42); }

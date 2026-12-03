@@ -264,6 +264,10 @@ export function createRiichiLayouts(d) {
     return rows;
   }
 
+  // The discards as good as the top one (same count kept, not a step back): all highlighted alike.
+  const score = (r) => r.hands ?? r.tiles ?? 0;
+  const isBest = (a, rows, r) => a.full && !!rows.length && !r.back && !rows[0].back && score(r) === score(rows[0]);
+
   // Tiles that help when there are no targets: every tile that gets you a step closer.
   function plainHelpers(a) {
     const set = new Set(a.full ? a.discards.filter((o) => o.s === a.s).flatMap((o) => o.acc) : a.acc);
@@ -309,7 +313,7 @@ export function createRiichiLayouts(d) {
     const body = el('tbody');
     const rows = discardRows(a, T, pin);
     rows.forEach((r, i) => {
-      const tr = el('tr', (i === 0 && a.full ? 'best' : '') + (r.back ? ' back' : '') + (r.pin === false ? ' breaks' : '') + (ui.selected === r.id ? ' on' : ''));
+      const tr = el('tr', (!T.loading && isBest(a, rows, r) ? 'best' : '') + (r.back ? ' back' : '') + (r.pin === false ? ' breaks' : '') + (ui.selected === r.id ? ' on' : ''));
       const td = el('td', 'tc'); td.appendChild(small(r.t, 24)); tr.appendChild(td);
       const n = r.back ? `<span class="neg">↑${r.s}</span>` : T.loading ? '<span class="rx-wait">…</span>' : has ? `${r.hands}${r.pin ? ' <span class="rx-pinned">★</span>' : ''}` : r.tiles === null ? '–' : String(r.tiles);
       tr.appendChild(el('td', 'ctr strong', n));
@@ -446,7 +450,6 @@ export function createRiichiLayouts(d) {
       cols.appendChild(discPanel(a, T, null));
       box.appendChild(cols);
       if (a.s >= 0) box.appendChild(el('div', 'rx-note', `Waits show up once you are ${MAX_SHANTEN} tiles or fewer from ready.`));
-      decorateHand(a, null);
       return;
     }
     const gs = has ? waitGroups(T.res.targets, a.rem, sortBy()) : [];
@@ -458,7 +461,6 @@ export function createRiichiLayouts(d) {
     if (!g) {
       card.appendChild(el('div', 'rx-empty', 'Finding the waits in reach…'));
       box.appendChild(card);
-      decorateHand(a, null);
       return;
     }
     const row = el('div', 'rx-wrow');
@@ -504,22 +506,32 @@ export function createRiichiLayouts(d) {
     tb.appendChild(body);
     const sc = el('div', 'rx-scroll'); sc.appendChild(tb); all.appendChild(sc);
     box.appendChild(all);
-    box.appendChild(el('div', 'rx-note', `<span><b class="rx-kp best">12</b> on a tile: waits still in reach if you cut it</span> <span><i class="rx-ks"></i> danger</span> <span><b class="neg">↑</b> goes back a step</span>`));
-    decorateHand(a, T);
+    if (d.settings.discardHint !== 'never') box.appendChild(el('div', 'rx-note', `<span><b class="rx-kp best">12</b> on a tile: ready hands still in reach if you cut it</span> <span><i class="rx-ks"></i> danger</span> <span><b class="neg">↑</b> goes back a step</span>`));
   }
 
   // Waits layout: on each of your tiles, how many waits survive cutting it, and its danger.
+  // Discard hints on your tiles anywhere (Settings → Discard hints), not only in the Waits layout.
+  function hints() {
+    const g = d.game();
+    if (!g || !g.h || ui.reveal) return;
+    const a = analyze(g, d, ui);
+    if (a.s < 0) return;
+    decorateHand(a, targetState(a));
+  }
+
   function decorateHand(a, T) {
+    if (document.querySelector('#hand .rx-kp, #hand .rx-dgs')) return;
     const tiles = document.querySelectorAll('#hand .tile[data-id]');
     if (!tiles.length) return;
-    const rows = new Map(discardRows(a, T || { res: null }, null).map((r) => [r.t, r]));
-    const best = a.full ? discardRows(a, T || { res: null }, null)[0] : null;
+    const list = discardRows(a, T || { res: null }, null);
+    const rows = new Map(list.map((r) => [r.t, r]));
     for (const e of tiles) {
       const t = typeOf(+e.dataset.id);
       const r = rows.get(t);
       if (!r) continue;
-      const v = r.back ? '↑' : T && T.loading ? '…' : r.waits !== undefined ? String(r.waits) : r.tiles !== null ? String(r.tiles) : '';
-      if (v) e.appendChild(el('span', 'rx-kp' + (r.back ? ' back' : '') + (best && best.t === t && !r.back ? ' best' : ''), v));
+      // the same number the Discards list shows: ready hands kept, or tiles that help when none are in reach
+      const v = r.back ? '↑' : T && T.loading ? '…' : r.hands !== undefined ? String(r.hands) : r.tiles !== null ? String(r.tiles) : '';
+      if (v) e.appendChild(el('span', 'rx-kp' + (r.back ? ' back' : '') + (!(T && T.loading) && isBest(a, list, r) ? ' best' : ''), v));
       if (a.anyThreat) {
         const x = pct(r.danger);
         e.appendChild(el('span', 'rx-dgs', `<i style="width:${Math.max(8, x)}%;background:${x ? dgColor(x) : 'var(--good)'}"></i>`));
@@ -533,7 +545,10 @@ export function createRiichiLayouts(d) {
     const a = analyze(d.game(), d, ui);
     const wrap = el('div', 'lx-matrix');
     const disc = new Map(a.discards.map((o, i) => [o.t, { ...o, rank: i }]));
-    const top = a.discards[0];
+    // the cut numbers match the Discards list and your tiles: ready hands kept once any are in reach
+    const T = targetState(a);
+    const drows = discardRows(a, T, null);
+    const dr = new Map(drows.map((r) => [r.t, r]));
     const accSet = new Set(a.acc);
     const grid = el('div', 'lx-mgrid');
     const rows = [['m', 0, 9], ['p', 9, 9], ['s', 18, 9], ['z', 27, 7]];
@@ -543,14 +558,15 @@ export function createRiichiLayouts(d) {
       for (let t = start; t < start + n; t++) {
         const held = a.c[t];
         const o = disc.get(t);
-        const isBest = o && top && o.s === top.s && o.n === top.n;
-        const cell = el('button', 'lx-mc' + (held ? ' held' : '') + (accSet.has(t) ? ' helps' : '') + (isBest ? ' best' : '') + (a.rem[t] === 0 ? ' gone' : ''));
+        const r = o && dr.get(t);
+        const isBestCut = !!r && !T.loading && isBest(a, drows, r);
+        const cell = el('button', 'lx-mc' + (held ? ' held' : '') + (accSet.has(t) ? ' helps' : '') + (isBestCut ? ' best' : '') + (a.rem[t] === 0 ? ' gone' : ''));
         if (a.anyThreat && a.danger[t] > 0) cell.style.setProperty('--dg', Math.min(1, a.danger[t]).toFixed(2));
         else if (a.anyThreat) cell.classList.add('safe');
         cell.appendChild(d.typeTile(t));
         const nums = el('span', 'lx-nums');
         nums.appendChild(el('span', 'lx-held', held ? `×${held}` : ''));
-        nums.appendChild(el('span', 'lx-cut', o ? (o.s > (top ? top.s : 0) ? '↑' : String(o.n)) : ''));
+        nums.appendChild(el('span', 'lx-cut', !r ? '' : r.back ? '↑' : T.loading ? '…' : String(r.hands ?? r.tiles)));
         nums.appendChild(el('span', 'lx-left', String(a.rem[t])));
         cell.appendChild(nums);
         if (o) cell.onclick = lift(o);
@@ -569,8 +585,8 @@ export function createRiichiLayouts(d) {
     side.appendChild(yakuTable(a, { why: false }));
     wrap.appendChild(side);
     box.appendChild(wrap);
-    box.appendChild(el('div', 'lx-legend', '<span><i class="k held"></i>in hand ×n</span><span><i class="k helps"></i>would help</span><span><i class="k best"></i>best cut</span><span>Right of each tile: <b class="hd">×n</b> held · <b>12</b> tiles that help if you cut it (↑ goes backwards) · <b class="lft">3</b> unseen</span>' + (a.anyThreat ? '<span><i class="k dg"></i>dangerous</span>' : '')));
+    box.appendChild(el('div', 'lx-legend', `<span><i class="k held"></i>in hand ×n</span><span><i class="k helps"></i>would help</span><span><i class="k best"></i>best cut</span><span>Right of each tile: <b class="hd">×n</b> held · <b>12</b> ${T.res && T.res.targets.length ? 'ready hands kept' : 'tiles that help'} if you cut it (↑ goes backwards) · <b class="lft">3</b> unseen</span>` + (a.anyThreat ? '<span><i class="k dg"></i>dangerous</span>' : '')));
   }
 
-  return { split, waits, matrix };
+  return { split, waits, matrix, hints };
 }

@@ -38,13 +38,16 @@ export function createFocus(d) {
     $('#hudL').hidden = $('#hudR').hidden = !hud;
     // the Waits layout writes on your hand tiles; clear that before any redraw
     for (const e of document.querySelectorAll('#hand .rx-kp, #hand .rx-dgs')) e.remove();
-    if (!on) return;
+    // Discard hints (a setting): the same numbers on your tiles at the table or in any layout
+    const hint = () => { if (g && g.h && g.mode !== 'american' && (settings.discardHint === 'always' || (on && settings.discardHint === 'focus'))) RL.hints(); };
+    if (!on) return hint();
     const layout = LAYOUTS.some(([k]) => k === settings.focusLayout) ? settings.focusLayout : 'split';
-    if (hud) return renderHud(g, layout);
+    if (hud) { renderHud(g, layout); return hint(); }
     const tab = TABS.some(([k]) => k === settings.focusTab) ? settings.focusTab : 'hands';
     tabsRow($('.fx-tabs', box), TABS.map(([k, label]) => [k, label === 'Hands' && g.mode !== 'american' ? 'Hand' : label]), tab, (k) => { settings.focusTab = k; });
     renderLast($('.fx-last', box), g);
     fill($('.fx-body', box), tab, g, layout);
+    hint();
   }
 
   function tabsRow(tabs, list, on, pick) {

@@ -33,7 +33,7 @@ const signed = (n) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : '0');
 const SETTINGS_KEY = 'lantern-riichi.settings.v1';
 const SAVE_KEY = 'lantern-riichi.save.v1';
 const settings = Object.assign(
-  { mode: 'riichi', amCard: 'lantern-2026', opponents: ['mashi', 'fuku', 'kame'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', tapMode: 'auto', focus: false, focusTab: 'hands', focusLayout: 'split', focusSort: 'likely', hudTab: 'table', amStrength: false },
+  { mode: 'riichi', amCard: 'lantern-2026', opponents: ['mashi', 'fuku', 'kame'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', tapMode: 'auto', focus: false, focusTab: 'hands', focusLayout: 'split', focusSort: 'likely', hudTab: 'table', discardHint: 'focus', amStrength: false },
   readJSON(SETTINGS_KEY) || {},
 );
 function readJSON(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }
@@ -43,6 +43,9 @@ if (settings.tileLabels && settings.tileStyle !== 'clear') settings.tileStyle = 
 delete settings.tileLabels;
 // focus mode always has the hand at the bottom now
 delete settings.focusLow;
+// Discard hints was a checkbox (on = always) before it had Never / Focus mode / Always
+if (settings.discardHint === true) settings.discardHint = 'always';
+if (!['never', 'focus', 'always'].includes(settings.discardHint)) settings.discardHint = 'focus';
 // the List, Table and Dashboard focus layouts were replaced by Split and Waits
 if (!['split', 'waits', 'matrix'].includes(settings.focusLayout)) settings.focusLayout = 'split';
 function saveSettings() { writeJSON(SETTINGS_KEY, settings); }
@@ -1281,6 +1284,7 @@ function settingToggles(card, only = null) {
     section('Riichi');
     tog('redTint', 'Red five shading', 'Give red fives a red-tinted tile');
     tog('doraTint', 'Dora shading', 'Give dora tiles a gold tint (gold and red stripes on a red five that is also dora)');
+    sel('discardHint', 'Show discard hint', 'Numbers on your tiles: how many ready hands stay in reach if you cut that tile (or how many tiles would help, when none are in reach), the same as the Discards list. ↑ means cutting it goes back a step; the best cuts are green, and a danger stripe shows once someone threatens', [['never', 'Never'], ['focus', 'Focus mode'], ['always', 'Always']]);
     sel('focusLayout', 'Focus layout', 'How focus mode shows your riichi hand: Split (tiles that help, discards and a carousel of ready hands in reach), Waits (the tiles you could win on, what leads to each and what each is worth, with discard numbers on your tiles) or Matrix (every tile in a grid)', LAYOUTS);
   }
   if (only !== 'riichi') {
