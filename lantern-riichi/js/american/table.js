@@ -202,7 +202,7 @@ export function createAmericanTable(d) {
       const plate = $(`.plate[data-rel="${s}"]`);
       if (plate) {
         const st = seats[s];
-        plate.innerHTML = `<span class="av" style="--c:${st.color}">${st.emoji}</span><span class="who"><b>${st.name}</b><small>${WIND_WORD[w]}${w === 0 ? ' · dealer' : ''}${p.exposures.length ? ` · ${p.exposures.length} exposed` : ''}</small><small>${st.style}</small></span><span class="dir">${['', 'right', 'across', 'left'][s]}</span>`;
+        plate.innerHTML = `<span class="av" style="--c:${st.color}">${st.emoji}</span><span class="who"><b>${String(st.tag || st.name).replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`)}</b><small>${WIND_WORD[w]}${w === 0 ? ' · dealer' : ''}${p.exposures.length ? ` · ${p.exposures.length} exposed` : ''}</small>${s ? `<small>${st.style}</small>` : ''}</span><span class="dir">${['you', 'right', 'across', 'left'][s]}</span>`;
         plate.classList.toggle('turn', ts === s);
       }
     }

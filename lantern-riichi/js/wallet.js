@@ -33,6 +33,16 @@ export const COSMETICS = [
   { id: 'face-frost', kind: 'face', name: 'Frost faces', price: 3500, vars: { '--tile': '#eef4f7', '--tile-edge': '#a9c0cc' } },
   { id: 'face-rose', kind: 'face', name: 'Rose quartz faces', price: 9000, vars: { '--tile': '#f9e8e6', '--tile-edge': '#d4a6a0' } },
   { id: 'av-smile', kind: 'avatar', name: 'Smile', price: 0, emoji: '🙂', color: '#5d7f74' },
+  // free faces, for the profile; anything priced 0 counts as owned
+  { id: 'av-grin', kind: 'avatar', name: 'Grin', price: 0, emoji: '😄', color: '#c98b3f' },
+  { id: 'av-cool', kind: 'avatar', name: 'Cool', price: 0, emoji: '😎', color: '#4a6fa5' },
+  { id: 'av-nerd', kind: 'avatar', name: 'Nerd', price: 0, emoji: '🤓', color: '#7a6bb0' },
+  { id: 'av-party', kind: 'avatar', name: 'Party', price: 0, emoji: '🥳', color: '#a85d7a' },
+  { id: 'av-angel', kind: 'avatar', name: 'Angel', price: 0, emoji: '😇', color: '#6f8fa6' },
+  { id: 'av-cowboy', kind: 'avatar', name: 'Cowboy', price: 0, emoji: '🤠', color: '#8a6a4a' },
+  { id: 'av-think', kind: 'avatar', name: 'Thinker', price: 0, emoji: '🤔', color: '#3f8f6b' },
+  { id: 'av-smirk', kind: 'avatar', name: 'Smirk', price: 0, emoji: '😏', color: '#c4553a' },
+  { id: 'av-sleepy', kind: 'avatar', name: 'Sleepy', price: 0, emoji: '😴', color: '#56606a' },
   { id: 'av-cat', kind: 'avatar', name: 'Cat', price: 1000, emoji: '🐱', color: '#c98b3f' },
   { id: 'av-frog', kind: 'avatar', name: 'Frog', price: 1000, emoji: '🐸', color: '#4f8f3a' },
   { id: 'av-panda', kind: 'avatar', name: 'Panda', price: 2500, emoji: '🐼', color: '#56606a' },
@@ -158,9 +168,12 @@ export function buy(w, id) {
   return true;
 }
 
+// Free things are always yours, even if your wallet predates them.
+export const owns = (w, id) => w.owned.includes(id) || cosmeticById(id)?.price === 0;
+
 export function equip(w, id) {
   const c = cosmeticById(id);
-  if (!c || !w.owned.includes(id)) return false;
+  if (!c || !owns(w, id)) return false;
   w.equipped[c.kind] = id;
   return true;
 }

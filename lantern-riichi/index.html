@@ -13,23 +13,24 @@
 
 <div id="menu" class="screen">
   <div class="menu-card">
-    <div class="lanterns" aria-hidden="true"><span>🏮</span><span>🏮</span><span>🏮</span></div>
+    <div class="lanterns" aria-hidden="true"><span><i>🏮</i></span><span><i>🏮</i></span><span><i>🏮</i></span></div>
     <h1>Lantern Mahjong</h1>
 
-    <h2>Game Style</h2>
-    <div class="seg" id="modeSeg">
-      <button data-v="riichi">Riichi <small>Japanese rules</small></button>
-      <button data-v="american">American <small id="amSub">Lantern card 2026</small></button>
-    </div>
-
     <div class="wallet">
-      <span class="av" id="walletAv">🙂</span>
-      <span class="wallet-txt"><b id="walletCoins">🪙 10,000</b><small id="walletDebt">No debt</small></span>
+      <button class="av av-btn" id="walletAv" aria-label="Edit your name and icon">🙂</button>
+      <span class="wallet-txt"><button class="pname" id="playerName" aria-label="Edit your name and icon">Player</button><b id="walletCoins">🪙 10,000</b><small id="walletDebt">No debt</small></span>
       <button class="btn ghost small" id="bankBtn">Bank</button>
       <button class="btn ghost small" id="shopBtn">Customize</button>
     </div>
 
-    <h2>Opponents <button class="link-btn" id="oppEdit">Edit</button></h2>
+    <h2>Game Type</h2>
+    <div class="seg" id="modeSeg">
+      <button data-v="riichi"><svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="6" fill="#bc002d"/></svg>Riichi</button>
+      <button data-v="american"><svg class="flag" viewBox="0 0 38 20" aria-hidden="true"><rect width="38" height="20" fill="#b22234"/><path d="M0 2.3h38M0 5.4h38M0 8.5h38M0 11.5h38M0 14.6h38M0 17.7h38" stroke="#fff" stroke-width="1.54"/><rect width="15.2" height="10.8" fill="#3c3b6e"/><g fill="#fff"><circle cx="2.5" cy="2" r=".6"/><circle cx="5.5" cy="2" r=".6"/><circle cx="8.5" cy="2" r=".6"/><circle cx="11.5" cy="2" r=".6"/><circle cx="4" cy="4.3" r=".6"/><circle cx="7" cy="4.3" r=".6"/><circle cx="10" cy="4.3" r=".6"/><circle cx="13" cy="4.3" r=".6"/><circle cx="2.5" cy="6.6" r=".6"/><circle cx="5.5" cy="6.6" r=".6"/><circle cx="8.5" cy="6.6" r=".6"/><circle cx="11.5" cy="6.6" r=".6"/><circle cx="4" cy="8.9" r=".6"/><circle cx="7" cy="8.9" r=".6"/><circle cx="10" cy="8.9" r=".6"/><circle cx="13" cy="8.9" r=".6"/></g></svg>American</button>
+    </div>
+
+
+    <h2 class="h-act"><span></span>Opponents<button class="link-btn" id="oppRandom" aria-label="Pick three random opponents">🎲 Random</button></h2>
     <div id="oppRow" class="opp-row"></div>
 
     <h2>Game Length</h2>
@@ -37,9 +38,10 @@
       <button data-v="east"><span class="len-name">East round</span> <small class="len-sub">4+ hands</small></button>
       <button data-v="south"><span class="len-name">Half game</span> <small class="len-sub">East + South</small></button>
     </div>
-    <label class="menu-toggle" id="tourneyRow"><span>Tournament<small>Fixed prizes by place, plus a bonus for big scores</small></span><input type="checkbox" id="tourneyChk"></label>
+    <label class="menu-toggle" id="tourneyRow"><span class="tg-name">Tournament <button type="button" class="info-btn" id="tourneyInfo" aria-label="About tournament mode">i</button></span><input type="checkbox" id="tourneyChk"></label>
 
-    <h2>Table <small id="stakeNote"></small></h2>
+    <h2>Table Stakes</h2>
+    <p class="stake-note" id="stakeNote"></p>
     <div class="seg stakes" id="stakeSeg"></div>
     <p class="short-note" id="shortNote" hidden></p>
 
@@ -48,10 +50,10 @@
       <button class="btn big ghost" id="continueBtn" hidden>Continue<small>Your saved game</small></button>
     </div>
     <div class="menu-links">
-      <button class="btn ghost" id="historyBtn">History</button>
-      <button class="btn ghost" id="rulesBtn">Rules</button>
+      <button class="btn ghost" id="historyBtn">Game History</button>
+      <button class="btn ghost" id="rulesBtn">Game Rules &amp; Info</button>
       <button class="btn ghost" id="cardBtn" hidden>Cards</button>
-      <button class="btn ghost" id="settingsBtn">Settings</button>
+      <button class="btn ghost gear" id="settingsBtn" aria-label="Settings" title="Settings">⚙</button>
     </div>
   </div>
 </div>
@@ -66,6 +68,7 @@
   </header>
   <button class="icon-btn" id="cardFab" aria-label="Your card" title="Your card">Card</button>
   <div id="opps">
+    <div class="plate me" data-rel="0"></div>
     <div class="plate" data-rel="3"></div>
     <div class="plate" data-rel="2"></div>
     <div class="plate" data-rel="1"></div>

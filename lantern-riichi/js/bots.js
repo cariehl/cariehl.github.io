@@ -45,7 +45,32 @@ export const PERSONAS = [
   },
 ];
 
-export const personaById = (id) => PERSONAS.find((x) => x.id === id) || PERSONAS[5];
+// American has its own cast. Each plays like the riichi persona it is built on (same p),
+// with its own name, face and description.
+const AM_CAST = [
+  { base: 'mashi', id: 'dottie', name: 'Dottie', emoji: '🐿️', color: '#b8743a', style: 'Quick caller' },
+  { base: 'fuku', id: 'hazel', name: 'Hazel', emoji: '🦔', color: '#8b7d6b', style: 'Plays it safe' },
+  { base: 'kame', id: 'pearl', name: 'Pearl', emoji: '🦪', color: '#6f8fa6', style: 'Stays concealed' },
+  { base: 'rin', id: 'duke', name: 'Duke', emoji: '🦚', color: '#2f8a8a', style: 'Big-hand hunter' },
+  { base: 'bonta', id: 'lucky', name: 'Lucky', emoji: '🐇', color: '#a85d7a', style: 'Gambler' },
+  { base: 'kuma', id: 'bernie', name: 'Bernie', emoji: '🐕', color: '#5b7c4a', style: 'Steady hand' },
+];
+const AM_BLURBS = {
+  dottie: 'Calls every pung and kong she can, jokers and all, and races to whatever hand is cheapest. Hardly ever holds back a dangerous tile.',
+  hazel: 'Watches everyone’s exposures like a hawk and won’t throw the tiles they need. Only exposes once her own hand is close.',
+  pearl: 'Never exposes a thing. Plays concealed hands, singles and pairs included, and waits patiently for her tile.',
+  duke: 'Goes after the big-money hands and keeps jokers out of his exposures, hoping for a jokerless double.',
+  lucky: 'Never plays it safe. Calls on a hunch and swaps jokers off anyone’s exposures the moment he can.',
+  bernie: 'Plays the odds. Picks the likeliest hand, exposes when it pays, and sits on tiles that would help someone close to Mah Jongg.',
+};
+export const AM_PERSONAS = AM_CAST.map(({ base, ...c }) => {
+  const b = PERSONAS.find((x) => x.id === base);
+  return { ...b, ...c, base, blurb: AM_BLURBS[c.id], amBlurb: AM_BLURBS[c.id] };
+});
+
+// Any persona, riichi or American, by id; unknown ids fall back to the balanced player.
+export const personaById = (id) => PERSONAS.find((x) => x.id === id) || AM_PERSONAS.find((x) => x.id === id) || PERSONAS[5];
+export const isAmPersona = (id) => AM_PERSONAS.some((x) => x.id === id);
 
 const YAKUHAI_DRAGONS = [31, 32, 33];
 

@@ -5,7 +5,7 @@ import { faceUrl, setTileStyle } from './tileart.js';
 import { waitsOf, shanten } from './shanten.js';
 import { scoreWin } from './score.js';
 import { Game, roundName, RULES } from './game.js';
-import { PERSONAS, personaById, botTurn, botReaction } from './bots.js';
+import { PERSONAS, AM_PERSONAS, personaById, botTurn, botReaction } from './bots.js';
 import { loadHistory, addGame, makeRecord, stats, deleteGame, clearHistory, modeOf, setStarred, losesReplays, REPLAY_GAMES } from './history.js';
 import * as W from './wallet.js';
 import { amType, amTileName, amTileLongName, amSort } from './american/tiles.js';
@@ -49,6 +49,14 @@ if (settings.discardHint === true) settings.discardHint = 'always';
 if (!['never', 'focus', 'always'].includes(settings.discardHint)) settings.discardHint = 'focus';
 // the List, Table and Dashboard focus layouts were replaced by Split and Waits
 if (!['split', 'waits', 'matrix'].includes(settings.focusLayout)) settings.focusLayout = 'split';
+// opponents are three seats now; older picks could leave fewer than three chosen
+// riichi and American each keep their own three, from their own cast
+for (const [key, cast, defs] of [['opponents', PERSONAS, ['mashi', 'fuku', 'kame']], ['amOpponents', AM_PERSONAS, ['dottie', 'hazel', 'pearl']]]) {
+  const ids = new Set(cast.map((p) => p.id));
+  const list = (Array.isArray(settings[key]) ? settings[key] : []).filter((id) => ids.has(id));
+  for (const d of defs) if (list.length < 3) list.push(d);
+  settings[key] = list.slice(0, 3);
+}
 function saveSettings() { writeJSON(SETTINGS_KEY, settings); }
 // Fast is what Normal used to be; each step slower is about 1.7× longer.
 const SPEED = { slow: 1500, normal: 900, fast: 520 };
@@ -105,9 +113,12 @@ if (window.ResizeObserver) {
   const ro = new ResizeObserver(placeFocusBtn);
   for (const s of ['#dock', '#hand', '#actions', '#waits', '#focus .fx-head']) { const e = document.querySelector(s); if (e) ro.observe(e); }
 }
+// Your icon, in the background colour you picked (or the icon's own).
 function myAvatar() {
-  return W.cosmeticById(wallet.equipped.avatar) || W.cosmeticById('av-smile');
+  const c = W.cosmeticById(wallet.equipped.avatar) || W.cosmeticById('av-smile');
+  return { ...c, color: settings.avatarColor || c.color };
 }
+const myName = () => settings.playerName || 'You';
 
 // ---------------------------------------------------------------- tiles
 
@@ -179,22 +190,26 @@ function show(id) {
 // ---------------------------------------------------------------- menu
 
 const isAm = () => settings.mode === 'american';
+// the opponents for the chosen game type, and that type's cast
+const oppKey = () => (isAm() ? 'amOpponents' : 'opponents');
+const myOpps = () => settings[oppKey()];
+const cast = () => (isAm() ? AM_PERSONAS : PERSONAS);
 
 function renderMenu() {
   const am = isAm();
   for (const b of document.querySelectorAll('#modeSeg button')) b.classList.toggle('on', b.dataset.v === settings.mode);
-  $('#amSub').textContent = cardById(settings.amCard).name;
   const lens = am ? [['Short game', '4 hands'], ['Long game', '8 hands']] : [['East round', '4+ hands'], ['Half game', 'East + South']];
   document.querySelectorAll('#lengthSeg button').forEach((b, i) => { $('.len-name', b).textContent = lens[i][0]; $('.len-sub', b).textContent = lens[i][1]; });
   $('#cardBtn').hidden = !am;
-  // the three chosen opponents; the full list with descriptions is behind Edit
+  // one chip per seat; tapping a seat picks who sits there (the same bot may fill several)
   const row = $('#oppRow');
   row.innerHTML = '';
   for (let i = 0; i < 3; i++) {
-    const p = personaById(settings.opponents[i]);
+    const p = personaById(myOpps()[i]);
     const b = el('button', 'opp-chip' + (p ? '' : ' empty'));
     b.innerHTML = p ? `<span class="av" style="--c:${p.color}">${p.emoji}</span><b>${p.name}</b><small>${p.style}</small>` : '<span class="av">+</span><b>Pick one</b>';
-    b.onclick = () => opponentsSheet();
+    b.setAttribute('aria-label', p ? `Seat ${i + 1}: ${p.name}. Change` : `Seat ${i + 1}: pick an opponent`);
+    b.onclick = () => seatSheet(i);
     row.appendChild(b);
   }
   for (const b of document.querySelectorAll('#lengthSeg button')) b.classList.toggle('on', b.dataset.v === settings.length);
@@ -203,65 +218,80 @@ function renderMenu() {
   const stakeBox = $('#stakeSeg');
   stakeBox.innerHTML = '';
   for (const st of W.STAKES) {
-    const b = el('button', st.id === settings.stake ? 'on' : '', `${st.name.replace(' stakes', '')}<small>${st.buyIn ? fmt(st.buyIn) : 'Free'}</small>`);
+    const b = el('button', st.id === settings.stake ? 'on' : '', `${st.name.replace(' stakes', '')}<small>${st.buyIn ? coins(st.buyIn) : 'Free'}</small>`);
     b.title = st.blurb;
     if (!W.canAfford(wallet, st)) b.classList.add('short');
     b.onclick = () => { settings.stake = st.id; saveSettings(); renderMenu(); };
     stakeBox.appendChild(b);
   }
   const stake = W.stakeById(settings.stake);
-  $('#stakeNote').textContent = settings.tournament && stake.buyIn ? `${fmt(stake.buyIn)} entry · prizes ${W.tournamentPrizes(stake).map(fmt).join(' / ')}` : stake.blurb;
-  const ok = settings.opponents.length === 3 && W.canAfford(wallet, stake);
+  $('#stakeNote').textContent = !stake.buyIn ? 'No coins at stake'
+    : settings.tournament ? `${coins(stake.buyIn)} entry · prizes ${coins(W.tournamentPrizes(stake)[0])} / ${W.tournamentPrizes(stake).slice(1).map(fmt).join(' / ')}`
+      : `${coins(stake.buyIn)} buy-in · ${coins(stake.rate)} per point`;
+  const ok = myOpps().length === 3 && W.canAfford(wallet, stake);
   $('#startBtn').disabled = !ok;
   $('#startBtn').style.opacity = ok ? 1 : 0.5;
-  $('#startBtn').innerHTML = settings.opponents.length !== 3 ? 'Pick three opponents' : `Sit down<small>${stake.buyIn ? `Buy in ${fmt(stake.buyIn)}` : 'Friendly game'}</small>`;
+  $('#startBtn').innerHTML = myOpps().length !== 3 ? 'Pick three opponents' : `Sit down<small>${stake.buyIn ? `Buy in ${coins(stake.buyIn)}` : 'Friendly game'}</small>`;
   $('#walletCoins').textContent = coins(wallet.coins);
-  $('#walletDebt').textContent = wallet.debt ? `Owes the bank ${fmt(wallet.debt)}` : 'No debt';
+  $('#walletDebt').textContent = wallet.debt ? `You owe: ${coins(wallet.debt)}` : 'No debt';
   $('#walletDebt').classList.toggle('neg', wallet.debt > 0);
   $('#shortNote').hidden = W.canAfford(wallet, stake);
-  $('#shortNote').textContent = W.canBorrow(wallet) ? `You need ${fmt(stake.buyIn - wallet.coins)} more for this table. Visit the bank for a loan, or pick a smaller table.` : 'The bank won\'t lend you more. Pick a smaller table, play a friendly game, or visit the bank.';
+  $('#shortNote').textContent = W.canBorrow(wallet) ? `You need ${coins(stake.buyIn - wallet.coins)} more for this table. Visit the bank for a loan, or pick a smaller table.` : 'The bank won\'t lend you more. Pick a smaller table, play a friendly game, or visit the bank.';
   const av = myAvatar();
+  $('#playerName').textContent = myName();
   $('#walletAv').textContent = av.emoji;
   $('#walletAv').style.setProperty('--c', av.color);
 }
 
-// Pick three opponents, with each one's description. Picking a fourth drops the oldest pick.
-function opponentsSheet() {
+// Pick who sits in one seat, with each opponent's description. The same opponent may sit in
+// more than one seat.
+function seatSheet(seat) {
   return openSheet((card, done) => {
     const close = () => { done(); renderMenu(); };
-    const draw = () => {
-      const scroll = card.scrollTop;
-      card.innerHTML = '';
-      sheetHead(card, 'Opponents', { close });
-      card.appendChild(el('p', 'sub', `Pick three; each one plays its own way. <b class="pick-count">${settings.opponents.length} of 3</b> chosen.`));
-      const grid = el('div', 'persona-grid');
-      for (const p of PERSONAS) {
-        const b = el('button', 'persona' + (settings.opponents.includes(p.id) ? ' on' : ''));
-        b.innerHTML = `<span class="av" style="--c:${p.color}">${p.emoji}</span><b>${p.name}</b><span class="style">${p.style}</span><p>${isAm() ? p.amBlurb : p.blurb}</p>`;
-        b.onclick = () => {
-          const o = settings.opponents;
-          if (o.includes(p.id)) settings.opponents = o.filter((x) => x !== p.id);
-          else { o.push(p.id); if (o.length > 3) o.shift(); }
-          saveSettings();
-          draw();
-        };
-        grid.appendChild(b);
-      }
-      card.appendChild(grid);
-      const btns = el('div', 'sheet-btns');
-      btns.appendChild(btn('Random three', 'ghost', () => {
-        settings.opponents = PERSONAS.map((p) => p.id).sort(() => Math.random() - 0.5).slice(0, 3);
-        saveSettings();
-        draw();
-      }));
-      card.appendChild(btns);
-      card.scrollTop = scroll;
-    };
-    draw();
+    sheetHead(card, `Seat ${seat + 1}`, { close });
+    card.appendChild(el('p', 'sub', 'Pick who sits here. Each one plays their own way, and the same opponent can fill more than one seat.'));
+    const grid = el('div', 'persona-grid');
+    for (const p of cast()) {
+      const b = el('button', 'persona' + (myOpps()[seat] === p.id ? ' on' : ''));
+      const elsewhere = myOpps().filter((x, i) => i !== seat && x === p.id).length;
+      b.innerHTML = `<span class="av" style="--c:${p.color}">${p.emoji}</span><b>${p.name}</b><span class="style">${p.style}${elsewhere ? ' · in another seat' : ''}</span><p>${isAm() ? p.amBlurb : p.blurb}</p>`;
+      b.onclick = () => { myOpps()[seat] = p.id; saveSettings(); close(); };
+      grid.appendChild(b);
+    }
+    card.appendChild(grid);
   });
 }
 
-$('#oppEdit').onclick = () => opponentsSheet();
+// Three different opponents at random.
+function randomOpponents() {
+  settings[oppKey()] = cast().map((p) => p.id).sort(() => Math.random() - 0.5).slice(0, 3);
+  saveSettings();
+  renderMenu();
+}
+
+// What tournament mode pays, from the numbers the wallet settles with.
+function tournamentInfo() {
+  const T = W.TOURNAMENT;
+  const par = fmt(RULES.returnPoints);
+  const rows = W.STAKES.filter((st) => st.buyIn).map((st) => `<tr><td>${st.name.replace(' stakes', '')}</td>${W.tournamentPrizes(st).map((v) => `<td class="num">${fmt(v)}</td>`).join('')}<td class="num">${fmt(st.rate * T.bonusRate)}</td></tr>`).join('');
+  return openSheet((card, done) => {
+    sheetHead(card, 'Tournament', { close: () => done() });
+    card.appendChild(el('div', 'info-body', `
+      <p>In a tournament, what matters is where you finish, not how many points you end up with. Everyone pays the table's usual buy-in, and all four buy-ins go into one pot.</p>
+      <h3 class="shop-h">Splitting the pot</h3>
+      <p>The winner gets back double their buy-in. Second place gets their buy-in back plus a third, third place gets back two thirds of it, and fourth place loses their buy-in. Players who tie split the prizes for the places they share.</p>
+      <h3 class="shop-h">Bonus for a big game</h3>
+      <p>Finish with a big score and the house adds a bonus on top of your prize (the last column below) for every 1,000 points over ${par} in riichi, or every point you score in American.</p>
+      <h3 class="shop-h">What each table pays</h3>
+      <table class="info-table"><thead><tr><th>Table</th><th>1st</th><th>2nd</th><th>3rd</th><th>4th</th><th>Bonus</th></tr></thead><tbody>${rows}</tbody></table>`));
+    const btns = el('div', 'sheet-btns');
+    btns.appendChild(btn('Got it', '', () => done()));
+    card.appendChild(btns);
+  });
+}
+
+$('#oppRandom').onclick = () => randomOpponents();
+$('#tourneyInfo').onclick = (e) => { e.preventDefault(); e.stopPropagation(); tournamentInfo(); };
 for (const b of document.querySelectorAll('#modeSeg button')) b.onclick = () => { settings.mode = b.dataset.v; saveSettings(); renderMenu(); };
 $('#cardBtn').onclick = () => cardsSheet();
 holdButton($('#focusBtn'), () => {
@@ -403,7 +433,7 @@ function cardEditor(card) {
 for (const b of document.querySelectorAll('#lengthSeg button')) b.onclick = () => { settings.length = b.dataset.v; saveSettings(); renderMenu(); };
 $('#tourneyChk').onchange = (e) => { settings.tournament = e.target.checked; saveSettings(); renderMenu(); };
 $('#startBtn').onclick = async () => {
-  if (settings.opponents.length !== 3) return;
+  if (myOpps().length !== 3) return;
   if (!await confirmOverwrite()) return;
   startGame(null);
 };
@@ -414,7 +444,7 @@ function confirmOverwrite() {
   if (!save) return Promise.resolve(true);
   const buyIn = W.stakeById(save.stake || 'free').buyIn;
   return ask(buyIn
-    ? { title: 'Warning!', body: `You have a game in progress. Starting a new game will <b>cancel</b> your in-progress game, and you will lose your buy-in of ${coins(buyIn)}.`, ok: `Forfeit ${fmt(buyIn)}`, cancel: 'Go back', danger: true }
+    ? { title: 'Warning!', body: `You have a game in progress. Starting a new game will <b>cancel</b> your in-progress game, and you will lose your buy-in of ${coins(buyIn)}.`, ok: `Forfeit ${coins(buyIn)}`, cancel: 'Go back', danger: true }
     : { title: 'Warning!', body: 'You have a game in progress. Starting a new game will <b>cancel</b> it.', ok: 'Start new game', cancel: 'Go back', danger: true });
 }
 $('#continueBtn').onclick = () => { const s = readJSON(SAVE_KEY); if (s) startGame(s); };
@@ -423,6 +453,81 @@ $('#historyBack').onclick = () => { renderMenu(); show('menu'); };
 $('#rulesBtn').onclick = () => { renderRules(); show('rules'); };
 $('#rulesBack').onclick = () => show('menu');
 $('#bankBtn').onclick = () => bankSheet();
+$('#walletAv').onclick = () => profileSheet();
+$('#playerName').onclick = () => profileSheet();
+
+const AV_COLORS = ['#5d7f74', '#3f8f6b', '#4a6fa5', '#2f8a8a', '#7a6bb0', '#a85d7a', '#c4553a', '#d9822b', '#c98b3f', '#8a6a4a', '#56606a', '#b23a48'];
+
+// Your name, icon and its background. The first time (no name yet) it is a welcome that
+// can't be closed without a name.
+function profileSheet() {
+  const first = !settings.playerName;
+  let name = settings.playerName || '';
+  let icon = wallet.equipped.avatar;
+  let color = settings.avatarColor || null;
+  return openSheet((card, done) => {
+    const save = () => {
+      name = name.trim().slice(0, 16);
+      if (!name) return;
+      settings.playerName = name;
+      settings.avatarColor = color;
+      W.equip(wallet, icon);
+      saveSettings();
+      saveWallet();
+      done();
+      renderMenu();
+    };
+    sheetHead(card, first ? 'Welcome!' : 'Your profile', first ? {} : { close: () => { done(); renderMenu(); } });
+    if (first) card.appendChild(el('p', 'sub', 'What should we call you? Pick a name and an icon. You can change them any time by tapping your icon on the menu.'));
+    const top = el('div', 'profile-top');
+    const prev = el('span', 'av');
+    top.appendChild(prev);
+    const lab = el('label', '', 'Name');
+    const input = el('input');
+    Object.assign(input, { type: 'text', maxLength: 16, value: name, placeholder: 'Your name', autocomplete: 'nickname', enterKeyHint: 'done' });
+    lab.appendChild(input);
+    top.appendChild(lab);
+    card.appendChild(top);
+    card.appendChild(el('h3', 'shop-h', 'Icon'));
+    const grid = el('div', 'icon-grid');
+    card.appendChild(grid);
+    card.appendChild(el('h3', 'shop-h', 'Background'));
+    const sw = el('div', 'swatches');
+    card.appendChild(sw);
+    const locked = W.COSMETICS.filter((c) => c.kind === 'avatar' && !W.owns(wallet, c.id)).length;
+    if (locked) card.appendChild(el('p', 'profile-more', `${locked} more icon${locked === 1 ? '' : 's'} in Customize.`));
+    const btns = el('div', 'sheet-btns');
+    const ok = btn(first ? 'Let’s play' : 'Save', '', save);
+    btns.appendChild(ok);
+    card.appendChild(btns);
+    const draw = () => {
+      const c = W.cosmeticById(icon) || W.cosmeticById('av-smile');
+      prev.textContent = c.emoji;
+      prev.style.setProperty('--c', color || c.color);
+      grid.innerHTML = '';
+      for (const a of W.COSMETICS.filter((x) => x.kind === 'avatar' && W.owns(wallet, x.id))) {
+        const b = el('button', a.id === icon ? 'on' : '', a.emoji);
+        b.setAttribute('aria-label', a.name);
+        b.onclick = () => { icon = a.id; draw(); };
+        grid.appendChild(b);
+      }
+      sw.innerHTML = '';
+      for (const col of AV_COLORS) {
+        const b = el('button', (color || c.color) === col ? 'on' : '');
+        b.style.setProperty('--c', col);
+        b.setAttribute('aria-label', `Background ${col}`);
+        b.onclick = () => { color = col; draw(); };
+        sw.appendChild(b);
+      }
+      ok.disabled = !name.trim();
+      ok.style.opacity = ok.disabled ? 0.5 : 1;
+    };
+    input.oninput = () => { name = input.value; draw(); };
+    input.onkeydown = (e) => { if (e.key === 'Enter') save(); };
+    draw();
+    if (first) setTimeout(() => input.focus(), 300);
+  });
+}
 $('#shopBtn').onclick = () => shopSheet();
 $('#settingsBtn').onclick = () => settingsSheet(false);
 
@@ -431,32 +536,32 @@ function bankSheet() {
     const draw = () => {
       card.innerHTML = '';
       sheetHead(card, 'The bank', { close: () => { done(); renderMenu(); } });
-      card.appendChild(el('p', 'sub', `Loans come in ${fmt(W.LOAN.amount)} coins, and you pay back ${Math.round(W.LOAN.interest * 100)}% more. Half of any winnings go to the bank while you owe it. You can have up to ${fmt(W.LOAN.maxBorrow)} on loan at once.`));
+      card.appendChild(el('p', 'sub', `Loans come in ${coins(W.LOAN.amount)} coins, and you pay back ${Math.round(W.LOAN.interest * 100)}% more. Half of any winnings go to the bank while you owe it. You can have up to ${fmt(W.LOAN.maxBorrow)} on loan at once.`));
       const grid = el('div', 'stat-grid');
-      grid.appendChild(el('div', 'stat', `<b>${fmt(wallet.coins)}</b><small>coins</small>`));
-      grid.appendChild(el('div', 'stat', `<b class="${wallet.debt ? 'neg' : ''}">${fmt(wallet.debt)}</b><small>owed</small>`));
-      grid.appendChild(el('div', 'stat', `<b>${fmt(W.LOAN.maxBorrow - W.onLoan(wallet))}</b><small>left to borrow</small>`));
+      grid.appendChild(el('div', 'stat', `<b>${coins(wallet.coins)}</b><small>coins</small>`));
+      grid.appendChild(el('div', 'stat', `<b class="${wallet.debt ? 'neg' : ''}">${coins(wallet.debt)}</b><small>owed</small>`));
+      grid.appendChild(el('div', 'stat', `<b>${coins(W.LOAN.maxBorrow - W.onLoan(wallet))}</b><small>left to borrow</small>`));
       card.appendChild(grid);
       const btns = el('div', 'sheet-btns');
       const next = W.nextLoan(wallet);
-      const b1 = btn(`Borrow ${fmt(next || W.LOAN.amount)}`, '', () => { W.borrow(wallet); saveWallet(); draw(); });
+      const b1 = btn(`Borrow ${coins(next || W.LOAN.amount)}`, '', () => { W.borrow(wallet); saveWallet(); draw(); });
       b1.disabled = !next;
       if (b1.disabled) b1.style.opacity = 0.5;
       btns.appendChild(b1);
       const amt = Math.min(wallet.debt, wallet.coins);
-      const b2 = btn(amt ? `Repay ${fmt(amt)}` : 'Repay', 'ghost', () => { W.repay(wallet, amt); saveWallet(); draw(); });
+      const b2 = btn(amt ? `Repay ${coins(amt)}` : 'Repay', 'ghost', () => { W.repay(wallet, amt); saveWallet(); draw(); });
       b2.disabled = !amt;
       if (!amt) b2.style.opacity = 0.5;
       btns.appendChild(b2);
       card.appendChild(btns);
       card.appendChild(el('h3', 'shop-h', 'Start over'));
       const bk = el('div', 'bankrupt');
-      bk.appendChild(el('p', 'sub', `Going bankrupt wipes your debt and puts you back on ${fmt(W.START_COINS)} coins, but the bank takes every cosmetic you have bought.`));
+      bk.appendChild(el('p', 'sub', `Going bankrupt wipes your debt and puts you back on ${coins(W.START_COINS)} coins, but the bank takes every cosmetic you have bought.`));
       bk.appendChild(btn('Go bankrupt', 'danger', async () => {
         const lost = wallet.owned.filter((id) => W.cosmeticById(id)?.price > 0).length;
         const ok = await ask({
           title: 'Go bankrupt?',
-          body: `Your debt of ${fmt(wallet.debt)} is cleared and your coins are set to ${fmt(W.START_COINS)}. <b>You lose ${lost ? `all ${lost} cosmetic${lost === 1 ? '' : 's'} you have bought` : 'any cosmetics you have bought'}</b>: tile backs, felt, tile faces and avatar go back to the starting set. This can’t be undone.`,
+          body: `Your debt of ${coins(wallet.debt)} is cleared and your coins are set to ${coins(W.START_COINS)}. <b>You lose ${lost ? `all ${lost} cosmetic${lost === 1 ? '' : 's'} you have bought` : 'any cosmetics you have bought'}</b>: tile backs, felt, tile faces and avatar go back to the starting set. This can’t be undone.`,
           ok: 'Go bankrupt',
           danger: true,
         });
@@ -483,7 +588,7 @@ function shopSheet() {
         card.appendChild(el('h3', 'shop-h', label));
         const grid = el('div', 'shop-grid');
         for (const c of W.COSMETICS.filter((x) => x.kind === kind)) {
-          const owned = wallet.owned.includes(c.id);
+          const owned = W.owns(wallet, c.id);
           const on = wallet.equipped[kind] === c.id;
           const b = el('button', 'shop-item' + (on ? ' on' : '') + (!owned && wallet.coins < c.price ? ' short' : ''));
           b.appendChild(previewEl(c));
@@ -676,7 +781,7 @@ function logEvent(type, d, g) {
 // ---------------------------------------------------------------- game flow
 
 async function startGame(save) {
-  const opp = save ? save.opponents : settings.opponents.slice();
+  const opp = save ? save.opponents : myOpps().slice();
   const personas = opp.map(personaById);
   const stake = W.stakeById(save ? save.stake || 'free' : settings.stake);
   if (!save) {
@@ -684,8 +789,14 @@ async function startGame(save) {
     saveWallet();
   }
   const av = myAvatar();
-  seats = [{ name: 'You', emoji: av.emoji, color: av.color, persona: null, style: 'You' }].concat(
-    personas.map((p) => ({ name: p.name, emoji: p.emoji, color: p.color, persona: p.id, style: p.style })),
+  // seat 0 is "You" in the game's own messages; tag is the name on your card at the table
+  seats = [{ name: 'You', tag: myName(), emoji: av.emoji, color: av.color, persona: null, style: 'You' }].concat(
+    // the same opponent in two seats: number the repeats so the table can tell them apart
+    personas.map((p, i) => {
+      const dup = personas.filter((q) => q.id === p.id).length > 1;
+      const nth = personas.slice(0, i + 1).filter((q) => q.id === p.id).length;
+      return { name: dup ? `${p.name} ${nth}` : p.name, emoji: p.emoji, color: p.color, persona: p.id, style: p.style };
+    }),
   );
   const american = save ? save.state.mode === 'american' : isAm();
   const length = save ? save.state.length : settings.length;
@@ -862,7 +973,7 @@ function render(fresh = false) {
     const plate = $(`.plate[data-rel="${s}"]`);
     if (plate) {
       const st = seats[s];
-      plate.innerHTML = `<span class="av" style="--c:${st.color}">${st.emoji}</span><span class="who"><b>${st.name}</b><small>${p.riichi ? '<span class="riichi-tag">Riichi</span>' : ''}${WIND_NAMES[wind]}${wind === 0 ? ' · dealer' : ''}</small><small>${st.style}</small></span><span class="dir">${['', 'right', 'across', 'left'][s]}</span>`;
+      plate.innerHTML = `<span class="av" style="--c:${st.color}">${st.emoji}</span><span class="who"><b>${esc(st.tag || st.name)}</b><small>${p.riichi ? '<span class="riichi-tag">Riichi</span>' : ''}${WIND_NAMES[wind]}${wind === 0 ? ' · dealer' : ''}</small>${s ? `<small>${st.style}</small>` : ''}</span><span class="dir">${['you', 'right', 'across', 'left'][s]}</span>`;
       plate.classList.toggle('turn', turnSeat === s);
     }
   }
@@ -1278,12 +1389,12 @@ function endSheet(res, g, money) {
     if (money && money.buyIn) {
       const m = el('div', 'money');
       const paid = money.tournament
-        ? `<div><small>Prize</small><b>${fmt(money.payout)}</b>${money.bonus ? `<span class="bonus">incl. ${fmt(money.bonus)} bonus</span>` : ''}</div>`
-        : `<div><small>Payout</small><b>${fmt(money.payout)}</b></div>`;
-      m.innerHTML = `<div><small>${money.tournament ? 'Entry' : 'Buy-in'}</small><b>${fmt(money.buyIn)}</b></div>${paid}<div><small>Profit</small><b class="${money.profit > 0 ? 'pos' : money.profit < 0 ? 'neg' : ''}">${signed(money.profit)}</b></div><div><small>Wallet</small><b>${fmt(wallet.coins)}</b></div>`;
+        ? `<div><small>Prize</small><b>${coins(money.payout)}</b>${money.bonus ? `<span class="bonus">incl. ${coins(money.bonus)} bonus</span>` : ''}</div>`
+        : `<div><small>Payout</small><b>${coins(money.payout)}</b></div>`;
+      m.innerHTML = `<div><small>${money.tournament ? 'Entry' : 'Buy-in'}</small><b>${coins(money.buyIn)}</b></div>${paid}<div><small>Profit</small><b class="${money.profit > 0 ? 'pos' : money.profit < 0 ? 'neg' : ''}">${signed(money.profit)}</b></div><div><small>Wallet</small><b>${coins(wallet.coins)}</b></div>`;
       card.appendChild(m);
-      if (money.repaid) card.appendChild(el('p', 'sub', `${fmt(money.repaid)} went to the bank. You still owe ${fmt(wallet.debt)}.`));
-      else if (wallet.debt) card.appendChild(el('p', 'sub', `You owe the bank ${fmt(wallet.debt)}.`));
+      if (money.repaid) card.appendChild(el('p', 'sub', `${coins(money.repaid)} went to the bank. You still owe ${coins(wallet.debt)}.`));
+      else if (wallet.debt) card.appendChild(el('p', 'sub', `You owe the bank ${coins(wallet.debt)}.`));
     }
     const btns = el('div', 'sheet-btns');
     btns.appendChild(btn('History', 'ghost', () => { done(); game = null; histMode = g.mode === 'american' ? 'american' : 'riichi'; renderHistory(); show('history'); }));
@@ -1292,7 +1403,7 @@ function endSheet(res, g, money) {
       done();
       game = null;
       // same opponents, length and table, if the wallet covers the buy-in
-      settings.opponents = g.opponents.slice();
+      settings[g.mode === 'american' ? 'amOpponents' : 'opponents'] = g.opponents.slice();
       settings.length = g.length;
       settings.mode = g.mode === 'american' ? 'american' : 'riichi';
       settings.stake = g.stake.id;
@@ -1730,7 +1841,7 @@ function renderRules() {
   body.classList.add('rules-body');
   $('#rulesTitle').textContent = isAm() ? 'American rules' : 'Rules & yaku';
   if (isAm()) {
-    body.innerHTML = AM.rulesHtml(PERSONAS);
+    body.innerHTML = AM.rulesHtml(AM_PERSONAS);
     const b = btn('See the card', 'ghost', () => AM.cardSheet());
     b.style.marginTop = '16px';
     body.insertBefore(b, body.children[4]);
@@ -1767,3 +1878,5 @@ function renderRules() {
 applyLooks();
 renderMenu();
 show('menu');
+// first launch (or the first since names arrived): ask who's playing
+if (!settings.playerName) profileSheet();
