@@ -149,6 +149,12 @@ export function sortTargets(list, by) {
   return l;
 }
 
+// True when every target needs riichi to win: each is closed and none of its waits has a
+// yaku without riichi. Then the hand has to stay closed and declare riichi to win at all.
+export function allNeedRiichi(targets) {
+  return targets.length > 0 && targets.every((tg) => tg.closed && tg.waits.some((w) => w.pts) && tg.waits.every((w) => !w.pts || w.needsRiichi));
+}
+
 // Tiles that help: every tile a target still needs, valued 1-99 by the targets it feeds
 // (each weighted by its points and how likely it is). pinned: only that target counts.
 export function helpers(targets, rem, pinned = null) {

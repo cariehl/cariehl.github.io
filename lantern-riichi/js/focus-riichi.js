@@ -13,7 +13,7 @@ import { dangerReport } from './bots.js';
 
 const SUITS = ['Man', 'Pin', 'Sou'];
 const HONOR_NAMES = ['East', 'South', 'West', 'North', 'White', 'Green', 'Red'];
-import { findTargets, sortTargets, helpers, targetsKept, waitGroups, MAX_SHANTEN } from './targets.js';
+import { findTargets, sortTargets, helpers, targetsKept, waitGroups, allNeedRiichi, MAX_SHANTEN } from './targets.js';
 
 export const LAYOUTS = [['split', 'Split'], ['waits', 'Waits'], ['matrix', 'Matrix']];
 
@@ -236,10 +236,15 @@ export function createRiichiLayouts(d) {
     return e;
   }
 
-  function shRow(a) {
+  // Shown beside shanten when every ready hand in reach has no yaku without riichi.
+  const RQ_ALL = '<span class="rx-rq-all" title="Every ready hand in reach has no yaku without riichi: keep the hand closed and declare riichi to win">Needs riichi</span>';
+  const needsRiichi = (T) => !!(T && T.res && allNeedRiichi(T.res.targets));
+
+  function shRow(a, T) {
     const r = el('div', 'rx-sh');
     const w = (s) => (s === null || s === undefined ? '–' : shWord(s));
-    r.innerHTML = `<span class="lbl">Shanten</span><b class="big ${a.s <= 0 ? 'win' : ''}">${shWord(a.s)}</b>`
+    const lbl = needsRiichi(T) ? `<span class="lbl-col"><span class="lbl">Shanten</span>${RQ_ALL}</span>` : '<span class="lbl">Shanten</span>';
+    r.innerHTML = `${lbl}<b class="big ${a.s <= 0 ? 'win' : ''}">${shWord(a.s)}</b>`
       + `<span class="kinds"><span><b>${w(a.std)}</b><small>Standard</small></span><span><b>${w(a.pairs)}</b><small>Chiitoitsu</small></span><span><b>${w(a.orphans)}</b><small>Kokushi M.</small></span></span>`;
     return r;
   }
@@ -428,7 +433,7 @@ export function createRiichiLayouts(d) {
     const a = analyze(d.game(), d, ui);
     const T = targetState(a);
     const pin = T.res ? pinned(T.res.targets) : null;
-    box.appendChild(shRow(a));
+    box.appendChild(shRow(a, T));
     const cols = el('div', 'rx-cols');
     cols.appendChild(helpPanel(a, T, pin));
     cols.appendChild(discPanel(a, T, pin));
@@ -441,7 +446,7 @@ export function createRiichiLayouts(d) {
   function waits(box) {
     const a = analyze(d.game(), d, ui);
     const T = targetState(a);
-    box.appendChild(shRow(a));
+    box.appendChild(shRow(a, T));
     const has = !!(T.res && T.res.targets.length);
     if (!has && !T.loading) {
       // too far (or nothing in reach): the same lists Split shows
@@ -577,7 +582,9 @@ export function createRiichiLayouts(d) {
     wrap.appendChild(grid);
     const side = el('div', 'lx-mside');
     const st = el('div', 'lx-strip small');
-    st.appendChild(stat('Shanten', shWord(a.s), shSub(a), a.s <= 0 ? 'win' : a.s === 1 ? 'near' : ''));
+    const sh = stat('Shanten', shWord(a.s), shSub(a), a.s <= 0 ? 'win' : a.s === 1 ? 'near' : '');
+    if (needsRiichi(T)) sh.querySelector('b').insertAdjacentHTML('afterend', RQ_ALL);
+    st.appendChild(sh);
     st.appendChild(stat(a.s === 0 && !a.full ? 'Waits' : 'Help', String(a.accN), `${a.acc.length} kinds`));
     st.appendChild(doraStat(a));
     st.appendChild(stat('Wall', String(a.wall)));

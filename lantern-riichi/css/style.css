@@ -612,6 +612,9 @@ body.focus #hand { order: 3; }
 .rx-sh { flex: none; display: flex; align-items: center; gap: 10px; padding: 3px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.045); }
 .rx-sh .lbl { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
 .rx-sh .big { font: 700 26px/1 Georgia, serif; } .rx-sh .big.win { color: var(--good); }
+.rx-rq-all { flex: none; padding: 2px 7px; border: 1px solid var(--accent); border-radius: 999px; color: var(--accent); font: 650 10.5px/1.3 system-ui, sans-serif; letter-spacing: 0.03em; text-transform: uppercase; white-space: nowrap; }
+.lx-stat .rx-rq-all { margin-left: 6px; vertical-align: 4px; }
+.rx-sh .lbl-col { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 .rx-sh .kinds { margin-left: auto; display: flex; gap: 14px; }
 .rx-sh .kinds span { display: flex; flex-direction: column; align-items: center; line-height: 1.05; }
 .rx-sh .kinds b { font-size: 15px; } .rx-sh small { font-size: 10px; color: var(--muted); }
