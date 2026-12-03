@@ -189,8 +189,9 @@ export function createRiichiLayouts(d) {
     const job = {
       hand: p.hand.slice(), melds: p.melds.map((m) => ({ kind: m.kind, tiles: m.tiles.slice() })), rem: a.rem.slice(),
       seatWind: g.seatWind(0), roundWind: g.roundWind, dealer: g.seatWind(0) === 0, dora: H.doraInd.slice(0, H.doraShown).map(typeOf),
+      discarded: [...new Set(p.discards.map((x) => typeOf(x.id)))], furiten: p.furitenRiichi ? 'riichi' : p.furitenTemp ? 'temp' : null, canCall: !p.riichi,
     };
-    const key = JSON.stringify([job.hand.slice().sort((x, y) => x - y), job.melds.map((m) => m.tiles), job.rem, job.dora, job.seatWind, job.roundWind]);
+    const key = JSON.stringify([job.hand.slice().sort((x, y) => x - y), job.melds.map((m) => m.tiles), job.rem, job.dora, job.seatWind, job.roundWind, job.discarded, job.furiten, job.canCall]);
     const handKey = job.hand.slice().sort((x, y) => x - y).join(',');
     if (view.hand !== handKey) { view.hand = handKey; view.idx = 0; }
     if (cache.key === key) return { res: cache.res, loading: false };
@@ -289,7 +290,7 @@ export function createRiichiLayouts(d) {
     for (const h of rows) {
       const tr = el('tr', h.left ? '' : 'gone');
       const td = el('td', 'tc'); td.appendChild(small(h.t, 24)); tr.appendChild(td);
-      tr.appendChild(el('td', 'ctr strong', String(h.left)));
+      tr.appendChild(el('td', 'ctr strong', String(h.left) + callChips(h)));
       tr.appendChild(el('td', 'rx-v', T.loading ? '<span class="rx-wait">…</span>' : h.value === null ? '' : `${vbar(h.value, 'gold')}<span class="rx-n">+${h.value}</span>`));
       body.appendChild(tr);
     }
@@ -334,7 +335,12 @@ export function createRiichiLayouts(d) {
     row.prepend(prev);
     row.appendChild(next);
   }
-  const valueLine = (w) => (w.pts ? `<b>${fmtPts(w.pts)}</b><small>${w.han} han ${w.fu} fu${w.limit ? ' · ' + w.limit : ''}</small>` : '<b class="neg">No yaku</b><small>can’t win on this</small>');
+  const valueLine = (w, tsumo = false) => (w.pts ? `<b>${fmtPts(w.pts)}</b><small>${w.han} han ${w.fu} fu${w.limit ? ' · ' + w.limit : ''}${tsumo ? ' · tsumo' : ''}</small>${w.needsRiichi ? '<small class="rx-rq">requires riichi</small>' : ''}` : '<b class="neg">No yaku</b>');
+  // Pon / Chi chips on a tile you could call toward a target, with the open hand's best value
+  const callChips = (h, compact = false) => ['pon', 'chi'].filter((k) => k in h && h[k] > 0)
+    .map((k) => `<span class="rx-call" title="${k === 'pon' ? 'Pon' : 'Chi'} it: worth up to ${fmtPts(h[k])} open">${compact ? k[0].toUpperCase() : (k === 'pon' ? 'Pon ' : 'Chi ') + short(h[k])}</span>`).join('');
+  const FURITEN = { discard: 'Furiten · tsumo only', riichi: 'Riichi furiten · tsumo only', temp: 'Furiten until you discard' };
+  const furitenTag = (why) => `<span class="rx-furi" title="Furiten: you can’t win by ron on this hand, only by drawing the tile yourself">${why}</span>`;
 
   // ------------------------------------------------------------ split
 
@@ -364,6 +370,7 @@ export function createRiichiLayouts(d) {
     row.appendChild(tiles);
     if (!pin) arrows(row, list.length, i, (k) => { view.idx = k; d.render(); });
     card.appendChild(row);
+    if (tg.furiten) card.appendChild(el('div', 'rx-furirow', furitenTag(FURITEN[tg.furiten]) + (tg.furiten === 'discard' ? '<small>a wait is in your discards</small>' : '')));
     if (tg.needs.length || tg.cuts.length) {
       const path = el('div', 'rx-path');
       if (tg.needs.length) { path.appendChild(el('span', '', 'Draw')); for (const t of tg.needs) path.appendChild(small(t, 18, 'rx-new')); }
@@ -372,10 +379,10 @@ export function createRiichiLayouts(d) {
     }
     const ws = el('div', 'rx-waits');
     for (const w of tg.waits) {
-      const x = el('div', 'rx-w' + (w.left ? '' : ' gone'));
+      const x = el('div', 'rx-w' + (w.left ? '' : ' gone') + (w.discarded ? ' furi' : ''));
       x.appendChild(small(w.t, 22));
-      x.appendChild(el('span', 'wl', `<b>${w.left}</b> left`));
-      x.appendChild(el('span', 'wv', valueLine(w)));
+      x.appendChild(el('span', 'wl', `<b>${w.left}</b> left${w.discarded ? '<small class="neg">discarded</small>' : ''}`));
+      x.appendChild(el('span', 'wv', valueLine(w, !!tg.furiten)));
       ws.appendChild(x);
     }
     card.appendChild(ws);
@@ -428,17 +435,20 @@ export function createRiichiLayouts(d) {
     mid.appendChild(small(g.t, 44, 'rx-win'));
     mid.appendChild(el('div', 'rx-wnum', `<b>${g.left}</b><small>left to win on</small>`));
     const range = g.worst.pts !== g.best.pts ? `<span class="rng">from ${short(g.worst.pts)}</span>` : '';
-    mid.appendChild(el('div', 'rx-wval', `${valueLine(g.best)}${range}<span class="wy">${g.best.yaku.join(', ')}</span>`));
+    mid.appendChild(el('div', 'rx-wval', `${valueLine(g.best, g.furiten === 'all')}${range}<span class="wy">${g.best.yaku.join(', ')}</span>`));
     row.appendChild(mid);
     arrows(row, gs.length, i, (k) => { view.idx = k; d.render(); });
     card.appendChild(row);
+    if (g.furiten) card.appendChild(el('div', 'rx-furirow', g.furiten === 'all'
+      ? furitenTag(g.discarded ? 'Furiten · you discarded this tile' : 'Furiten · tsumo only') + '<small>no ron on this wait</small>'
+      : furitenTag(`Furiten in ${g.furitenHands} of ${g.hands} hands`) + '<small>those can only tsumo</small>'));
     if (g.lead.length) {
       card.appendChild(el('div', 'rx-lh', `<span>Tiles that lead here</span><b>${g.leadN}</b><small>tiles · ${g.lead.length} kind${g.lead.length === 1 ? '' : 's'} · ${g.hands} ready hand${g.hands === 1 ? '' : 's'}</small>`));
       const chips = el('div', 'rx-lead');
       for (const x of g.lead) {
         const c = el('div', 'rx-lc' + (x.left ? '' : ' gone'));
         c.appendChild(small(x.t, 28));
-        c.appendChild(el('b', '', String(x.left)));
+        c.appendChild(el('b', '', String(x.left) + callChips(x, true)));
         chips.appendChild(c);
       }
       card.appendChild(chips);
@@ -454,7 +464,7 @@ export function createRiichiLayouts(d) {
     gs.forEach((x, k) => {
       const tr = el('tr', k === i ? 'on' : '');
       const td = el('td', 'tc'); td.appendChild(small(x.t, 22)); tr.appendChild(td);
-      tr.appendChild(el('td', 'ctr strong', String(x.left)));
+      tr.appendChild(el('td', 'ctr strong', String(x.left) + (x.furiten ? ` <span class="rx-f ${x.furiten}" title="Furiten${x.furiten === 'some' ? ' in some hands' : ''}">F</span>` : '')));
       tr.appendChild(el('td', 'ctr', String(x.leadN)));
       tr.appendChild(el('td', 'num rx-wv2', x.best.pts ? `${vbar(Math.round((x.best.pts / topV) * 100), 'gold')}<b>${short(x.best.pts)}</b><small>${x.best.han}h${x.best.fu}</small>` : '<span class="neg">no yaku</span>'));
       tr.onclick = () => { view.idx = k; d.render(); };

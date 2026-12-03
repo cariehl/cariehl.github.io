@@ -14,8 +14,12 @@ const MAX_TARGETS = 4000;
 /*
  job = {
    hand: closed tile ids (13 or 14 minus 3 per meld), melds: [{kind, tiles}],
-   rem: unseen copies per tile type, seatWind, roundWind, dealer, dora: [indicator types]
+   rem: unseen copies per tile type, seatWind, roundWind, dealer, dora: [indicator types],
+   discarded: tile types in your own discards, furiten: 'riichi' | 'temp' | null (the hand's
+   current furiten that isn't about your discards)
  }
+ A target is furiten when one of its waits is in your discards (or, for the hand you hold now,
+ when the game already has you in furiten). It can't ron, so its waits are scored by tsumo.
  Returns { s, targets: [{ c, tiles, needs, cuts, waits: [{t, left, han, fu, pts, limit, yaku}], live, ev, needLeft }], capped }
 */
 export function findTargets(job) {
@@ -76,6 +80,22 @@ export function findTargets(job) {
     return out;
   };
   const closed = melds.every((x) => x.kind === 'ankan');
+  // score a win on w with closed counts cc plus extra melds (as tile types)
+  function score(cc, extra, w, riichi, tsumo) {
+    const ids = idsFor(cc, w);
+    const used = new Set(ids);
+    const em = extra.map(({ kind, types }) => ({ kind, tiles: types.map((t) => { const id = [1, 2, 3, 0].map((k) => t * 4 + k).find((x) => !used.has(x) && !meldIds.has(x)); used.add(id); return id; }) }));
+    const winTile = ids.filter((id) => id >> 2 === w).pop();
+    return scoreWin({ hand: ids, melds: melds.concat(em), winTile, tsumo, riichi, seatWind: job.seatWind, roundWind: job.roundWind, dealer: job.dealer, dora: job.dora, ura: [] });
+  }
+  function bestWith(tc, types, kind, wts, tsumo) {
+    const cc = tc.slice();
+    for (const t of types) cc[t]--;
+    let best = 0;
+    for (const w of wts) { const r = score(cc, [{ kind, types }], w, false, tsumo); if (r && r.total > best) best = r.total; }
+    return best;
+  }
+  const discarded = new Set(job.discarded || []);
   const targets = [];
   for (const tc of found.values()) {
     const needs = [], cuts = [];
@@ -83,17 +103,40 @@ export function findTargets(job) {
       for (let k = c0[t]; k < tc[t]; k++) needs.push(t);
       for (let k = tc[t]; k < c0[t]; k++) cuts.push(t);
     }
-    const waits = waitsOf(tc.slice(), m).map((w) => {
-      const ids = idsFor(tc, w);
-      const winTile = ids.filter((id) => id >> 2 === w).pop();
-      const r = scoreWin({ hand: ids, melds, winTile, tsumo: false, riichi: closed, seatWind: job.seatWind, roundWind: job.roundWind, dealer: job.dealer, dora: job.dora, ura: [] });
-      return { t: w, left: Math.max(0, rem[w] - Math.max(0, tc[w] - c0[w])), han: r ? r.han : 0, fu: r ? r.fu : 0, pts: r ? r.total : 0, limit: r ? r.limit : '', yaku: r ? r.yaku.map((y) => y.name) : [] };
+    const wts = waitsOf(tc.slice(), m);
+    const isNow = !needs.length && !cuts.length;
+    // riichi furiten lasts the hand; a missed ron only until your next discard
+    const furiten = wts.some((w) => discarded.has(w)) ? 'discard' : job.furiten === 'riichi' || (isNow && job.furiten === 'temp') ? job.furiten : null;
+    const waits = wts.map((w) => {
+      const r = score(tc, [], w, closed, !!furiten);
+      // closed hands: would it still win without riichi (dama)?
+      const dama = closed && r ? score(tc, [], w, false, !!furiten) : r;
+      return { t: w, left: Math.max(0, rem[w] - Math.max(0, tc[w] - c0[w])), han: r ? r.han : 0, fu: r ? r.fu : 0, pts: r ? r.total : 0, limit: r ? r.limit : '', yaku: r ? r.yaku.map((y) => y.name) : [], discarded: discarded.has(w), needsRiichi: !!r && !dama };
     });
+    // an open hand can't riichi: a target with no yaku on any wait is no target at all
+    if (!closed && waits.every((w) => !w.pts)) continue;
+    // calls: each tile this target still needs that you could pon or chi instead of drawing,
+    // and the best the hand is then worth (open: no riichi). 0: the call leaves no yaku.
+    const calls = {};
+    if (job.canCall !== false) for (const t of new Set(needs)) {
+      const o = {};
+      if (c0[t] >= 2 && tc[t] >= 3) o.pon = bestWith(tc, [t, t, t], 'pon', wts, !!furiten);
+      if (t < 27) {
+        const base = t - (t % 9);
+        for (const st of [t - 2, t - 1, t]) {
+          if (st < base || st + 2 > base + 8) continue;
+          const seq = [st, st + 1, st + 2];
+          if (!seq.every((x) => tc[x] >= 1 && (x === t || c0[x] >= 1))) continue;
+          o.chi = Math.max(o.chi ?? 0, bestWith(tc, seq, 'chi', wts, !!furiten));
+        }
+      }
+      if ('pon' in o || 'chi' in o) calls[t] = o;
+    }
     const live = waits.reduce((a, w) => a + w.left, 0);
     const ev = live ? waits.reduce((a, w) => a + w.left * w.pts, 0) / live : 0;
     // how likely, roughly: the unseen copies of each tile you still need, times the live waits
     const needLeft = needs.reduce((a, t) => a * rem[t], 1);
-    targets.push({ c: tc, key: tc.join(''), tiles: tc.flatMap((n, t) => Array(n).fill(t)), needs, cuts, waits, live, ev, needLeft, likely: needLeft * live });
+    targets.push({ furiten, calls, c: tc, key: tc.join(''), tiles: tc.flatMap((n, t) => Array(n).fill(t)), needs, cuts, waits, live, ev, needLeft, likely: needLeft * live });
   }
   return { s: s0, targets, capped };
 }
@@ -113,6 +156,8 @@ export function helpers(targets, rem, pinned = null) {
   for (const tg of pinned ? [pinned] : targets) for (const t of new Set(tg.needs)) {
     const o = by.get(t) || { t, left: rem[t], n: 0, v: 0 };
     o.n++;
+    const cl = tg.calls && tg.calls[t];
+    if (cl) for (const k of ['pon', 'chi']) if (k in cl) o[k] = Math.max(o[k] ?? 0, cl[k]);
     o.v += tg.ev * tg.likely;
     by.set(t, o);
   }
@@ -132,16 +177,21 @@ export function waitGroups(targets, rem, by = 'likely') {
   const map = new Map();
   for (const tg of targets) for (const w of tg.waits) {
     let g = map.get(w.t);
-    if (!g) map.set(w.t, (g = { t: w.t, left: w.left, lead: new Map(), hands: 0, best: w, worst: w }));
+    if (!g) map.set(w.t, (g = { t: w.t, left: w.left, lead: new Map(), calls: new Map(), hands: 0, furitenHands: 0, best: w, worst: w, discarded: w.discarded }));
     g.hands++;
+    if (tg.furiten) g.furitenHands++;
     if (w.pts > g.best.pts) g.best = w;
     if (w.pts < g.worst.pts) g.worst = w;
-    for (const t of new Set(tg.needs)) g.lead.set(t, (g.lead.get(t) || 0) + 1);
+    for (const t of new Set(tg.needs)) {
+      g.lead.set(t, (g.lead.get(t) || 0) + 1);
+      const cl = tg.calls && tg.calls[t];
+      if (cl) { const o = g.calls.get(t) || {}; for (const k of ['pon', 'chi']) if (k in cl) o[k] = Math.max(o[k] ?? 0, cl[k]); g.calls.set(t, o); }
+    }
   }
   const out = [...map.values()].map((g) => {
-    const lead = [...g.lead.keys()].map((t) => ({ t, left: rem[t], n: g.lead.get(t) })).sort((a, b) => b.n - a.n || b.left - a.left || a.t - b.t);
+    const lead = [...g.lead.keys()].map((t) => ({ t, left: rem[t], n: g.lead.get(t), ...(g.calls.get(t) || {}) })).sort((a, b) => b.n - a.n || b.left - a.left || a.t - b.t);
     const leadN = lead.reduce((a, x) => a + x.left, 0);
-    return { t: g.t, left: g.left, hands: g.hands, best: g.best, worst: g.worst, lead, leadN, likely: (leadN || 1) * g.left };
+    return { t: g.t, left: g.left, hands: g.hands, furiten: g.furitenHands === g.hands ? 'all' : g.furitenHands ? 'some' : null, furitenHands: g.furitenHands, discarded: g.discarded, best: g.best, worst: g.worst, lead, leadN, likely: (leadN || 1) * g.left };
   });
   if (by === 'value') out.sort((a, b) => b.best.pts - a.best.pts || b.likely - a.likely || a.t - b.t);
   else out.sort((a, b) => b.likely - a.likely || b.best.pts - a.best.pts || a.t - b.t);

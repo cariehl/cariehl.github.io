@@ -33,7 +33,7 @@ const signed = (n) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : '0');
 const SETTINGS_KEY = 'lantern-riichi.settings.v1';
 const SAVE_KEY = 'lantern-riichi.save.v1';
 const settings = Object.assign(
-  { mode: 'riichi', amCard: 'lantern-2026', opponents: ['mashi', 'fuku', 'kame'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', tapMode: 'auto', focus: false, focusTab: 'hands', focusLayout: 'split', focusSort: 'likely', focusLow: false, amStrength: false },
+  { mode: 'riichi', amCard: 'lantern-2026', opponents: ['mashi', 'fuku', 'kame'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', tapMode: 'auto', focus: false, focusTab: 'hands', focusLayout: 'split', focusSort: 'likely', amStrength: false },
   readJSON(SETTINGS_KEY) || {},
 );
 function readJSON(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }
@@ -41,6 +41,8 @@ function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } c
 // older saves kept corner labels as their own switch
 if (settings.tileLabels && settings.tileStyle !== 'clear') settings.tileStyle = 'labels';
 delete settings.tileLabels;
+// focus mode always has the hand at the bottom now
+delete settings.focusLow;
 // the List, Table and Dashboard focus layouts were replaced by Split and Waits
 if (!['split', 'waits', 'matrix'].includes(settings.focusLayout)) settings.focusLayout = 'split';
 function saveSettings() { writeJSON(SETTINGS_KEY, settings); }
@@ -63,7 +65,6 @@ function applyLooks() {
   document.body.classList.toggle('red-tint', !!settings.redTint);
   document.body.classList.toggle('dora-tint', !!settings.doraTint);
   document.body.classList.toggle('focus', !!settings.focus);
-  document.body.classList.toggle('focus-low', !!settings.focusLow);
   setTileStyle(settings.tileStyle);
   placeFocusBtn();
 }
@@ -84,7 +85,7 @@ function placeFocusBtn() {
   const top = (s) => { const e = document.querySelector(s); const r = e && e.getBoundingClientRect(); return r && r.height ? r.top : Infinity; };
   let t = innerHeight;
   if (!settings.focus) t = Math.min(top('#dock'), top('#actions'), top('#waits'));
-  else if (settings.focusLow) t = top('#focus .fx-head');
+  else t = top('#focus .fx-head');
   g.style.setProperty('--fab-b', `${Math.max(0, Math.round(innerHeight - Math.min(t, innerHeight)))}px`);
 }
 addEventListener('resize', placeFocusBtn);
@@ -1263,7 +1264,6 @@ function settingToggles(card, only = null) {
 
   section('General', 'Both riichi and American');
   tog('focus', 'Focus mode', 'A big hand and a panel of hands you are close to, tiles left and the table log, in place of the table (also the ◎ button at the table)');
-  tog('focusLow', 'Focus: tiles at the bottom', 'In focus mode, put your hand, its buttons and the tabs at the bottom of the screen, where your thumb reaches them, with the panel above');
   tog('showWaits', 'Show waits', 'Riichi: show which tiles finish a ready hand, mark discards that leave you ready, and warn on furiten. American: show your closest hand above your tiles');
   tog('autoWin', 'Auto-win', 'Declare ron, tsumo and Mahjong for you');
   tog('noCalls', 'No calls', 'Skip pon, chi, kan and pung/kong prompts');

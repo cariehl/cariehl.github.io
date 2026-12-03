@@ -562,22 +562,21 @@ body.focus.american #dock.acting #waits { bottom: auto; }
   body.focus .bar-round { flex-direction: column; gap: 0; }
 }
 
-/* focus mode, tiles at the bottom (setting): panel on top, then the tabs, then the hand */
-body.focus.focus-low #game { grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: 'bar' 'focus' 'dock'; }
-body.focus.focus-low #focus { flex-direction: column-reverse; }
-body.focus.focus-low .fx-head { border-bottom: 0; border-top: 1px solid var(--line); }
-body.focus.focus-low .fx-body { padding-bottom: 10px; }
-body.focus.focus-low #dock { border-bottom: 0; border-top: 1px solid var(--line); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
-body.focus.focus-low #waits { order: 1; margin: 0 0 2px; }
-body.focus.focus-low #actions { order: 2; }
-body.focus.focus-low #hand { order: 3; }
+/* focus mode: panel on top, then the tabs, then the hand at the bottom, where your thumb reaches it */
+body.focus #game { grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: 'bar' 'focus' 'dock'; }
+body.focus #focus { flex-direction: column-reverse; }
+body.focus .fx-head { border-bottom: 0; border-top: 1px solid var(--line); }
+body.focus .fx-body { padding-bottom: 10px; }
+body.focus #dock { border-bottom: 0; border-top: 1px solid var(--line); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+body.focus #waits { order: 1; margin: 0 0 2px; }
+body.focus #actions { order: 2; }
+body.focus #hand { order: 3; }
 
 /* portrait: the ◎ button floats bottom right for one-handed play (--fab-b is set in ui.js) */
 @media (max-aspect-ratio: 1/1) {
   #focusBtn, body.focus #focusBtn { position: fixed; right: 12px; bottom: calc(max(var(--fab-b, 0px), env(safe-area-inset-bottom)) + 12px); z-index: 7; width: 52px; height: 52px; border-radius: 50%; font-size: 26px; background: #1b2c27; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--line); }
   body.focus #focusBtn { background: #3a3220; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1.5px var(--accent); }
-  body.focus .fx-body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
-  body.focus.focus-low .fx-body { padding-bottom: 76px; }
+  body.focus .fx-body { padding-bottom: 76px; }
 }
 
 /* ---------------------------------------------------------------- riichi focus layouts (focus-riichi.js) */
@@ -670,6 +669,17 @@ body.focus.focus-low #hand { order: 3; }
 .rx-w .wv, .rx-wval { display: flex; flex-direction: column; line-height: 1.1; }
 .rx-w .wv b, .rx-wval b { color: var(--gold); } .rx-w .wv small, .rx-wval small { font-size: 11px; color: var(--muted); }
 .rx-w .wv b.neg, .rx-wval b.neg { color: var(--bad); }
+/* calls and riichi-only waits */
+.rx-call { display: inline-block; margin-left: 4px; font-size: 10px; font-weight: 700; color: #10251a; background: var(--good); border-radius: 4px; padding: 0 4px; vertical-align: 2px; white-space: nowrap; }
+.rx-tbl td.ctr { white-space: nowrap; }
+.rx-rq { display: block; color: var(--accent) !important; }
+/* furiten */
+.rx-furirow { display: flex; align-items: baseline; gap: 6px; margin: 0 0 4px; font-size: 11px; color: var(--muted); }
+.rx-furi { display: inline-block; font-size: 11px; font-weight: 700; color: #fff; background: rgba(226, 121, 95, 0.85); border-radius: 5px; padding: 1px 6px; }
+.rx-w.furi { box-shadow: inset 0 0 0 1.5px var(--bad); }
+.rx-w .wl small { display: block; font-size: 10px; }
+.rx-f { display: inline-block; font-size: 10px; font-weight: 800; color: #fff; background: var(--bad); border-radius: 4px; padding: 0 4px; vertical-align: 2px; }
+.rx-f.some { background: transparent; color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad); }
 /* waits */
 .rx-wmid { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
 .tile.rx-win { box-shadow: inset 0 calc(var(--w) * -0.07) 0 var(--tile-edge), 0 0 0 2px var(--gold), 0 0 14px rgba(240, 198, 74, 0.45); }
