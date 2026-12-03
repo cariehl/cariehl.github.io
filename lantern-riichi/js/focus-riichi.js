@@ -240,7 +240,7 @@ export function createRiichiLayouts(d) {
     const r = el('div', 'rx-sh');
     const w = (s) => (s === null || s === undefined ? '–' : shWord(s));
     r.innerHTML = `<span class="lbl">Shanten</span><b class="big ${a.s <= 0 ? 'win' : ''}">${shWord(a.s)}</b>`
-      + `<span class="kinds"><span><b>${w(a.std)}</b><small>Standard</small></span><span><b>${w(a.pairs)}</b><small>Chiitoitsu</small></span><span><b>${w(a.orphans)}</b><small>Kokushi</small></span></span>`;
+      + `<span class="kinds"><span><b>${w(a.std)}</b><small>Standard</small></span><span><b>${w(a.pairs)}</b><small>Chiitoitsu</small></span><span><b>${w(a.orphans)}</b><small>Kokushi M.</small></span></span>`;
     return r;
   }
 
@@ -342,6 +342,35 @@ export function createRiichiLayouts(d) {
   const FURITEN = { discard: 'Furiten · tsumo only', riichi: 'Riichi furiten · tsumo only', temp: 'Furiten until you discard' };
   const furitenTag = (why) => `<span class="rx-furi" title="Furiten: you can’t win by ron on this hand, only by drawing the tile yourself">${why}</span>`;
 
+  // Tags for a target hand: closed or open, whether it needs riichi to win, furiten, its limit, calls.
+  function targetTags(tg, best) {
+    const scoring = tg.waits.filter((w) => w.pts);
+    const tags = [tg.closed ? '<span class="rx-tag">Closed</span>' : '<span class="rx-tag open">Open</span>'];
+    if (tg.closed && scoring.length) {
+      const rq = scoring.filter((w) => w.needsRiichi).length;
+      if (rq === scoring.length) tags.push('<span class="rx-tag rq" title="No yaku without riichi: declare riichi to win on it">Needs riichi</span>');
+      else if (rq) tags.push('<span class="rx-tag rq some" title="Some waits have no yaku without riichi">Riichi on some waits</span>');
+      else tags.push('<span class="rx-tag ok" title="Wins without riichi too (dama)">Dama OK</span>');
+    }
+    if (tg.furiten) tags.push(furitenTag(FURITEN[tg.furiten]));
+    if (best.limit) tags.push(`<span class="rx-tag lim">${best.limit}</span>`);
+    tags.push(`<span class="rx-tag dim">${tg.waits.length} wait${tg.waits.length === 1 ? '' : 's'}</span>`);
+    const nc = Object.keys(tg.calls || {}).length;
+    if (nc) tags.push(`<span class="rx-tag dim" title="Tiles you could pon or chi toward this hand">${nc} callable</span>`);
+    return tags.join('');
+  }
+  // Every yaku the target scores, with its han on the best wait; ones only some waits get are marked.
+  function targetYaku(tg) {
+    const best = tg.waits.reduce((x, w) => (w.pts > x.pts ? w : x), tg.waits[0]);
+    const scoring = tg.waits.filter((w) => w.pts);
+    if (!scoring.length) return '';
+    const by = new Map();
+    for (const w of scoring) for (const [n, h] of w.yakuHan || []) { const o = by.get(n) || { n, h: 0, k: 0 }; o.h = Math.max(o.h, h); o.k++; by.set(n, o); }
+    const order = (best.yakuHan || []).map(([n]) => n);
+    const list = [...by.values()].sort((a, b) => (order.indexOf(a.n) + 1 || 99) - (order.indexOf(b.n) + 1 || 99));
+    return list.map((y) => `<span class="rx-yk${y.k < scoring.length ? ' some' : ''}${/^(Dora|Red Five|Ura Dora)$/.test(y.n) ? ' dora' : ''}"${y.k < scoring.length ? ' title="Only on some waits"' : ''}>${y.n}<b>${typeof y.h === 'number' ? y.h : '★'}</b></span>`).join('');
+  }
+
   // ------------------------------------------------------------ split
 
   function targetCard(a, T) {
@@ -370,7 +399,9 @@ export function createRiichiLayouts(d) {
     row.appendChild(tiles);
     if (!pin) arrows(row, list.length, i, (k) => { view.idx = k; d.render(); });
     card.appendChild(row);
-    if (tg.furiten) card.appendChild(el('div', 'rx-furirow', furitenTag(FURITEN[tg.furiten]) + (tg.furiten === 'discard' ? '<small>a wait is in your discards</small>' : '')));
+    card.appendChild(el('div', 'rx-tags', targetTags(tg, best)));
+    const yk = targetYaku(tg);
+    if (yk) card.appendChild(el('div', 'rx-yaku', yk));
     if (tg.needs.length || tg.cuts.length) {
       const path = el('div', 'rx-path');
       if (tg.needs.length) { path.appendChild(el('span', '', 'Draw')); for (const t of tg.needs) path.appendChild(small(t, 18, 'rx-new')); }

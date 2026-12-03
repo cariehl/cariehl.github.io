@@ -111,7 +111,7 @@ export function findTargets(job) {
       const r = score(tc, [], w, closed, !!furiten);
       // closed hands: would it still win without riichi (dama)?
       const dama = closed && r ? score(tc, [], w, false, !!furiten) : r;
-      return { t: w, left: Math.max(0, rem[w] - Math.max(0, tc[w] - c0[w])), han: r ? r.han : 0, fu: r ? r.fu : 0, pts: r ? r.total : 0, limit: r ? r.limit : '', yaku: r ? r.yaku.map((y) => y.name) : [], discarded: discarded.has(w), needsRiichi: !!r && !dama };
+      return { t: w, left: Math.max(0, rem[w] - Math.max(0, tc[w] - c0[w])), han: r ? r.han : 0, fu: r ? r.fu : 0, pts: r ? r.total : 0, limit: r ? r.limit : '', yaku: r ? r.yaku.map((y) => y.name) : [], yakuHan: r ? r.yaku.map((y) => [y.name, y.han]) : [], discarded: discarded.has(w), needsRiichi: !!r && !dama };
     });
     // an open hand can't riichi: a target with no yaku on any wait is no target at all
     if (!closed && waits.every((w) => !w.pts)) continue;
@@ -136,7 +136,7 @@ export function findTargets(job) {
     const ev = live ? waits.reduce((a, w) => a + w.left * w.pts, 0) / live : 0;
     // how likely, roughly: the unseen copies of each tile you still need, times the live waits
     const needLeft = needs.reduce((a, t) => a * rem[t], 1);
-    targets.push({ furiten, calls, c: tc, key: tc.join(''), tiles: tc.flatMap((n, t) => Array(n).fill(t)), needs, cuts, waits, live, ev, needLeft, likely: needLeft * live });
+    targets.push({ furiten, closed, calls, c: tc, key: tc.join(''), tiles: tc.flatMap((n, t) => Array(n).fill(t)), needs, cuts, waits, live, ev, needLeft, likely: needLeft * live });
   }
   return { s: s0, targets, capped };
 }
