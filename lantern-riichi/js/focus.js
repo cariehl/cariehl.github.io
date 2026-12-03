@@ -33,25 +33,36 @@ export function createFocus(d) {
     const box = $('#focus');
     const g = d.game();
     const on = !!settings.focus && !!g && !!g.h;
-    box.hidden = !on;
-    if (!on) return;
-    const tab = TABS.some(([k]) => k === settings.focusTab) ? settings.focusTab : 'hands';
-    const tabs = $('.fx-tabs', box);
-    tabs.innerHTML = '';
-    for (const [k, label] of TABS) {
-      const b = el('button', k === tab ? 'on' : '', label === 'Hands' && g.mode !== 'american' ? 'Hand' : label);
-      b.onclick = () => { settings.focusTab = k; d.saveSettings(); render(); $('.fx-body', box).scrollTop = 0; };
-      tabs.appendChild(b);
-    }
-    renderLast($('.fx-last', box), g);
-    const body = $('.fx-body', box);
-    const keep = body.dataset.tab === tab ? body.scrollTop : 0;
-    body.innerHTML = '';
-    body.dataset.tab = tab;
-    const layout = LAYOUTS.some(([k]) => k === settings.focusLayout) ? settings.focusLayout : 'split';
-    body.className = 'fx-body' + (tab === 'hands' && g.mode !== 'american' ? ` fxl-${layout}` : '');
+    const hud = on && document.body.classList.contains('hud');
+    box.hidden = !on || hud;
+    $('#hudL').hidden = $('#hudR').hidden = !hud;
     // the Waits layout writes on your hand tiles; clear that before any redraw
     for (const e of document.querySelectorAll('#hand .rx-kp, #hand .rx-dgs')) e.remove();
+    if (!on) return;
+    const layout = LAYOUTS.some(([k]) => k === settings.focusLayout) ? settings.focusLayout : 'split';
+    if (hud) return renderHud(g, layout);
+    const tab = TABS.some(([k]) => k === settings.focusTab) ? settings.focusTab : 'hands';
+    tabsRow($('.fx-tabs', box), TABS.map(([k, label]) => [k, label === 'Hands' && g.mode !== 'american' ? 'Hand' : label]), tab, (k) => { settings.focusTab = k; });
+    renderLast($('.fx-last', box), g);
+    fill($('.fx-body', box), tab, g, layout);
+  }
+
+  function tabsRow(tabs, list, on, pick) {
+    tabs.innerHTML = '';
+    for (const [k, label] of list) {
+      const b = el('button', k === on ? 'on' : '', label);
+      b.onclick = () => { pick(k); d.saveSettings(); render(); for (const x of document.querySelectorAll('#focus .fx-body, .hud-side .fx-body')) x.scrollTop = 0; };
+      tabs.appendChild(b);
+    }
+  }
+
+  // one panel: the hands (American) or a riichi layout, the unseen tiles, or the table
+  function fill(body, tab, g, layout) {
+    const key = tab + (tab === 'hands' ? layout : '');
+    const keep = body.dataset.tab === key ? body.scrollTop : 0;
+    body.innerHTML = '';
+    body.dataset.tab = key;
+    body.className = 'fx-body' + (tab === 'hands' && g.mode !== 'american' ? ` fxl-${layout}` : '');
     if (tab === 'hands') {
       if (g.mode === 'american') d.amHands(body);
       else RL[layout](body);
@@ -59,6 +70,19 @@ export function createFocus(d) {
     else if (tab === 'tiles') tilesTab(body, d.info());
     else tableTab(body, d.info());
     body.scrollTop = keep;
+  }
+
+  // Wide desktop screens keep the table in the middle: your hand on the left (with the riichi
+  // layouts as tabs), the table and the unseen tiles on the right.
+  function renderHud(g, layout) {
+    const L = $('#hudL'), R = $('#hudR');
+    const lt = $('.fx-tabs', L);
+    if (g.mode === 'american') { lt.innerHTML = ''; lt.appendChild(el('button', 'on', 'Hands')); }
+    else tabsRow(lt, LAYOUTS, layout, (k) => { settings.focusLayout = k; });
+    fill($('.fx-body', L), 'hands', g, layout);
+    const rtab = settings.hudTab === 'tiles' ? 'tiles' : 'table';
+    tabsRow($('.fx-tabs', R), [['table', 'Table'], ['tiles', 'Tiles']], rtab, (k) => { settings.hudTab = k; });
+    fill($('.fx-body', R), rtab, g, layout);
   }
 
   // The last discard, big, with who threw it: the tile you'd be calling.

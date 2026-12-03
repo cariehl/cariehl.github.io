@@ -856,3 +856,31 @@ body:not(.focus) #opps .plate[data-rel='1'] { right: 8px; top: 50%; translate: 0
   body:not(.focus) #opps .plate .dir { position: static; order: -1; }
   body:not(.focus) #opps .plate[data-rel='2'] { top: max(52px, env(safe-area-inset-top)); }
 }
+
+/* ---------------------------------------------------------------- focus HUD */
+/* wide desktop screens: focus mode keeps the table and hand, with its panels either side */
+.hud-side { display: none; }
+body.hud #game { --hudw: clamp(340px, 27vw, 500px); grid-template-columns: var(--hudw) minmax(0, 1fr) var(--hudw); grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: 'hudl table hudr' 'dock dock dock'; }
+body.hud .hud-side:not([hidden]) { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: rgba(8, 16, 14, 0.5); }
+body.hud #hudL { grid-area: hudl; border-right: 1px solid var(--line); }
+body.hud #hudR { grid-area: hudr; border-left: 1px solid var(--line); }
+body.hud .hud-side .fx-head { min-height: 42px; }
+body.hud .hud-side .fx-body { padding-bottom: 8px; }
+body.hud #focusBtn { color: var(--accent); background: #3a3220; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1.5px var(--accent); }
+/* the riichi layouts stack in a column, as they do on a phone */
+body.hud .fx-body.fxl-split, body.hud .fx-body.fxl-waits { display: flex; flex-direction: column; }
+body.hud .fxl-split .rx-cols, body.hud .fxl-waits .rx-cols { display: grid; }
+body.hud .fxl-split .rx-target { overflow-y: visible; }
+body.hud .fxl-waits .rx-target { overflow-y: visible; }
+body.hud .rx-tt .tile { --w: min(26px, calc((var(--hudw) - 92px) / 13.5)) !important; }
+body.hud .lx-matrix { grid-template-columns: 1fr; }
+body.hud .lx-mc { width: calc((var(--hudw) - 66px) / 9); height: auto; min-height: 40px; grid-template-columns: 1fr; justify-items: center; padding: 2px 0; }
+body.hud .lx-nums { flex-direction: row; gap: 3px; }
+body.hud .fx-opp { grid-template-columns: 1fr; }
+body.hud .fx-trow { grid-template-columns: 1fr; gap: 2px; }
+body.hud .fx-hand { grid-template-columns: 40px minmax(0, 1fr); }
+body.hud .fx-hand .fx-meta { grid-column: 2; }
+body.hud .fx-tiles .tile { --w: min(22px, calc((var(--hudw) - 80px) / 14.5)); }
+body.hud .fx-cell .tile { --w: min(22px, calc((var(--hudw) - 130px) / 15)); }
+body.hud .lx-nums { flex-wrap: wrap; justify-content: center; gap: 0 3px; font-size: 9.5px; }
+body.hud .lx-cut { font-size: 10px; }

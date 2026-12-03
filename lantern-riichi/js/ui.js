@@ -33,7 +33,7 @@ const signed = (n) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : '0');
 const SETTINGS_KEY = 'lantern-riichi.settings.v1';
 const SAVE_KEY = 'lantern-riichi.save.v1';
 const settings = Object.assign(
-  { mode: 'riichi', amCard: 'lantern-2026', opponents: ['mashi', 'fuku', 'kame'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', tapMode: 'auto', focus: false, focusTab: 'hands', focusLayout: 'split', focusSort: 'likely', amStrength: false },
+  { mode: 'riichi', amCard: 'lantern-2026', opponents: ['mashi', 'fuku', 'kame'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', tapMode: 'auto', focus: false, focusTab: 'hands', focusLayout: 'split', focusSort: 'likely', hudTab: 'table', amStrength: false },
   readJSON(SETTINGS_KEY) || {},
 );
 function readJSON(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }
@@ -64,10 +64,16 @@ function applyLooks() {
   document.body.classList.toggle('labels', settings.tileStyle === 'labels');
   document.body.classList.toggle('red-tint', !!settings.redTint);
   document.body.classList.toggle('dora-tint', !!settings.doraTint);
-  document.body.classList.toggle('focus', !!settings.focus);
+  // on a wide desktop screen focus mode keeps the table and puts its panels either side (the HUD)
+  const hud = !!settings.focus && matchMedia(HUD).matches;
+  document.body.classList.toggle('focus', !!settings.focus && !hud);
+  document.body.classList.toggle('hud', hud);
   setTileStyle(settings.tileStyle);
   placeFocusBtn();
 }
+
+const HUD = '(min-width: 1200px) and (min-height: 600px) and (min-aspect-ratio: 5/4)';
+matchMedia(HUD).addEventListener('change', () => { applyLooks(); if (game) render(); });
 
 // In portrait the ◎ button floats at the bottom right, within thumb reach, just above
 // whatever is pinned to the bottom of the screen (the hand and its buttons, or focus mode's tabs).
@@ -84,7 +90,7 @@ function placeFocusBtn() {
   }
   const top = (s) => { const e = document.querySelector(s); const r = e && e.getBoundingClientRect(); return r && r.height ? r.top : Infinity; };
   let t = innerHeight;
-  if (!settings.focus) t = Math.min(top('#dock'), top('#actions'), top('#waits'));
+  if (!document.body.classList.contains('focus')) t = Math.min(top('#dock'), top('#actions'), top('#waits'));
   else t = top('#focus .fx-head');
   g.style.setProperty('--fab-b', `${Math.max(0, Math.round(innerHeight - Math.min(t, innerHeight)))}px`);
 }
