@@ -3,6 +3,7 @@
 // ui.js owns the screens and passes in what this needs (see createAmericanTable's argument).
 
 import { amType, amCounts, amSort, isJoker, JOKER } from './tiles.js';
+import { arrangeHand, arranging } from '../hand-order.js';
 import { parseGroups, missing, exposuresFit, compileCard, strengthScores } from './hands.js';
 import { amBotTurn, amBotReaction, amBotPass, amBotVote, amBotCourtesy, closestTargets } from './bots.js';
 import { AM_RULES } from './game.js';
@@ -217,6 +218,7 @@ export function createAmericanTable(d) {
   }
 
   function renderHand() {
+    if (arranging()) return;
     const H = game().h, p = H.players[0];
     const hand = $('#hand');
     hand.innerHTML = '';
@@ -226,8 +228,8 @@ export function createAmericanTable(d) {
     const ld = H.lastDraw;
     if (ui.turn && ld && ld.seat === 0 && p.hand.includes(ld.tile) && ui.turn.opts.drawn === ld.tile) {
       drawn = ld.tile;
-      ids = ids.filter((x) => x !== drawn);
     }
+    ({ ids, drawn } = arrangeHand(ids, drawn, settings, ui));
     const allowed = ui.turn ? new Set(ui.turn.opts.discards) : ui.pass ? new Set(p.hand.filter((id) => !isJoker(id))) : null;
     // focus mode with a hand pinned: mark the tiles that hand has no use for
     const spare = spareTiles(p);

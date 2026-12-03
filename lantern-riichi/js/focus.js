@@ -52,7 +52,7 @@ export function createFocus(d) {
     hint();
   }
 
-  // Discard hints on your tiles: the setting, unless a tap on ◎ flipped them for this hand (ui.peek).
+  // Discard hints on your tiles: the setting, or a tap on ◎ showing them until your next discard (ui.peek).
   function hintShown() {
     const g = d.game();
     if (!g || !g.h || g.mode === 'american') return false;

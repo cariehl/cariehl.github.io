@@ -265,6 +265,10 @@ h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; letter-sp
 #hand .tile.ready::before { content: ''; position: absolute; left: 50%; top: calc(var(--hw) * -0.2); width: calc(var(--hw) * 0.18); height: calc(var(--hw) * 0.18); border-radius: 50%; background: var(--good); box-shadow: 0 0 6px var(--good); transform: translateX(-50%); }
 #hand .tile.gap { margin-left: calc(var(--hw) * 0.35); }
 #hand .tile.sel { transform: translateY(-28%); }
+/* drag a tile to rearrange your hand (js/hand-order.js): no pan, zoom, callout or selection on it */
+#hand .tile { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+#hand .tile.dragging { z-index: 10; transition: none; cursor: grabbing; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.5)); }
+#hand.arranging .tile:not(.dragging) { pointer-events: none; }
 #hand.mine .tile:not(.dim):hover { transform: translateY(-12%); }
 #hand.mine .tile.sel:hover { transform: translateY(-28%); }
 #actions { position: absolute; left: 0; right: 0; bottom: 100%; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; padding: 0 8px 6px; z-index: 4; }
@@ -506,6 +510,9 @@ body.american #center small { font-size: 2.4cqw; }
 @keyframes hold-ring { from { outline: 0 solid rgba(232, 163, 61, 0.5); } to { outline: 4px solid rgba(232, 163, 61, 0.5); } }
 /* discard hints peeked at (or on) for this hand */
 #focusBtn.peek { text-shadow: 0 0 8px var(--accent); }
+/* Sort, beside ◎: lit while your hand keeps itself sorted */
+#sortBtn { color: var(--muted); display: inline-grid; place-items: center; -webkit-tap-highlight-color: transparent; }
+#game #sortBtn.on { color: var(--accent); }
 body.focus #focusBtn { color: var(--accent); background: rgba(232, 163, 61, 0.12); }
 body.focus #game { position: relative; grid-template-columns: 100%; grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: 'bar' 'dock' 'focus'; background: var(--bg); }
 body.focus #bar { flex-direction: row; align-items: center; justify-content: flex-start; background: rgba(0, 0, 0, 0.25); padding: 2px 8px; padding-top: max(2px, env(safe-area-inset-top)); gap: 10px; }
@@ -651,6 +658,7 @@ body.focus #hand { order: 3; }
 
 /* portrait: the ◎ button floats bottom right for one-handed play (--fab-b is set in ui.js) */
 @media (max-aspect-ratio: 1/1) {
+  #sortBtn, body.focus #sortBtn { position: fixed; right: 74px; bottom: calc(max(var(--fab-b, 0px), env(safe-area-inset-bottom)) + 12px); z-index: 7; width: 52px; height: 52px; border-radius: 50%; background: #1b2c27; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--line); }
   #focusBtn, body.focus #focusBtn { position: fixed; right: 12px; bottom: calc(max(var(--fab-b, 0px), env(safe-area-inset-bottom)) + 12px); z-index: 7; width: 52px; height: 52px; border-radius: 50%; font-size: 26px; background: #1b2c27; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--line); }
   body.focus #focusBtn { background: #3a3220; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1.5px var(--accent); }
   body.focus .fx-body { padding-bottom: 76px; }
@@ -889,27 +897,34 @@ body.american .rp-seat { --hw: min(24px, calc((100vw - 52px) / 16)); }
    hidden until you tap the centre. Focus mode keeps its header bar. */
 body:not(.focus) #game { grid-template-columns: 100%; grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: 'table' 'dock'; }
 body:not(.focus) #bar { display: contents; }
-body:not(.focus) #bar > :not(.icon-btn) { display: none; }
+body:not(.focus) #bar > :not(.icon-btn):not(.bar-btns) { display: none; }
+.bar-btns { display: flex; gap: 2px; }
+#exitBtn { color: var(--muted); display: inline-grid; place-items: center; }
+/* at the table, ⚙ and the leave button sit together in the top right corner */
+body:not(.focus) .bar-btns { position: fixed; z-index: 7; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); gap: 8px; }
+body:not(.focus) .bar-btns .icon-btn { width: 44px; height: 44px; border-radius: 50%; color: var(--muted); background: #1b2c27; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--line); }
 #tableWrap { position: relative; }
 #tableDora { display: none; }
-body:not(.focus):not(.american) #tableDora { position: absolute; left: 8px; top: max(8px, env(safe-area-inset-top)); z-index: 2; display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 10px; background: rgba(0, 0, 0, 0.28); box-shadow: inset 0 0 0 1px var(--line); }
+/* dora: bottom left, across from ◎ (portrait: in the corner above your hand; landscape: above its left end) */
+body:not(.focus):not(.american) #tableDora { position: fixed; left: max(12px, env(safe-area-inset-left)); z-index: 2; display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 10px; background: rgba(0, 0, 0, 0.28); box-shadow: inset 0 0 0 1px var(--line); }
 #tableDora small { font-size: 11px; color: var(--muted); }
 #tableDora .tile { --w: 20px; margin-right: 1px; }
 #center { cursor: pointer; padding-bottom: 0; gap: 0.3cqw; }
 #center:hover { background: rgba(0, 0, 0, 0.4); }
 #center small#centerCount { font-size: 2.3cqw; }
 body.show-opps #center { box-shadow: inset 0 0 0 1px var(--accent); }
-.fab, body:not(.focus) #pauseBtn, body:not(.focus) #focusBtn, #cardFab { position: fixed; z-index: 7; width: 52px; height: 52px; border-radius: 50%; font-size: 24px; color: var(--muted); background: #1b2c27; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--line); }
+.fab, body:not(.focus) #focusBtn, body:not(.focus) #sortBtn, #cardFab { position: fixed; z-index: 7; width: 52px; height: 52px; border-radius: 50%; font-size: 24px; color: var(--muted); background: #1b2c27; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--line); }
 #cardFab { display: none; width: auto; height: 40px; padding: 0 14px; border-radius: 99px; font: 650 14px system-ui, sans-serif; color: var(--ink); }
 body.american:not(.focus) #cardFab { display: block; }
 @media (max-aspect-ratio: 1/1) {
-  body:not(.focus) #pauseBtn { left: 12px; bottom: calc(max(var(--fab-b, 0px), env(safe-area-inset-bottom)) + 12px); }
-  #cardFab { left: 12px; bottom: calc(max(var(--fab-b, 0px), env(safe-area-inset-bottom)) + 74px); }
+  #tableDora { bottom: calc(max(var(--fab-b, 0px), env(safe-area-inset-bottom)) + 18px); }
+  #cardFab { left: 12px; bottom: calc(max(var(--fab-b, 0px), env(safe-area-inset-bottom)) + 18px); }
 }
 @media (min-aspect-ratio: 1/1) {
-  body:not(.focus) #pauseBtn { left: max(12px, env(safe-area-inset-left)); bottom: calc(var(--hand-mid, 40px) - 26px); }
+  #tableDora { bottom: calc(var(--hand-mid, 40px) + var(--hw, 44px) * 0.7 + 22px); }
   body:not(.focus) #focusBtn { right: max(12px, env(safe-area-inset-right)); bottom: calc(var(--hand-mid, 40px) - 26px); }
-  #cardFab { left: max(12px, env(safe-area-inset-left)); bottom: calc(var(--hand-mid, 40px) + 34px); }
+  body:not(.focus) #sortBtn { right: max(12px, env(safe-area-inset-right)); bottom: calc(var(--hand-mid, 40px) + 36px); }
+  #cardFab { left: max(12px, env(safe-area-inset-left)); bottom: calc(var(--hand-mid, 40px) - 20px); }
   body:not(.focus) #dock { --hw: min(60px, calc((100vw - 150px) / 15), 8.5vh); }
 }
 @media (min-aspect-ratio: 1/1) and (max-height: 520px) {

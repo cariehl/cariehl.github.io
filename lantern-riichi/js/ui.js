@@ -12,6 +12,7 @@ import { amType, amTileName, amTileLongName, amSort } from './american/tiles.js'
 import { AmericanGame } from './american/game.js';
 import { createAmericanTable } from './american/table.js';
 import { createFocus, LAYOUTS } from './focus.js';
+import { arrangeHand, dragToArrange, arranging } from './hand-order.js';
 import { setCustomCards, allCards, cardById } from './american/card.js';
 import { loadCustomCards, saveCustomCards, parseCardText, cardToText, TEMPLATE } from './american/custom.js';
 import { createRecorder } from './replay.js';
@@ -34,7 +35,7 @@ const signed = (n) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : '0');
 const SETTINGS_KEY = 'lantern-riichi.settings.v1';
 const SAVE_KEY = 'lantern-riichi.save.v1';
 const settings = Object.assign(
-  { mode: 'riichi', amCard: 'lantern-2026', opponents: ['mashi', 'fuku', 'kame'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', tapMode: 'auto', focus: false, focusTab: 'hands', focusLayout: 'split', focusSort: 'likely', hudTab: 'table', discardHint: 'focus', amStrength: false, tournament: false },
+  { mode: 'riichi', amCard: 'lantern-2026', opponents: ['mashi', 'fuku', 'kame'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', focus: false, focusPress: 'both', autoSort: true, focusTab: 'hands', focusLayout: 'split', focusSort: 'likely', hudTab: 'table', discardHint: 'focus', amStrength: false, tournament: false },
   readJSON(SETTINGS_KEY) || {},
 );
 function readJSON(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }
@@ -57,6 +58,9 @@ for (const [key, cast, defs] of [['opponents', PERSONAS, ['mashi', 'fuku', 'kame
   for (const d of defs) if (list.length < 3) list.push(d);
   settings[key] = list.slice(0, 3);
 }
+// Discarding has no Auto any more: a phone or tablet starts on two taps, a computer on one
+if (!['one', 'two', 'button'].includes(settings.tapMode)) settings.tapMode = matchMedia('(pointer: coarse)').matches ? 'two' : 'one';
+if (!['double', 'hold', 'both'].includes(settings.focusPress)) settings.focusPress = 'both';
 function saveSettings() { writeJSON(SETTINGS_KEY, settings); }
 // Fast is what Normal used to be; each step slower is about 1.7× longer.
 const SPEED = { slow: 1500, normal: 900, fast: 520 };
@@ -82,6 +86,7 @@ function applyLooks() {
   document.body.classList.toggle('focus', !!settings.focus && !hud);
   document.body.classList.toggle('hud', hud);
   setTileStyle(settings.tileStyle);
+  syncSortBtn();
   placeFocusBtn();
 }
 
@@ -178,9 +183,7 @@ function meldEl(m) {
 
 let game = null;
 let seats = null; // [{ name, emoji, color, persona, style }]
-const ui = { turn: null, react: null, selected: null, hover: null, riichiMode: false, reveal: false, kanPick: false, peek: null };
-let pointerKind = 'mouse';
-addEventListener('pointerdown', (e) => { pointerKind = e.pointerType || 'mouse'; }, true);
+const ui = { turn: null, react: null, selected: null, hover: null, riichiMode: false, reveal: false, kanPick: false, peek: null, order: null };
 
 function show(id) {
   for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
@@ -294,42 +297,84 @@ $('#oppRandom').onclick = () => randomOpponents();
 $('#tourneyInfo').onclick = (e) => { e.preventDefault(); e.stopPropagation(); tournamentInfo(); };
 for (const b of document.querySelectorAll('#modeSeg button')) b.onclick = () => { settings.mode = b.dataset.v; saveSettings(); renderMenu(); };
 $('#cardBtn').onclick = () => cardsSheet();
-holdButton($('#focusBtn'), () => {
-  // American has no discard hints, so a tap there still flips focus mode
-  if (!game || game.mode === 'american' || !game.h) return setFocus(!settings.focus);
-  ui.peek = !FOCUS.hintShown();
-  if (game) render();
+$('#exitBtn').onclick = () => leaveTable();
+// Sort (on by default) keeps your hand sorted; dragging a tile to a new place turns it off.
+$('#sortBtn').onclick = () => { settings.autoSort = settings.autoSort === false; ui.order = null; saveSettings(); syncSortBtn(); if (game) render(); };
+function syncSortBtn() {
+  const on = settings.autoSort !== false;
+  const b = $('#sortBtn');
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-pressed', String(on));
+  b.title = on ? 'Sort is on: your hand stays sorted. Drag a tile to arrange it yourself' : 'Sort is off: your hand keeps your order. Tap to sort it';
+}
+dragToArrange($('#hand'), (order) => {
+  if (!game || !game.h) return;
+  settings.autoSort = false;
+  ui.order = order;
+  saveSettings();
+  syncSortBtn();
+  render();
+});
+focusButton($('#focusBtn'), () => {
+  // a tap shows the discard hints until your next discard, when they aren't showing already
+  if (!game || game.mode === 'american' || !game.h || FOCUS.hintShown()) return;
+  ui.peek = true;
+  render();
 }, () => setFocus(!settings.focus));
 
-// The ◎ button: a tap peeks at the discard hints for the hand in play, a press and hold (or
-// a right click) flips focus mode. The hold fires while the finger is still down, so lifting
-// it doesn't also count as a tap; moving the finger away cancels it.
-function holdButton(b, onTap, onHold, ms = 450) {
-  let timer = null, held = false, x = 0, y = 0;
+// The ◎ button: a tap peeks at the discard hints, a double press and/or a press and hold
+// (the Focus button setting; a right click with a mouse) flips focus mode. The hold fires while
+// the finger is still down; the screen then changes under it, so the lift that follows is
+// swallowed wherever it lands (it would pick up the hand tile now under the finger). With
+// double press on, a tap waits a moment to see whether a second one follows.
+function focusButton(b, onTap, onFocus, holdMs = 450, dblMs = 280) {
+  let timer = null, tapTimer = null, held = false, x = 0, y = 0;
+  const hold = () => settings.focusPress !== 'double';
+  const dbl = () => settings.focusPress !== 'hold';
   const cancel = () => { clearTimeout(timer); timer = null; b.classList.remove('holding'); };
   b.addEventListener('pointerdown', (e) => {
     if (e.button !== 0) return;
     held = false; x = e.clientX; y = e.clientY;
+    if (!hold()) return;
     b.classList.add('holding');
     timer = setTimeout(() => {
       timer = null; held = true;
       b.classList.remove('holding');
+      clearTimeout(tapTimer); tapTimer = null;
       if (navigator.vibrate) navigator.vibrate(15);
-      onHold();
-    }, ms);
+      swallowLift();
+      onFocus();
+    }, holdMs);
   });
   b.addEventListener('pointermove', (e) => { if (timer && Math.hypot(e.clientX - x, e.clientY - y) > 12) cancel(); });
   for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, cancel);
   b.addEventListener('click', (e) => {
     if (held) { held = false; e.preventDefault(); return; }
-    onTap();
+    if (!dbl()) return onTap();
+    if (tapTimer) { clearTimeout(tapTimer); tapTimer = null; return onFocus(); }
+    tapTimer = setTimeout(() => { tapTimer = null; onTap(); }, dblMs);
   });
+  b.addEventListener('dblclick', (e) => e.preventDefault());
   // a long press on touch opens the context menu on Android; a right click is the desktop hold
   b.addEventListener('contextmenu', (e) => {
     e.preventDefault();
     if (held || timer) return;
-    if (e.pointerType === 'mouse' || !e.pointerType) onHold();
+    if (e.pointerType === 'mouse' || !e.pointerType) onFocus();
   });
+}
+
+// Eat the pointerup and click of the finger that's still down, wherever they land.
+function swallowLift() {
+  const eat = (e) => { e.stopPropagation(); e.preventDefault(); };
+  const opts = { capture: true };
+  let t = null;
+  const off = () => { clearTimeout(t); removeEventListener('pointerup', up, opts); removeEventListener('click', eat, opts); removeEventListener('touchend', eat, opts); };
+  // the click follows the pointerup; give it a moment, then stop eating
+  const up = (e) => { eat(e); clearTimeout(t); t = setTimeout(off, 350); };
+  addEventListener('pointerup', up, opts);
+  addEventListener('click', eat, opts);
+  addEventListener('touchend', eat, opts);
+  t = setTimeout(off, 10000);
 }
 
 // ---------------------------------------------------------------- cards
@@ -756,11 +801,13 @@ function logEvent(type, d, g) {
   const tt = (t) => (am ? amTileLongName(t) : tileLongName(t));
   const say = (x) => { FOCUS.note(x); };
   switch (type) {
-    case 'handStart': FOCUS.reset(); ui.peek = null; lastCaller = null; say(am ? g.handName() : roundName(g.round)); break;
+    case 'handStart': FOCUS.reset(); ui.peek = null; ui.order = null; lastCaller = null; say(am ? g.handName() : roundName(g.round)); break;
     case 'charleston': say(`Charleston: everyone passed ${{ 1: 'right', 2: 'across', 3: 'left' }[d.dir]}`); break;
     case 'courtesy': say(`Courtesy pass: ${d.counts[0]} across`); break;
     case 'discard':
       // "Rin called 5 Bam from Kuma (pung), discarded Flower" reads as one move
+      // a peek at the discard hints lasts until your discard
+      if (d.seat === 0) ui.peek = null;
       if (lastCaller === d.seat) FOCUS.amend(`, discarded ${tn(d.tile)}`);
       else say(`${names[d.seat]} discarded ${tn(d.tile)}${d.riichi ? ' and declared riichi' : ''}`);
       lastCaller = null;
@@ -998,6 +1045,7 @@ function currentTurnSeat() {
 }
 
 function renderHand() {
+  if (arranging()) return;
   const H = game.h, p = H.players[0];
   const hand = $('#hand');
   hand.innerHTML = '';
@@ -1009,8 +1057,8 @@ function renderHand() {
   const ld = H.lastDraw;
   if (p.hand.length % 3 === 2 && ld && ld.seat === 0 && p.hand.includes(ld.tile)) {
     drawn = ld.tile;
-    ids = ids.filter((x) => x !== drawn);
   }
+  ({ ids, drawn } = arrangeHand(ids, drawn, settings, ui));
   const allowed = t ? new Set(ui.riichiMode ? t.opts.riichi : t.opts.discards) : null;
   const ready = t && settings.showWaits && !p.riichi ? readyDiscards(p) : null;
   if (ui.hover !== null && (!t || !allowed.has(ui.hover))) ui.hover = null;
@@ -1064,9 +1112,8 @@ function waitYaku(hand, p) {
 }
 
 // How a tap discards (the Discarding setting): 'one' tap, 'two' taps (lift, then tap again),
-// or 'button' (lift, then press Discard). Auto: one click with a mouse, two taps on touch.
+// or 'button' (lift, then press Discard).
 function discardStyle() {
-  if (settings.tapMode === 'auto') return pointerKind === 'mouse' ? 'one' : 'two';
   return ['one', 'two', 'button'].includes(settings.tapMode) ? settings.tapMode : 'two';
 }
 
@@ -1462,19 +1509,19 @@ function settingToggles(card, only = null) {
   };
 
   section('General', 'Both riichi and American');
-  tog('focus', 'Focus mode', 'A big hand and a panel of hands you are close to, tiles left and the table log, in place of the table (also: press and hold the ◎ button at the table)');
   tog('showWaits', 'Show waits', 'Riichi: show which tiles finish a ready hand, mark discards that leave you ready, and warn on furiten. American: show your closest hand above your tiles');
   tog('autoWin', 'Auto-win', 'Declare ron, tsumo and Mahjong for you');
   tog('noCalls', 'No calls', 'Skip pon, chi, kan and pung/kong prompts');
   styleRow(card);
   sel('speed', 'Bot speed', 'How long the bots think', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']]);
-  sel('tapMode', 'Discarding', 'One tap discards; Two taps: tap to lift a tile, tap it again to discard; Discard button: tap to lift a tile, then press Discard', [['auto', 'Auto (mouse: one, touch: two)'], ['one', 'One tap'], ['two', 'Two taps'], ['button', 'Discard button']]);
+  sel('tapMode', 'Discarding', 'One tap discards; Two taps: tap to lift a tile, tap it again to discard; Discard button: tap to lift a tile, then press Discard', [['one', 'One tap'], ['two', 'Two taps'], ['button', 'Discard button']]);
+  sel('focusPress', 'Focus button', 'How the ◎ button at the table turns focus mode (a big hand and a panel of hands you are close to, tiles left and the table log) on and off. A single tap shows the discard hints until your next discard', [['double', 'Double press'], ['hold', 'Press and hold'], ['both', 'Both']]);
 
   if (only !== 'american') {
     section('Riichi');
     tog('redTint', 'Red five shading', 'Give red fives a red-tinted tile');
     tog('doraTint', 'Dora shading', 'Give dora tiles a gold tint (gold and red stripes on a red five that is also dora)');
-    sel('discardHint', 'Show discard hint', 'Numbers on your tiles: how many ready hands stay in reach if you cut that tile (or how many tiles would help, when none are in reach), the same as the Discards list. A tap on the ◎ button shows or hides them for the hand in play. ↑ means cutting it goes back a step; the best cuts are green, and a danger stripe shows once someone threatens', [['never', 'Never'], ['focus', 'Focus mode'], ['always', 'Always']]);
+    sel('discardHint', 'Show discard hint', 'Numbers on your tiles: how many ready hands stay in reach if you cut that tile (or how many tiles would help, when none are in reach), the same as the Discards list. A tap on the ◎ button shows them until your next discard. ↑ means cutting it goes back a step; the best cuts are green, and a danger stripe shows once someone threatens', [['never', 'Never'], ['focus', 'Focus mode'], ['always', 'Always']]);
     sel('focusLayout', 'Focus layout', 'How focus mode shows your riichi hand: Split (tiles that help, discards and a carousel of ready hands in reach), Waits (the tiles you could win on, what leads to each and what each is worth, with discard numbers on your tiles) or Matrix (every tile in a grid)', LAYOUTS);
   }
   if (only !== 'riichi') {
@@ -1602,6 +1649,12 @@ function dataControls(card) {
 }
 
 
+// Back to the menu; the game (and its buy-in) stays, and restarts from the start of this hand.
+function leaveTable() {
+  if (!$('#sheet').hidden) return;
+  game = null; renderMenu(); show('menu');
+}
+
 // pause menu
 $('#pauseBtn').onclick = () => {
   if (!$('#sheet').hidden) return;
@@ -1614,7 +1667,7 @@ $('#pauseBtn').onclick = () => {
     card.appendChild(el('p', 'sub', `${game.mode === 'american' ? game.handName() : roundName(game.round)} · leaving keeps the game (and its buy-in); it restarts from the beginning of this hand.`));
     settingToggles(card, game.mode === 'american' ? 'american' : 'riichi');
     const btns = el('div', 'sheet-btns');
-    btns.appendChild(btn('Leave table', 'danger', () => { done(); game = null; renderMenu(); show('menu'); }));
+    btns.appendChild(btn('Leave table', 'danger', () => { done(); leaveTable(); }));
     btns.appendChild(btn('Resume', '', () => done()));
     card.appendChild(btns);
   });

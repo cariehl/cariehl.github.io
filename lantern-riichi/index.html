@@ -60,11 +60,15 @@
 
 <div id="game" class="screen" hidden>
   <header id="bar">
-    <button class="icon-btn" id="pauseBtn" aria-label="Settings and menu" title="Settings and menu">⚙</button>
     <div class="bar-round"><b id="roundName">East 1</b><small id="roundSub">0 honba</small></div>
     <div class="bar-dora"><small>Dora</small><div id="doraRow" class="tiles"></div></div>
     <div class="bar-wall"><b id="wallLeft">70</b><small>left</small></div>
-    <button class="icon-btn" id="focusBtn" aria-label="Discard hints (press and hold for focus mode)" title="Tap: discard hints for this hand · Hold: focus mode">◎</button>
+    <button class="icon-btn" id="focusBtn" aria-label="Discard hints (double press or hold for focus mode)" title="Tap: discard hints until you discard · Double press or hold: focus mode">◎</button>
+    <button class="icon-btn" id="sortBtn" aria-label="Sort" aria-pressed="true" title="Sort"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="1.5" y="12.5" width="6" height="9" rx="1.2"/><rect x="16.5" y="12.5" width="6" height="9" rx="1.2"/><rect x="9" y="1.5" width="6" height="7.5" rx="1.2" fill="currentColor" fill-opacity="0.25"/><path d="M12 11v10"/><path d="M9.2 18.2L12 21l2.8-2.8"/></svg></button>
+    <div class="bar-btns">
+      <button class="icon-btn" id="pauseBtn" aria-label="Settings and menu" title="Settings and menu">⚙</button>
+      <button class="icon-btn" id="exitBtn" aria-label="Leave table" title="Leave table (the game is kept)"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h5v16h-5"/><path d="M15 12H4"/><path d="M8 8l-4 4 4 4"/></svg></button>
+    </div>
   </header>
   <button class="icon-btn" id="cardFab" aria-label="Your card" title="Your card">Card</button>
   <div id="opps">
