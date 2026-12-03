@@ -50,7 +50,8 @@ if (!['never', 'focus', 'always'].includes(settings.discardHint)) settings.disca
 // the List, Table and Dashboard focus layouts were replaced by Split and Waits
 if (!['split', 'waits', 'matrix'].includes(settings.focusLayout)) settings.focusLayout = 'split';
 function saveSettings() { writeJSON(SETTINGS_KEY, settings); }
-const SPEED = { slow: 900, normal: 520, fast: 220 };
+// Fast is what Normal used to be; each step slower is about 1.7× longer.
+const SPEED = { slow: 1500, normal: 900, fast: 520 };
 
 // ---------------------------------------------------------------- wallet & looks
 
@@ -562,7 +563,7 @@ const waitUnpaused = () => pauseGate?.promise;
 function botAgent(persona) {
   return {
     async decideTurn(g, seat, opts) {
-      await sleep(SPEED[settings.speed] || 520);
+      await sleep(SPEED[settings.speed] || SPEED.normal);
       await waitUnpaused();
       return botTurn(g, seat, opts, persona);
     },
@@ -577,7 +578,7 @@ const AM = createAmericanTable({
   $, el, btn, sleep, fmt, signed, tileEl, openSheet, sheetHead, callout, settings, ui,
   game: () => game,
   seats: () => seats,
-  speed: () => SPEED[settings.speed] || 520,
+  speed: () => SPEED[settings.speed] || SPEED.normal,
   waitUnpaused: () => waitUnpaused(),
   discardStyle: () => discardStyle(),
   render: () => render(),
@@ -969,6 +970,20 @@ function onTileTap(id) {
   ui.selected = id;
   render();
 }
+
+// A tap anywhere off the raised tile lowers it. Taps on a control (another tile, a button, a
+// Discards row) are left to that control, so it can raise a different tile or act on this one.
+function tapsControl(n) {
+  for (; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+    if (n.onclick || n.matches('button, a, input, select, textarea, label, summary, [role="button"]')) return true;
+  }
+  return false;
+}
+addEventListener('click', (e) => {
+  if (ui.selected === null || ui.selected === undefined || tapsControl(e.target)) return;
+  ui.selected = null;
+  render();
+});
 
 function discardTile(id) {
   const t = ui.turn;

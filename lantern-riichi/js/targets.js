@@ -203,3 +203,43 @@ export function waitGroups(targets, rem, by = 'likely') {
   else out.sort((a, b) => b.likely - a.likely || b.best.pts - a.best.pts || a.t - b.t);
   return out;
 }
+
+// Ready hands grouped by their wait shape: every target that waits on the same tiles (3m6m, a
+// 1-2-3 sanmenchan, a tanki) is one group, so the waits read as the shapes you could end up on.
+// left: live copies of the group's tiles. ev: the best target's average win (by live waits).
+// by 'likely': most tiles to win on first (tile acceptance); 'value': most points first.
+export function waitSets(targets, rem, by = 'likely') {
+  const map = new Map();
+  for (const tg of targets) {
+    const ts = tg.waits.map((w) => w.t).sort((x, y) => x - y);
+    const key = ts.join(',');
+    let g = map.get(key);
+    if (!g) map.set(key, (g = { key, ts, left: new Map(), lead: new Map(), calls: new Map(), cuts: new Set(), hands: 0, furitenHands: 0, best: tg.waits[0], worst: tg.waits[0], ev: 0, likely: 0, discarded: tg.waits.some((w) => w.discarded) }));
+    g.hands++;
+    if (tg.furiten) g.furitenHands++;
+    g.ev = Math.max(g.ev, tg.ev);
+    g.likely += tg.likely;
+    for (const w of tg.waits) {
+      g.left.set(w.t, Math.max(g.left.get(w.t) ?? 0, w.left));
+      if (w.pts > g.best.pts) g.best = w;
+      if (w.pts < g.worst.pts) g.worst = w;
+    }
+    for (const t of tg.cuts) g.cuts.add(t);
+    for (const t of new Set(tg.needs)) {
+      g.lead.set(t, (g.lead.get(t) || 0) + 1);
+      const cl = tg.calls && tg.calls[t];
+      if (cl) { const o = g.calls.get(t) || {}; for (const k of ['pon', 'chi']) if (k in cl) o[k] = Math.max(o[k] ?? 0, cl[k]); g.calls.set(t, o); }
+    }
+  }
+  const out = [...map.values()].map((g) => {
+    const lead = [...g.lead.keys()].map((t) => ({ t, left: rem[t], n: g.lead.get(t), ...(g.calls.get(t) || {}) })).sort((a, b) => b.n - a.n || b.left - a.left || a.t - b.t);
+    return {
+      key: g.key, ts: g.ts, waits: g.ts.map((t) => ({ t, left: g.left.get(t) })), left: [...g.left.values()].reduce((a, n) => a + n, 0),
+      hands: g.hands, furiten: g.furitenHands === g.hands ? 'all' : g.furitenHands ? 'some' : null, furitenHands: g.furitenHands, discarded: g.discarded,
+      best: g.best, worst: g.worst, ev: g.ev, likely: g.likely, cuts: [...g.cuts].sort((a, b) => a - b), lead, leadN: lead.reduce((a, x) => a + x.left, 0),
+    };
+  });
+  if (by === 'value') out.sort((a, b) => b.best.pts - a.best.pts || b.ev - a.ev || b.left - a.left || b.likely - a.likely || a.key.localeCompare(b.key));
+  else out.sort((a, b) => b.left - a.left || b.likely - a.likely || b.best.pts - a.best.pts || a.key.localeCompare(b.key));
+  return out;
+}

@@ -921,3 +921,14 @@ body.hud .lx-cut { font-size: 10px; }
 .rx-yk.some { opacity: 0.7; } .rx-yk.some b { background: transparent; color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
 /* Discard hints at the table: room above the tiles for the numbers */
 #hand:has(.rx-kp) { padding-top: calc(var(--hw) * 0.42); }
+
+/* wait shapes (3m6m) and the raised tile the panels follow */
+.rx-wg { display: inline-flex; gap: 1px; align-items: center; vertical-align: middle; }
+.rx-tbl td.tg { white-space: nowrap; }
+.rx-wcut { display: inline-flex; align-items: center; gap: 1px; margin-left: 5px; font-size: 10px; color: var(--muted); vertical-align: middle; }
+.rx-wcut .tile { margin-left: 2px; }
+.rx-after { display: inline-flex; align-items: center; gap: 4px; }
+.rx-wpanel .rx-seg { margin: 0 0 4px; }
+.rx-wpanel .rx-seg button { padding: 2px 8px; font-size: 11px; }
+.rx-wmid .rx-wg { flex-shrink: 0; }
+.rx-lh .tile { vertical-align: middle; }

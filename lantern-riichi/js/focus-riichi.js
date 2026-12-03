@@ -1,7 +1,7 @@
 // Riichi focus mode: the numbers behind your hand and three ways to lay them out on one screen,
 // picked in Settings (Focus layout):
 //   split   shanten by hand type, Tiles that help | Discards, and a carousel of target hands
-//   waits   a carousel of the tiles you could win on, the tiles that lead to each, its value,
+//   waits   a carousel of the wait shapes you could win on (3m6m), the tiles that lead to each, its value,
 //           and on your hand tiles how many waits each cut keeps and how dangerous it is
 //   matrix  every tile type in a 4×9 grid, coloured by what it does for you, with stats beside
 // Split and Waits are built on target hands (targets.js): ready hands within 3 draws.
@@ -13,7 +13,7 @@ import { dangerReport } from './bots.js';
 
 const SUITS = ['Man', 'Pin', 'Sou'];
 const HONOR_NAMES = ['East', 'South', 'West', 'North', 'White', 'Green', 'Red'];
-import { findTargets, sortTargets, helpers, targetsKept, waitGroups, allNeedRiichi, MAX_SHANTEN } from './targets.js';
+import { findTargets, sortTargets, helpers, targetsKept, waitSets, allNeedRiichi, MAX_SHANTEN } from './targets.js';
 
 export const LAYOUTS = [['split', 'Split'], ['waits', 'Waits'], ['matrix', 'Matrix']];
 
@@ -165,7 +165,7 @@ export function createRiichiLayouts(d) {
   // are quick enough to do on the spot. One result is kept, for the hand on screen.
   let worker = null, workerFailed = false, pendingKey = null;
   let cache = { key: null, res: null };
-  const view = { idx: 0, pin: null, hand: null };
+  const view = { idx: 0, pin: null, hand: null, cut: null };
 
   function getWorker() {
     if (worker || workerFailed) return worker;
@@ -207,9 +207,39 @@ export function createRiichiLayouts(d) {
   const sortBy = () => (d.settings.focusSort === 'value' ? 'value' : 'likely');
   const pinned = (list) => (view.pin === null ? null : list.find((tg) => tg.key === view.pin) || null);
 
-  function sortToggle() {
+  // The tile raised (or hovered with a mouse) for discard: Tiles that help, Target hand and the
+  // waits then show the hand after that cut. null when nothing is raised.
+  function cutView(a, T) {
+    const id = ui.selected ?? ui.hover;
+    if (!a.full || id === null || id === undefined || !a.p.hand.includes(id)) return null;
+    const t = typeOf(id);
+    const all = T.res ? T.res.targets : [];
+    return { t, id, list: all.filter((tg) => tg.c[t] < a.c[t]), disc: a.discards.find((o) => o.t === t) || null };
+  }
+  const shownTargets = (T, cut) => (cut ? cut.list : T.res ? T.res.targets : []);
+  // a new cut starts the carousels over
+  function syncCut(cut) {
+    const k = cut ? cut.t : null;
+    if (view.cut !== k) { view.cut = k; view.idx = 0; }
+  }
+  // "after cutting [tile]" beside a heading
+  function afterCut(h, cut, label = 'after cutting') {
+    if (!cut) return;
+    const s = el('small', 'rx-after', label);
+    s.appendChild(small(cut.t, 16));
+    h.appendChild(s);
+  }
+  // a wait shape's tiles side by side: 3m6m, 1s4s7s
+  function waitTiles(ts, w, cls = '') {
+    const g = el('span', 'rx-wg');
+    for (const t of ts) g.appendChild(small(t, w, cls));
+    return g;
+  }
+
+  const SORTS = { targets: [['likely', 'Most likely'], ['value', 'Most valuable']], waits: [['likely', 'Most tiles'], ['value', 'Best value']] };
+  function sortToggle(kind = 'targets') {
     const s = el('div', 'rx-seg');
-    for (const [k, label] of [['likely', 'Most likely'], ['value', 'Most valuable']]) {
+    for (const [k, label] of SORTS[kind]) {
       const b = el('button', sortBy() === k ? 'on' : '', label);
       b.onclick = () => { d.settings.focusSort = k; d.saveSettings(); view.idx = 0; d.render(); };
       s.appendChild(b);
@@ -274,24 +304,20 @@ export function createRiichiLayouts(d) {
   const isBest = (a, rows, r) => a.full && !!rows.length && !r.back && !rows[0].back && score(r) === score(rows[0]);
 
   // Tiles that help when there are no targets: every tile that gets you a step closer.
-  function plainHelpers(a) {
-    const set = new Set(a.full ? a.discards.filter((o) => o.s === a.s).flatMap((o) => o.acc) : a.acc);
+  function plainHelpers(a, cut) {
+    const set = new Set(cut ? (cut.disc ? cut.disc.acc : []) : a.full ? a.discards.filter((o) => o.s === a.s).flatMap((o) => o.acc) : a.acc);
     return [...set].map((t) => ({ t, left: a.rem[t], value: null })).sort((x, y) => y.left - x.left || x.t - y.t);
   }
 
-  function helpPanel(a, T, pin) {
+  function helpPanel(a, T, pin, cut = null) {
     const p = el('section', 'rx-panel');
-    const targets = T.res ? T.res.targets : [];
-    let rows = targets.length ? helpers(targets, a.rem, pin) : plainHelpers(a);
-    let title = 'Tiles that help';
+    const targets = shownTargets(T, cut);
+    const rows = targets.length ? helpers(targets, a.rem, pin) : plainHelpers(a, cut);
     // ready (or one cut from it): nothing left to draw but the waits themselves
-    if (!rows.length && targets.length) {
-      title = 'Waits';
-      const gs = waitGroups(targets, a.rem);
-      const top = Math.max(1, ...gs.map((x) => x.best.pts));
-      rows = gs.map((x) => ({ t: x.t, left: x.left, value: Math.round((x.best.pts / top) * 99) }));
-    }
-    p.appendChild(el('h4', '', `${title}${pin ? ' <span class="rx-pinned">★ pinned</span>' : ''}`));
+    if (!rows.length && targets.length) return waitsPanel(a, T, targets, cut);
+    const h = el('h4', '', `Tiles that help${pin ? ' <span class="rx-pinned">★ pinned</span>' : ''}`);
+    afterCut(h, cut);
+    p.appendChild(h);
     const sc = el('div', 'rx-scroll');
     const tb = el('table', 'rx-tbl');
     tb.innerHTML = `<thead><tr><th></th><th class="ctr">Left</th><th>${targets.length || T.loading ? 'Value' : ''}</th></tr></thead>`;
@@ -304,6 +330,42 @@ export function createRiichiLayouts(d) {
       body.appendChild(tr);
     }
     if (!rows.length) body.appendChild(el('tr', '', `<td colspan="3" class="muted rx-empty">${a.s < 0 ? 'Complete hand' : 'Nothing gets you closer'}</td>`));
+    tb.appendChild(body); sc.appendChild(tb); p.appendChild(sc);
+    return p;
+  }
+
+  // Ready or one cut from it: each wait shape you could be on (3m6m), with its live tiles and
+  // value, sorted by tiles or value. Without a raised tile, each row names the cut that gets it.
+  function waitsPanel(a, T, targets, cut) {
+    const p = el('section', 'rx-panel rx-wpanel');
+    const h = el('h4', '', 'Waits');
+    afterCut(h, cut);
+    p.appendChild(h);
+    p.appendChild(sortToggle('waits'));
+    const gs = waitSets(targets, a.rem, sortBy());
+    const top = Math.max(1, ...gs.map((x) => x.best.pts));
+    const sc = el('div', 'rx-scroll');
+    const tb = el('table', 'rx-tbl');
+    tb.innerHTML = '<thead><tr><th>Wait</th><th class="ctr">Left</th><th>Value</th></tr></thead>';
+    const body = el('tbody');
+    for (const g of gs) {
+      const tr = el('tr', g.left ? '' : 'gone');
+      const td = el('td', 'tg');
+      td.appendChild(waitTiles(g.ts, 20));
+      if (!cut && g.cuts.length) {
+        const c = el('span', 'rx-wcut', 'cut');
+        for (const t of g.cuts) c.appendChild(small(t, 14));
+        td.appendChild(c);
+      }
+      tr.appendChild(td);
+      tr.appendChild(el('td', 'ctr strong', String(g.left) + (g.furiten ? ` <span class="rx-f ${g.furiten}" title="Furiten${g.furiten === 'some' ? ' in some hands' : ''}">F</span>` : '')));
+      tr.appendChild(el('td', 'rx-v', T.loading ? '<span class="rx-wait">…</span>' : g.best.pts ? `${vbar(Math.round((g.best.pts / top) * 99), 'gold')}<span class="rx-n">${short(g.best.pts)}</span>` : '<span class="neg">no yaku</span>'));
+      if (!cut && g.cuts.length === 1 && ui.turn) {
+        const id = a.p.hand.find((x) => typeOf(x) === g.cuts[0]);
+        if (id !== undefined) tr.onclick = lift({ id });
+      }
+      body.appendChild(tr);
+    }
     tb.appendChild(body); sc.appendChild(tb); p.appendChild(sc);
     return p;
   }
@@ -382,21 +444,25 @@ export function createRiichiLayouts(d) {
 
   // ------------------------------------------------------------ split
 
-  function targetCard(a, T) {
+  function targetCard(a, T, cut = null) {
     const card = el('section', 'rx-target' + (T.loading ? ' loading' : ''));
-    const list = T.res ? sortTargets(T.res.targets, sortBy()) : [];
+    const list = sortTargets(shownTargets(T, cut), sortBy());
     const pin = pinned(list);
-    if (view.pin !== null && !pin) view.pin = null;
+    // a raised tile can hide the pinned hand for a moment; the pin comes back with it
+    if (view.pin !== null && !pin && !cut) view.pin = null;
     const i = pin ? list.indexOf(pin) : Math.min(view.idx, Math.max(0, list.length - 1));
     const tg = list[i];
     if (!tg) {
-      card.appendChild(cardHead('Target hand', 0, 0, T.loading));
+      const head = cardHead('Target hand', 0, 0, T.loading);
+      afterCut(head.querySelector('h4'), cut, 'after');
+      card.appendChild(head);
       card.appendChild(sortToggle());
-      card.appendChild(el('div', 'rx-empty', T.loading ? 'Finding the ready hands in reach…' : 'No ready hand in reach'));
+      card.appendChild(el('div', 'rx-empty', T.loading ? 'Finding the ready hands in reach…' : cut && cut.disc && cut.disc.s > a.s ? 'Cutting this goes back a step: no ready hand in reach' : cut ? 'No ready hand in reach after this cut' : 'No ready hand in reach'));
       return card;
     }
     const best = tg.waits.reduce((x, w) => (w.pts > x.pts ? w : x), tg.waits[0]);
     const head = cardHead('Target hand', i, list.length, T.loading, best.pts ? `<span class="rx-hf">${best.han} han ${best.fu} fu</span>` : '<span class="rx-hf neg">No yaku</span>');
+    afterCut(head.querySelector('h4'), cut, 'after');
     const pinBtn = el('button', 'rx-pin' + (pin ? ' on' : ''), pin ? '★ Pinned' : '☆ Pin');
     pinBtn.onclick = () => { view.pin = pin ? null : tg.key; d.render(); };
     head.appendChild(pinBtn);
@@ -432,13 +498,16 @@ export function createRiichiLayouts(d) {
   function split(box) {
     const a = analyze(d.game(), d, ui);
     const T = targetState(a);
-    const pin = T.res ? pinned(T.res.targets) : null;
+    const cut = cutView(a, T);
+    syncCut(cut);
+    const pin = pinned(shownTargets(T, cut));
     box.appendChild(shRow(a, T));
     const cols = el('div', 'rx-cols');
-    cols.appendChild(helpPanel(a, T, pin));
-    cols.appendChild(discPanel(a, T, pin));
+    cols.appendChild(helpPanel(a, T, pin, cut));
+    // the Discards list keeps its numbers for every cut, so the raised tile can be compared
+    cols.appendChild(discPanel(a, T, T.res ? pinned(T.res.targets) : null));
     box.appendChild(cols);
-    if (a.s >= 0 && a.s <= MAX_SHANTEN) box.appendChild(targetCard(a, T));
+    if (a.s >= 0 && a.s <= MAX_SHANTEN) box.appendChild(targetCard(a, T, cut));
   }
 
   // ------------------------------------------------------------ waits
@@ -446,23 +515,30 @@ export function createRiichiLayouts(d) {
   function waits(box) {
     const a = analyze(d.game(), d, ui);
     const T = targetState(a);
+    const cut = cutView(a, T);
+    syncCut(cut);
     box.appendChild(shRow(a, T));
-    const has = !!(T.res && T.res.targets.length);
+    const list = shownTargets(T, cut);
+    const has = list.length > 0;
     if (!has && !T.loading) {
       // too far (or nothing in reach): the same lists Split shows
       const cols = el('div', 'rx-cols');
-      cols.appendChild(helpPanel(a, T, null));
+      cols.appendChild(helpPanel(a, T, null, cut));
       cols.appendChild(discPanel(a, T, null));
       box.appendChild(cols);
-      if (a.s >= 0) box.appendChild(el('div', 'rx-note', `Waits show up once you are ${MAX_SHANTEN} tiles or fewer from ready.`));
+      if (cut && T.res && T.res.targets.length) box.appendChild(el('div', 'rx-note', 'No ready hand in reach after this cut.'));
+      else if (a.s >= 0) box.appendChild(el('div', 'rx-note', `Waits show up once you are ${MAX_SHANTEN} tiles or fewer from ready.`));
       return;
     }
-    const gs = has ? waitGroups(T.res.targets, a.rem, sortBy()) : [];
+    // each wait shape you could end up on (3m6m), not each tile
+    const gs = has ? waitSets(list, a.rem, sortBy()) : [];
     const i = Math.min(view.idx, Math.max(0, gs.length - 1));
     const g = gs[i];
     const card = el('section', 'rx-target rx-wait' + (T.loading ? ' loading' : ''));
-    card.appendChild(cardHead('Target wait', i, gs.length, T.loading));
-    card.appendChild(sortToggle());
+    const head = cardHead('Target wait', i, gs.length, T.loading);
+    afterCut(head.querySelector('h4'), cut, 'after');
+    card.appendChild(head);
+    card.appendChild(sortToggle('waits'));
     if (!g) {
       card.appendChild(el('div', 'rx-empty', 'Finding the waits in reach…'));
       box.appendChild(card);
@@ -470,7 +546,7 @@ export function createRiichiLayouts(d) {
     }
     const row = el('div', 'rx-wrow');
     const mid = el('div', 'rx-wmid');
-    mid.appendChild(small(g.t, 44, 'rx-win'));
+    mid.appendChild(waitTiles(g.ts, g.ts.length > 3 ? 30 : 38, 'rx-win'));
     mid.appendChild(el('div', 'rx-wnum', `<b>${g.left}</b><small>left to win on</small>`));
     const range = g.worst.pts !== g.best.pts ? `<span class="rng">from ${short(g.worst.pts)}</span>` : '';
     mid.appendChild(el('div', 'rx-wval', `${valueLine(g.best, g.furiten === 'all')}${range}<span class="wy">${g.best.yaku.join(', ')}</span>`));
@@ -478,7 +554,7 @@ export function createRiichiLayouts(d) {
     arrows(row, gs.length, i, (k) => { view.idx = k; d.render(); });
     card.appendChild(row);
     if (g.furiten) card.appendChild(el('div', 'rx-furirow', g.furiten === 'all'
-      ? furitenTag(g.discarded ? 'Furiten · you discarded this tile' : 'Furiten · tsumo only') + '<small>no ron on this wait</small>'
+      ? furitenTag(g.discarded ? 'Furiten · you discarded one of these' : 'Furiten · tsumo only') + '<small>no ron on this wait</small>'
       : furitenTag(`Furiten in ${g.furitenHands} of ${g.hands} hands`) + '<small>those can only tsumo</small>'));
     if (g.lead.length) {
       card.appendChild(el('div', 'rx-lh', `<span>Tiles that lead here</span><b>${g.leadN}</b><small>tiles · ${g.lead.length} kind${g.lead.length === 1 ? '' : 's'} · ${g.hands} ready hand${g.hands === 1 ? '' : 's'}</small>`));
@@ -490,6 +566,11 @@ export function createRiichiLayouts(d) {
         chips.appendChild(c);
       }
       card.appendChild(chips);
+    } else if (g.cuts.length && !cut) {
+      const lh = el('div', 'rx-lh', '<span>Cut</span>');
+      for (const t of g.cuts) lh.appendChild(small(t, 22));
+      lh.appendChild(el('small', '', 'to wait on this'));
+      card.appendChild(lh);
     } else card.appendChild(el('div', 'rx-lh', '<span>You are ready</span><small>this wait is live now</small>'));
     box.appendChild(card);
 
@@ -501,9 +582,9 @@ export function createRiichiLayouts(d) {
     const topV = Math.max(1, ...gs.map((x) => x.best.pts));
     gs.forEach((x, k) => {
       const tr = el('tr', k === i ? 'on' : '');
-      const td = el('td', 'tc'); td.appendChild(small(x.t, 22)); tr.appendChild(td);
+      const td = el('td', 'tg'); td.appendChild(waitTiles(x.ts, 22)); tr.appendChild(td);
       tr.appendChild(el('td', 'ctr strong', String(x.left) + (x.furiten ? ` <span class="rx-f ${x.furiten}" title="Furiten${x.furiten === 'some' ? ' in some hands' : ''}">F</span>` : '')));
-      tr.appendChild(el('td', 'ctr', String(x.leadN)));
+      tr.appendChild(el('td', 'ctr', x.lead.length ? String(x.leadN) : '–'));
       tr.appendChild(el('td', 'num rx-wv2', x.best.pts ? `${vbar(Math.round((x.best.pts / topV) * 100), 'gold')}<b>${short(x.best.pts)}</b><small>${x.best.han}h${x.best.fu}</small>` : '<span class="neg">no yaku</span>'));
       tr.onclick = () => { view.idx = k; d.render(); };
       body.appendChild(tr);
