@@ -34,7 +34,7 @@ const signed = (n) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : '0');
 const SETTINGS_KEY = 'lantern-riichi.settings.v1';
 const SAVE_KEY = 'lantern-riichi.save.v1';
 const settings = Object.assign(
-  { mode: 'riichi', amCard: 'lantern-2026', opponents: ['mashi', 'fuku', 'kame'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', tapMode: 'auto', focus: false, focusTab: 'hands', focusLayout: 'split', focusSort: 'likely', hudTab: 'table', discardHint: 'focus', amStrength: false },
+  { mode: 'riichi', amCard: 'lantern-2026', opponents: ['mashi', 'fuku', 'kame'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', tapMode: 'auto', focus: false, focusTab: 'hands', focusLayout: 'split', focusSort: 'likely', hudTab: 'table', discardHint: 'focus', amStrength: false, tournament: false },
   readJSON(SETTINGS_KEY) || {},
 );
 function readJSON(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }
@@ -197,6 +197,7 @@ function renderMenu() {
     row.appendChild(b);
   }
   for (const b of document.querySelectorAll('#lengthSeg button')) b.classList.toggle('on', b.dataset.v === settings.length);
+  $('#tourneyChk').checked = !!settings.tournament;
   $('#continueBtn').hidden = !readJSON(SAVE_KEY);
   const stakeBox = $('#stakeSeg');
   stakeBox.innerHTML = '';
@@ -208,7 +209,7 @@ function renderMenu() {
     stakeBox.appendChild(b);
   }
   const stake = W.stakeById(settings.stake);
-  $('#stakeNote').textContent = stake.blurb;
+  $('#stakeNote').textContent = settings.tournament && stake.buyIn ? `${fmt(stake.buyIn)} entry · prizes ${W.tournamentPrizes(stake).map(fmt).join(' / ')}` : stake.blurb;
   const ok = settings.opponents.length === 3 && W.canAfford(wallet, stake);
   $('#startBtn').disabled = !ok;
   $('#startBtn').style.opacity = ok ? 1 : 0.5;
@@ -363,6 +364,7 @@ function cardEditor(card) {
   });
 }
 for (const b of document.querySelectorAll('#lengthSeg button')) b.onclick = () => { settings.length = b.dataset.v; saveSettings(); renderMenu(); };
+$('#tourneyChk').onchange = (e) => { settings.tournament = e.target.checked; saveSettings(); renderMenu(); };
 $('#startBtn').onclick = async () => {
   if (settings.opponents.length !== 3) return;
   if (!await confirmOverwrite()) return;
@@ -661,6 +663,7 @@ async function startGame(save) {
   }
   game.opponents = opp;
   game.stake = stake;
+  game.tournament = save ? !!save.tournament : !!settings.tournament;
   game.recorder = createRecorder(save && save.replays ? save.replays : []);
   Object.assign(ui, { turn: null, react: null, selected: null, riichiMode: false, reveal: false, pass: null, vote: null, courtesy: null, swapPick: false, fresh: null, amPin: null, lastDiscard: null });
   FOCUS.reset();
@@ -685,7 +688,7 @@ async function onEvent(type, d, g) {
   g.recorder.event(type, d, g);
   logEvent(type, d, g);
   if (g.mode === 'american') {
-    if (type === 'handStart') writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id, replays: g.recorder.replays });
+    if (type === 'handStart') writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id, tournament: g.tournament, replays: g.recorder.replays });
     if (type === 'gameEnd') await finishGame(d, g);
     else await AM.onEvent(type, d, g);
     if (g !== game) throw new Quit();
@@ -695,7 +698,7 @@ async function onEvent(type, d, g) {
     case 'handStart':
       ui.reveal = false;
       ui.lastDiscard = null;
-      writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id, replays: g.recorder.replays });
+      writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id, tournament: g.tournament, replays: g.recorder.replays });
       render();
       await callout(`${roundName(g.round)}${g.honba ? ` · ${g.honba} honba` : ''}`, null, 1000);
       break;
@@ -739,7 +742,10 @@ async function onEvent(type, d, g) {
 async function finishGame(d, g) {
   try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
   const me = d.final.find((f) => f.seat === 0);
-  const money = W.settleGame(wallet, g.stake, me.points);
+  // tournaments pay by place, plus a bonus for each point above par (js/wallet.js)
+  const money = g.tournament
+    ? W.settleTournament(wallet, g.stake, d.final, 0, g.mode === 'american' ? me.points : (me.score - RULES.returnPoints) / 1000)
+    : W.settleGame(wallet, g.stake, me.points);
   saveWallet();
   const rec = makeRecord(g, seats, g.recorder.replays);
   rec.money = money;
@@ -1216,11 +1222,14 @@ function endSheet(res, g, money) {
   return openSheet((card, done) => {
     const me = res.final.find((f) => f.seat === 0);
     card.appendChild(el('h2', '', ['First place!', 'Second place', 'Third place', 'Fourth place'][me.place - 1]));
-    card.appendChild(el('p', 'sub', `${lengthName(g.mode, g.length)} · ${res.log.length} hands · saved to your history`));
+    card.appendChild(el('p', 'sub', `${lengthName(g.mode, g.length, g.tournament)} · ${res.log.length} hands · saved to your history`));
     card.appendChild(standingsTable(res.final, seats, g.mode === 'american'));
     if (money && money.buyIn) {
       const m = el('div', 'money');
-      m.innerHTML = `<div><small>Buy-in</small><b>${fmt(money.buyIn)}</b></div><div><small>Payout</small><b>${fmt(money.payout)}</b></div><div><small>Profit</small><b class="${money.profit > 0 ? 'pos' : money.profit < 0 ? 'neg' : ''}">${signed(money.profit)}</b></div><div><small>Wallet</small><b>${fmt(wallet.coins)}</b></div>`;
+      const paid = money.tournament
+        ? `<div><small>Prize</small><b>${fmt(money.payout)}</b>${money.bonus ? `<span class="bonus">incl. ${fmt(money.bonus)} bonus</span>` : ''}</div>`
+        : `<div><small>Payout</small><b>${fmt(money.payout)}</b></div>`;
+      m.innerHTML = `<div><small>${money.tournament ? 'Entry' : 'Buy-in'}</small><b>${fmt(money.buyIn)}</b></div>${paid}<div><small>Profit</small><b class="${money.profit > 0 ? 'pos' : money.profit < 0 ? 'neg' : ''}">${signed(money.profit)}</b></div><div><small>Wallet</small><b>${fmt(wallet.coins)}</b></div>`;
       card.appendChild(m);
       if (money.repaid) card.appendChild(el('p', 'sub', `${fmt(money.repaid)} went to the bank. You still owe ${fmt(wallet.debt)}.`));
       else if (wallet.debt) card.appendChild(el('p', 'sub', `You owe the bank ${fmt(wallet.debt)}.`));
@@ -1236,6 +1245,7 @@ function endSheet(res, g, money) {
       settings.length = g.length;
       settings.mode = g.mode === 'american' ? 'american' : 'riichi';
       settings.stake = g.stake.id;
+      settings.tournament = !!g.tournament;
       saveSettings();
       if (W.canAfford(wallet, g.stake)) startGame(null);
       else { renderMenu(); show('menu'); }
@@ -1244,9 +1254,10 @@ function endSheet(res, g, money) {
   });
 }
 
-function lengthName(mode, length) {
-  if (mode === 'american') return `American · ${length === 'east' ? 'short' : 'long'} game`;
-  return length === 'east' ? 'East round' : 'Half game';
+function lengthName(mode, length, tournament = false) {
+  const t = tournament ? ' · tournament' : '';
+  if (mode === 'american') return `American · ${length === 'east' ? 'short' : 'long'} game${t}`;
+  return (length === 'east' ? 'East round' : 'Half game') + t;
 }
 
 function standingsTable(final, seatList, am = false) {
@@ -1555,7 +1566,7 @@ function gameRow(g) {
   const when = d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const money = g.money && g.money.buyIn ? `<span class="${g.money.profit >= 0 ? 'pos' : 'neg'}">🪙 ${signed(g.money.profit)}</span>` : '<span class="meta">friendly</span>';
   head.innerHTML = `<span class="medal p${me.place}">${me.place}</span>` +
-    `<span class="gr-mid"><b>${g.mode === 'american' ? (g.length === 'east' ? 'Short game' : 'Long game') : lengthName(g.mode, g.length)}</b><span class="meta">${when}</span></span>` +
+    `<span class="gr-mid"><b>${g.mode === 'american' ? (g.length === 'east' ? 'Short game' : 'Long game') : lengthName(g.mode, g.length)}</b><span class="meta">${g.tournament ? 'Tournament · ' : ''}${when}</span></span>` +
     `<span class="opp">${opp}</span>` +
     `<span class="pts"><b class="${me.points >= 0 ? 'pos' : 'neg'}">${me.points > 0 ? '+' : ''}${me.points.toFixed(1)}</b>${money}</span>`;
   const star = el('button', 'star-btn' + (g.starred ? ' on' : ''), g.starred ? '★' : '☆');
@@ -1680,6 +1691,7 @@ function renderRules() {
   <p>Final points: (score − 30,000) ÷ 1000, plus uma +15 / +5 / −5 / −15, plus 20 to first place. Leftover riichi sticks go to first place.</p>
   <h2>Coins</h2>
   <p>You start with 10,000 coins. Every table but the friendly one has a buy-in, and pays out the buy-in plus your final points times the table's rate, never less than zero. Out of coins? The bank lends 5,000 at a time (you owe 5,500), up to 22,000 owed, and takes half of your winnings until it's paid back. Spend coins in the shop on tile backs, table felt, tile faces and avatars.</p>
+  <p><b>Tournament</b> (under Game Length) pays by place instead of by points: the four buy-ins are the prize pool, split 2 / 1⅓ / ⅔ / 0 buy-ins for 1st to 4th (the +15 / +5 / −5 / −15 uma of riichi tournaments), with tied players sharing. A big game adds a bonus: half the table's rate for every 1,000 points you finish above 30,000.</p>
   <h2>Your turn</h2>
   <p>Draw, then discard. Tap a tile to lift it and tap again to throw it (one click with a mouse). A complete hand is four sets (runs or triplets) and a pair, and it needs at least one yaku; dora only add to a hand that has one.</p>
   <h2>Rules in play</h2>
