@@ -166,7 +166,7 @@ function meldEl(m) {
 
 let game = null;
 let seats = null; // [{ name, emoji, color, persona, style }]
-const ui = { turn: null, react: null, selected: null, hover: null, riichiMode: false, reveal: false, kanPick: false };
+const ui = { turn: null, react: null, selected: null, hover: null, riichiMode: false, reveal: false, kanPick: false, peek: null };
 let pointerKind = 'mouse';
 addEventListener('pointerdown', (e) => { pointerKind = e.pointerType || 'mouse'; }, true);
 
@@ -263,7 +263,43 @@ function opponentsSheet() {
 $('#oppEdit').onclick = () => opponentsSheet();
 for (const b of document.querySelectorAll('#modeSeg button')) b.onclick = () => { settings.mode = b.dataset.v; saveSettings(); renderMenu(); };
 $('#cardBtn').onclick = () => cardsSheet();
-$('#focusBtn').onclick = () => setFocus(!settings.focus);
+holdButton($('#focusBtn'), () => {
+  // American has no discard hints, so a tap there still flips focus mode
+  if (!game || game.mode === 'american' || !game.h) return setFocus(!settings.focus);
+  ui.peek = !FOCUS.hintShown();
+  if (game) render();
+}, () => setFocus(!settings.focus));
+
+// The ◎ button: a tap peeks at the discard hints for the hand in play, a press and hold (or
+// a right click) flips focus mode. The hold fires while the finger is still down, so lifting
+// it doesn't also count as a tap; moving the finger away cancels it.
+function holdButton(b, onTap, onHold, ms = 450) {
+  let timer = null, held = false, x = 0, y = 0;
+  const cancel = () => { clearTimeout(timer); timer = null; b.classList.remove('holding'); };
+  b.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    held = false; x = e.clientX; y = e.clientY;
+    b.classList.add('holding');
+    timer = setTimeout(() => {
+      timer = null; held = true;
+      b.classList.remove('holding');
+      if (navigator.vibrate) navigator.vibrate(15);
+      onHold();
+    }, ms);
+  });
+  b.addEventListener('pointermove', (e) => { if (timer && Math.hypot(e.clientX - x, e.clientY - y) > 12) cancel(); });
+  for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, cancel);
+  b.addEventListener('click', (e) => {
+    if (held) { held = false; e.preventDefault(); return; }
+    onTap();
+  });
+  // a long press on touch opens the context menu on Android; a right click is the desktop hold
+  b.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    if (held || timer) return;
+    if (e.pointerType === 'mouse' || !e.pointerType) onHold();
+  });
+}
 
 // ---------------------------------------------------------------- cards
 
@@ -614,7 +650,7 @@ function logEvent(type, d, g) {
   const tt = (t) => (am ? amTileLongName(t) : tileLongName(t));
   const say = (x) => { FOCUS.note(x); };
   switch (type) {
-    case 'handStart': FOCUS.reset(); lastCaller = null; say(am ? g.handName() : roundName(g.round)); break;
+    case 'handStart': FOCUS.reset(); ui.peek = null; lastCaller = null; say(am ? g.handName() : roundName(g.round)); break;
     case 'charleston': say(`Charleston: everyone passed ${{ 1: 'right', 2: 'across', 3: 'left' }[d.dir]}`); break;
     case 'courtesy': say(`Courtesy pass: ${d.counts[0]} across`); break;
     case 'discard':
@@ -1300,7 +1336,7 @@ function settingToggles(card, only = null) {
   };
 
   section('General', 'Both riichi and American');
-  tog('focus', 'Focus mode', 'A big hand and a panel of hands you are close to, tiles left and the table log, in place of the table (also the ◎ button at the table)');
+  tog('focus', 'Focus mode', 'A big hand and a panel of hands you are close to, tiles left and the table log, in place of the table (also: press and hold the ◎ button at the table)');
   tog('showWaits', 'Show waits', 'Riichi: show which tiles finish a ready hand, mark discards that leave you ready, and warn on furiten. American: show your closest hand above your tiles');
   tog('autoWin', 'Auto-win', 'Declare ron, tsumo and Mahjong for you');
   tog('noCalls', 'No calls', 'Skip pon, chi, kan and pung/kong prompts');
@@ -1312,7 +1348,7 @@ function settingToggles(card, only = null) {
     section('Riichi');
     tog('redTint', 'Red five shading', 'Give red fives a red-tinted tile');
     tog('doraTint', 'Dora shading', 'Give dora tiles a gold tint (gold and red stripes on a red five that is also dora)');
-    sel('discardHint', 'Show discard hint', 'Numbers on your tiles: how many ready hands stay in reach if you cut that tile (or how many tiles would help, when none are in reach), the same as the Discards list. ↑ means cutting it goes back a step; the best cuts are green, and a danger stripe shows once someone threatens', [['never', 'Never'], ['focus', 'Focus mode'], ['always', 'Always']]);
+    sel('discardHint', 'Show discard hint', 'Numbers on your tiles: how many ready hands stay in reach if you cut that tile (or how many tiles would help, when none are in reach), the same as the Discards list. A tap on the ◎ button shows or hides them for the hand in play. ↑ means cutting it goes back a step; the best cuts are green, and a danger stripe shows once someone threatens', [['never', 'Never'], ['focus', 'Focus mode'], ['always', 'Always']]);
     sel('focusLayout', 'Focus layout', 'How focus mode shows your riichi hand: Split (tiles that help, discards and a carousel of ready hands in reach), Waits (the tiles you could win on, what leads to each and what each is worth, with discard numbers on your tiles) or Matrix (every tile in a grid)', LAYOUTS);
   }
   if (only !== 'riichi') {

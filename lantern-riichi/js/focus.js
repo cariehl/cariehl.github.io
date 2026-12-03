@@ -39,7 +39,9 @@ export function createFocus(d) {
     // the Waits layout writes on your hand tiles; clear that before any redraw
     for (const e of document.querySelectorAll('#hand .rx-kp, #hand .rx-dgs')) e.remove();
     // Discard hints (a setting): the same numbers on your tiles at the table or in any layout
-    const hint = () => { if (g && g.h && g.mode !== 'american' && (settings.discardHint === 'always' || (on && settings.discardHint === 'focus'))) RL.hints(); };
+    const shown = hintShown();
+    $('#focusBtn').classList.toggle('peek', shown);
+    const hint = () => { if (shown) RL.hints(); };
     if (!on) return hint();
     const layout = LAYOUTS.some(([k]) => k === settings.focusLayout) ? settings.focusLayout : 'split';
     if (hud) { renderHud(g, layout); return hint(); }
@@ -48,6 +50,15 @@ export function createFocus(d) {
     renderLast($('.fx-last', box), g);
     fill($('.fx-body', box), tab, g, layout);
     hint();
+  }
+
+  // Discard hints on your tiles: the setting, unless a tap on ◎ flipped them for this hand (ui.peek).
+  function hintShown() {
+    const g = d.game();
+    if (!g || !g.h || g.mode === 'american') return false;
+    if (ui.peek !== null && ui.peek !== undefined) return ui.peek;
+    const on = !!settings.focus;
+    return settings.discardHint === 'always' || (on && settings.discardHint === 'focus');
   }
 
   function tabsRow(tabs, list, on, pick) {
@@ -177,5 +188,5 @@ export function createFocus(d) {
     box.appendChild(t);
   }
 
-  return { render, reset, note, amend };
+  return { render, reset, note, amend, hintShown };
 }
