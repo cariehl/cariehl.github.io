@@ -1,0 +1,324 @@
+// The help panel: the ? button at the table and Game Rules & Info on the menu. Three tabs,
+// Rules, Yaku (Hands in American) and Interface, written for the game type in play (or picked
+// on the menu). The Yaku tab's list and example hands live in yaku-guide.js.
+// ui.js passes `d`: page helpers, the rule and wallet numbers, and the bots.
+
+import { YAKU_GROUPS, groupTypes } from './yaku-guide.js';
+
+export function createHelp(d) {
+  const { el, fmt } = d;
+  let lastTab = 'rules';
+
+  // A row of tiles in the text: <span data-tiles="234m 55p" data-win="5p">, filled in by tilesIn().
+  const T = (tiles, win = '') => `<span class="help-tiles" data-tiles="${tiles}" data-win="${win}"></span>`;
+  function tilesIn(box) {
+    for (const span of box.querySelectorAll('.help-tiles[data-tiles]')) {
+      const win = span.dataset.win ? groupTypes(span.dataset.win)[0] : null;
+      const groups = span.dataset.tiles.split(' ').map((g) => { const e = el('span', 'help-grp'); span.appendChild(e); return [e, groupTypes(g)]; });
+      // the winning tile: the last tile of its kind in the hand
+      let mark = null;
+      for (const [e, ts] of groups) ts.forEach((t, i) => { if (t === win) mark = [e, i]; });
+      for (const [e, ts] of groups) ts.forEach((t, i) => { const tile = d.typeTile(t, { dora: false }); if (mark && mark[0] === e && mark[1] === i) tile.classList.add('help-win'); e.appendChild(tile); });
+      span.removeAttribute('data-tiles');
+    }
+  }
+  const rows = (list, head = null, cls = '') => `<table class="help-table ${cls}">${head ? `<thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead>` : ''}<tbody>${list.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+
+  // ------------------------------------------------------------ riichi
+
+  function riichiRules() {
+    const R = d.RULES;
+    const S = (n) => `<b class="help-n">${n}</b>`;
+    return `
+    <h3>The goal</h3>
+    <p>Each player holds 13 tiles. On your turn you draw a tile and then discard one. You win when the tile you draw, or a tile someone else discards, completes your hand.</p>
+    <p>A complete hand is almost always four <b>sets</b> and a <b>pair</b>. A set is either a run of three numbers in the same suit, or three of the same tile, called a triplet.</p>
+    ${T('234m 678p 555s 777z 99p', '9p')}
+    <p class="help-cap">Four sets and a pair. The highlighted tile is the one this hand won on.</p>
+    <p>A complete hand also needs at least one <b>yaku</b>, which is a scoring pattern like “only tiles from 2 to 8”. The Yaku tab lists them all. A hand with no yaku can’t win, however complete it looks.</p>
+
+    <h3>The tiles</h3>
+    <p>There are 136 tiles, four copies of each of these.</p>
+    ${rows([
+      [`<b>Characters</b><small>1 to 9</small>`, T('1m 5m 9m')],
+      [`<b>Dots</b><small>1 to 9</small>`, T('1p 5p 9p')],
+      [`<b>Bamboo</b><small>1 to 9</small>`, T('1s 5s 9s')],
+      [`<b>Winds</b><small>East, South, West and North</small>`, T('1234z')],
+      [`<b>Dragons</b><small>White, Green and Red</small>`, T('567z')],
+    ])}
+    <p>The 1s and 9s are called <b>terminals</b>, and winds and dragons are <b>honors</b>. One of the four 5s in each suit is red, and each red five you hold adds 1 han to a winning hand.</p>
+
+    <h3>Winning</h3>
+    ${rows([
+      [`<b class="help-tag">Ron</b>`, 'You win on a tile another player discarded. That player pays the whole value of your hand.'],
+      [`<b class="help-tag">Tsumo</b>`, 'You win on a tile you drew yourself. All three other players pay a share.'],
+    ])}
+    <p>If nobody wins before the wall runs out, the hand is a draw. Players whose hands were one tile from winning collect 3,000 points between them from the players who weren’t.</p>
+
+    <h3>Calling tiles</h3>
+    <p>You can take another player’s discard to finish a set. The set goes face up beside your hand, and then you discard.</p>
+    ${rows([
+      [`<b class="help-tag">Pon</b>`, 'Take a discard from anyone to make a triplet with a pair you hold.'],
+      [`<b class="help-tag">Chi</b>`, 'Take a discard from the player on your left to finish a run.'],
+      [`<b class="help-tag">Kan</b>`, 'Make a set of all four copies of a tile, from a discard, from your own hand, or by adding a fourth tile to a pon. You draw a replacement tile, and a new dora indicator is turned over.'],
+    ])}
+    <p>Calling opens your hand. Some yaku need a closed hand, others are worth less once you call, and you can no longer declare riichi. After a call you can’t discard the tile you just took, or the tile at the other end of a run you called.</p>
+
+    <h3>Riichi</h3>
+    <p>When your hand is closed and one tile away from winning, you can declare riichi as you discard. It costs a 1,000-point stick, and the next player to win takes the stick. Riichi is a yaku, so it lets a hand with no other yaku win, and it lets you count ura dora when you win. From then on you can’t change your hand, so you discard every tile you draw unless it wins.</p>
+
+    <h3>Dora</h3>
+    <p>The tile shown at the top of the screen is the <b>dora indicator</b>. The dora is the next tile after it, so a 3 of dots makes the 4 of dots the dora. After a 9 comes the 1 of the same suit. Winds go East, South, West, North and back to East, and dragons go White, Green, Red and back to White.</p>
+    ${T('3p 4p', '4p')}
+    <p class="help-cap">The indicator on the left makes the highlighted tile the dora.</p>
+    <p>Every dora in your winning hand adds 1 han, but dora on their own aren’t a yaku. When someone wins after declaring riichi, the tile under each indicator is turned over too, and those <b>ura dora</b> count the same way.</p>
+
+    <h3>Furiten</h3>
+    <p>You can’t win by ron on any of your waits if one of those tiles is already in your own discards. The same goes for a winning tile you let pass since your last discard, and in riichi a winning tile you let pass keeps you in furiten for the rest of the hand. You can always still win by drawing the tile yourself.</p>
+
+    <h3>Scoring</h3>
+    <p>A hand’s value comes mostly from its <b>han</b>, which add up from its yaku and dora. Small extra points called <b>fu</b> come from how the hand is built and how it won, and they only matter below 5 han. The dealer is paid half as much again as anyone else.</p>
+    ${rows([
+      ['1 to 4 han', 'Depends on the fu', 'Up to 7,700'],
+      ['5 han', 'Mangan', '8,000'],
+      ['6 or 7 han', 'Haneman', '12,000'],
+      ['8 to 10 han', 'Baiman', '16,000'],
+      ['11 or 12 han', 'Sanbaiman', '24,000'],
+      ['13 han or a yakuman', 'Yakuman', '32,000'],
+    ], ['Hand', 'Name', 'Ron for a non-dealer'])}
+
+    <h3>Rounds and the dealer</h3>
+    <p>Everyone starts with ${S(fmt(R.startPoints))} points. The East seat deals, and the deal moves to the right after each hand. A dealer who wins, or who is one tile from winning when the wall runs out, deals again, and a <b>honba</b> counter is added. Each honba adds 300 points to the next win.</p>
+    <p>A <b>half game</b> plays the East round and then the South round, so everyone deals at least twice. An <b>East round</b> game plays only the East round. If nobody has ${S(fmt(R.returnPoints))} points when the last round ends, play goes on into the next round until someone does. The game also ends as soon as anyone drops below zero, and a dealer who is in first place in the very last hand can end the game by winning or by being one tile from winning.</p>
+
+    <h3>Final results</h3>
+    <p>Your final result is your score minus ${fmt(R.returnPoints)}, divided by 1,000, plus a bonus for your place. First place also gets ${S(R.oka)} more, and any riichi sticks still on the table.</p>
+    ${rows(R.uma.map((u, i) => [['1st', '2nd', '3rd', '4th'][i], `<b class="${u > 0 ? 'pos' : 'neg'}">${u > 0 ? '+' : '−'}${Math.abs(u)}</b>`]), ['Place', 'Bonus'])}
+
+    <h3>Less common rules</h3>
+    <ul>
+      <li>Two players can win on the same discard, and both are paid. If three players could win on it, the hand is a draw instead.</li>
+      <li>A hand ends in a draw if someone has nine different terminals and honors on their first draw and chooses to stop, if all four players discard the same wind on their first turns, if all four declare riichi, or if four kans are made by different players.</li>
+      <li>If every one of your discards was a terminal or honor and none was called, you’re paid as if you won a mangan when the wall runs out.</li>
+      <li>If you discard the tile that completes someone’s Big Three Dragons or Big Four Winds, or let them call it, you pay for that hand.</li>
+    </ul>
+    ${coinsHtml()}
+    ${botsHtml(d.PERSONAS, 'blurb')}`;
+  }
+
+  function riichiYaku() {
+    const valueTag = (v, cls = '') => `<b class="help-han ${cls}">${typeof v === 'number' ? `${v} han` : v === 'Double' ? 'Double yakuman' : v}</b>`;
+    let html = `<p>A hand needs at least one yaku to win. Yaku add up, so a hand can have several. Some need a hand with no calls, and some are worth less after you call.</p>
+    <div class="help-key"><span>${valueTag(2)} with no calls</span><span>${valueTag(1, 'open')} after calling</span><span><b class="help-closed">No calls</b> needs a closed hand</span></div>`;
+    for (const g of YAKU_GROUPS) {
+      html += `<h3>${g.title}</h3>`;
+      if (g.note) html += `<p>${g.note}</p>`;
+      html += '<ul class="help-yaku">';
+      for (const y of g.list) {
+        const tags = [valueTag(y.han)];
+        if (y.open === null) tags.push('<b class="help-closed">No calls</b>');
+        else if (y.open !== y.han) tags.push(valueTag(y.open, 'open'));
+        html += `<li><div class="hy-head"><b>${y.name}</b><span>${tags.join('')}</span></div><p>${y.desc}</p>${y.ex ? T(y.ex, y.win) : ''}</li>`;
+      }
+      html += '</ul>';
+    }
+    return html;
+  }
+
+  function riichiInterface() {
+    const kp = (n, cls = '') => `<b class="rx-kp ${cls}">${n}</b>`;
+    return `
+    <h3>Buttons</h3>
+    ${rows([
+      ['<span class="help-ico">?</span>', 'Opens this help.'],
+      ['<span class="help-ico">⚙</span>', 'Pauses the game and opens the settings. You can also leave the table from here.'],
+      [`<span class="help-ico">${EXIT_ICON}</span>`, 'Leaves the table. Your game is saved, and play picks up again from the start of this hand.'],
+      ['<span class="help-ico">◎</span>', `Tap it to show discard hints on your tiles until you discard. ${focusPressText()} to turn focus mode on or off.`],
+      [`<span class="help-ico">${SORT_ICON}</span>`, 'Sorts your hand. Drag a tile to put it where you like, and sorting turns off until you press this again.'],
+    ])}
+
+    <h3>Your turn</h3>
+    <p>${tapText()} When you can call a tile, declare riichi or win, buttons for it appear above your hand. Press <b>Skip</b> to let a tile go by.</p>
+    <p>Once your hand is one tile from winning, the tiles you’re waiting on show above your hand, with how many of each are still unseen. A crossed-out wait has no yaku, so it can’t win. While you’re choosing a discard, lift a tile to see what you would be waiting on without it.</p>
+
+    <h3>Discard hints</h3>
+    <p>With discard hints on, each of your tiles gets a mark showing what happens if you discard it.</p>
+    ${rows([
+      [kp(12, 'best'), 'The best discards are green. The number is how many ready hands you can still reach after discarding that tile, or how many tiles would help when no ready hand is in reach yet.'],
+      [kp(7), 'The same count for a tile that isn’t one of the best discards.'],
+      [kp('↑', 'back'), 'Discarding this tile takes you a step further from a ready hand.'],
+      ['<i class="rx-ks"></i>', 'Once another player is close to winning, a bar under each tile shows how dangerous it is to discard, from green for safe to red for risky.'],
+    ])}
+    <p>You can choose when the hints show in Settings, under Show discard hint.</p>
+
+    <h3>Focus mode</h3>
+    <p>Focus mode swaps the table for a large view of your hand and a panel of numbers about it. The panel has three tabs.</p>
+    ${rows([
+      ['<b>Hand</b>', 'The numbers behind your hand, laid out as Split, Waits or Matrix. You choose the layout in Settings, under Focus layout.'],
+      ['<b>Tiles</b>', 'How many of each tile you haven’t seen yet, in your hand, the discards or anyone’s calls.'],
+      ['<b>Table</b>', 'Each player’s score, how close each opponent looks to winning, their calls and discards, and what just happened.'],
+    ], null, 'defs')}
+    <p>These are the parts of the Hand tab.</p>
+    ${rows([
+      ['<b>Shanten</b>', 'How many tiles you are from a ready hand. 0 means you’re ready, waiting for one tile to win. It’s also shown for each kind of hand: the standard shape, Seven Pairs and Thirteen Orphans.'],
+      ['<b>Tiles that help</b>', 'Every tile that would bring you closer, with how many are left.'],
+      ['<b>Discards</b>', 'Each tile you could discard, how many ready hands stay in reach without it, and how dangerous it is.'],
+      ['<b>Target hand</b>', 'A ready hand you could reach, its value and what it waits on. Use the arrows to see others, and sort them by most likely or most valuable.'],
+      ['<b>Target wait</b>', 'In the Waits layout, one tile or pair of tiles you could win on, how many are left, and the tiles that lead there.'],
+      ['<b>All waits in reach</b>', 'Every wait you could reach, with how many are left, how many tiles lead to it, and its best value.'],
+    ], null, 'defs')}
+    <p>Lift a tile and the panel shows your hand as it would be after discarding it.</p>
+    <p>These marks can appear in the panel.</p>
+    ${rows([
+      ['<span class="rx-rq-all">Needs riichi</span>', 'None of the ready hands in reach has a yaku of its own, so you’ll need to keep your hand closed and declare riichi to win.'],
+      ['<span class="rx-f">F</span>', 'You’re in furiten on that wait, so you can only win on it by drawing it yourself.'],
+      ['<span class="rx-f some">F</span>', 'You’re in furiten on that wait in some of the hands that lead there.'],
+      ['<span class="rx-pinned">★</span>', 'The hand you pinned. Press ★ on a target hand to keep it in view, and the numbers then count toward it.'],
+      ['<span class="rx-call">P</span> <span class="rx-call">C</span>', 'You could call pon or chi on that tile toward the hand.'],
+      ['<b class="neg">No yaku</b>', 'Winning that way wouldn’t score, so you’d need riichi or a tsumo win.'],
+    ])}`;
+  }
+
+  // ------------------------------------------------------------ American
+
+  function amRules() {
+    const A = d.AM_RULES;
+    return `
+    <h3>The goal</h3>
+    <p>Each player holds 13 tiles. On your turn you draw a tile and then discard one. You win by making one of the hands printed on the card, exactly as written, and calling <b>Mahjong</b>.</p>
+    <h3>The tiles</h3>
+    <p>There are 152 tiles: four of each tile in three suits from 1 to 9, four of each wind and dragon, eight flowers and eight jokers.</p>
+    ${rows([
+      ['<b>Suits</b>', 'Craks, Bams and Dots, from 1 to 9.'],
+      ['<b>Winds</b>', 'North, East, West and South.'],
+      ['<b>Dragons</b>', 'Red goes with Craks, Green with Bams, and White with Dots. The White dragon is called Soap, and it also stands for the zero in year hands like 2026.'],
+      ['<b>Flowers</b>', 'All eight count as the same tile.'],
+      ['<b>Jokers</b>', 'They can stand in for any tile in a group of three or more, but never in a pair or a single tile.'],
+    ], null, 'defs')}
+    <h3>The Charleston</h3>
+    <p>Before play starts, everyone passes three tiles to the right, then three across, then three to the left. If all four players agree, a second Charleston passes left, across and then right. Last comes an optional courtesy pass with the player across, of up to three tiles. You both pass as many as the smaller offer. Jokers can never be passed.</p>
+    <h3>Play</h3>
+    <ul>
+      <li>East starts with 14 tiles and discards first, and play moves to the right.</li>
+      <li>Anyone can call a discard to finish a group of three, four, five or six of the same tile, using jokers if they like. The group goes face up, and the caller then discards. Pairs and single tiles can only be called to win.</li>
+      <li>If two players want the same discard, the one next in turn gets it, but a call to win always comes first.</li>
+      <li>On your turn you can swap a real tile from your hand for a joker in anyone’s face-up group, if the joker stands for that tile.</li>
+      <li>A discarded joker can’t be called.</li>
+      <li>If the wall runs out, it’s a wall game and nobody pays.</li>
+    </ul>
+    <h3>Paying</h3>
+    <p>Each hand on the card shows its value. If you win on a discard, the player who discarded it pays double and the other two pay the value. If you draw the winning tile yourself, all three pay double. A hand with no jokers in it is doubled again, except a singles and pairs hand, which can’t use jokers anyway.</p>
+    <p>A short game is ${A.hands.east} hands, so everyone deals once, and a long game is ${A.hands.south}. Your final points for coins and history are your score divided by ${A.pointsPer}.</p>
+    ${coinsHtml()}
+    ${botsHtml(d.AM_PERSONAS, 'amBlurb')}`;
+  }
+
+  function amHands() {
+    const card = d.cardById(d.settings.amCard);
+    return `
+    <p>American mahjong has no yaku. Instead, you win by making one of the hands on the card exactly as it’s written. This table plays the <b>${card.name}</b>.</p>
+    <p>The real card changes every year and belongs to the National Mah Jongg League, which sells it. Its hands are copyrighted, so the cards here are original ones in the same style.</p>
+    <h3>Reading the card</h3>
+    ${rows([
+      ['<b>Colors</b>', 'Groups printed in the same color must be in the same suit, and groups in different colors must be in different suits. You choose which suits.'],
+      ['<b>D</b>', 'The dragon that goes with that group’s suit: Red for Craks, Green for Bams, and Soap for Dots.'],
+      ['<b>F</b>', 'A flower.'],
+      ['<b>0</b>', 'Soap, standing in for a zero.'],
+      ['<b class="help-tag">X</b>', 'An exposed hand. You can call tiles from other players to build it.'],
+      ['<b class="help-tag">C</b>', 'A concealed hand. You can only call the tile that wins it.'],
+      ['<b>Value</b>', 'What the hand is worth, before any doubling.'],
+    ], null, 'defs')}
+    <h3>Sections of the card</h3>
+    <p>Hands are grouped by theme: the year, 2468, any like numbers, quints, consecutive runs, 13579, winds and dragons, 369, and singles and pairs.</p>
+    <p>Press <b>Card</b> during a game to see every hand and how far you are from each one.</p>`;
+  }
+
+  function amInterface() {
+    return `
+    <h3>Buttons</h3>
+    ${rows([
+      ['<span class="help-ico">?</span>', 'Opens this help.'],
+      ['<span class="help-ico">⚙</span>', 'Pauses the game and opens the settings. You can also leave the table from here.'],
+      [`<span class="help-ico">${EXIT_ICON}</span>`, 'Leaves the table. Your game is saved, and play picks up again from the start of this hand.'],
+      ['<span class="help-ico help-word">Card</span>', 'Shows every hand on the card and how many tiles you are from each one.'],
+      ['<span class="help-ico">◎</span>', `${focusPressText()} to turn focus mode on or off.`],
+      [`<span class="help-ico">${SORT_ICON}</span>`, 'Sorts your hand. Drag a tile to put it where you like, and sorting turns off until you press this again.'],
+    ])}
+    <h3>Your turn</h3>
+    <p>${tapText()} During the Charleston, pick the tiles to pass and press <b>Pass</b>. When you can call a tile, swap for a joker or call Mahjong, buttons for it appear above your hand. Press <b>Skip</b> to let a tile go by.</p>
+    <p>With Show waits on, the hand on the card you’re closest to shows above your tiles, with how many tiles away you are.</p>
+    <p>With Tile strength on, each of your tiles shows a number from 0 to 99 for how much the hands on your card want it. Your most useful tile is 99, and a 0 means no hand on your card can use it.</p>
+    <h3>Focus mode</h3>
+    <p>Focus mode swaps the table for a large view of your hand and a panel with three tabs.</p>
+    ${rows([
+      ['<b>Hands</b>', 'Every hand on the card that’s still possible, closest first, with how many tiles away you are. Tap a hand to pin it to the top.'],
+      ['<b>Tiles</b>', 'How many of each tile you haven’t seen yet.'],
+      ['<b>Table</b>', 'Each opponent’s exposures and discards, and what just happened.'],
+    ], null, 'defs')}
+    ${rows([
+      ['<span class="fx-away near">2<small>away</small></span>', 'Two tiles or fewer from this hand.'],
+      ['<span class="fx-away mid">4<small>away</small></span>', 'Three to five tiles away.'],
+      ['<span class="fx-away">8<small>away</small></span>', 'Further off.'],
+      ['<span class="fx-away no">–</span>', 'Your exposures rule this hand out.'],
+    ])}`;
+  }
+
+  // ------------------------------------------------------------ shared
+
+  const EXIT_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h5v16h-5"/><path d="M15 12H4"/><path d="M8 8l-4 4 4 4"/></svg>';
+  const SORT_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="1.5" y="12.5" width="6" height="9" rx="1.2"/><rect x="16.5" y="12.5" width="6" height="9" rx="1.2"/><rect x="9" y="1.5" width="6" height="7.5" rx="1.2" fill="currentColor" fill-opacity="0.25"/><path d="M12 11v10"/><path d="M9.2 18.2L12 21l2.8-2.8"/></svg>';
+  const focusPressText = () => ({ double: 'Double-press it', hold: 'Press and hold it' })[d.settings.focusPress] || 'Double-press it or press and hold it';
+  const tapText = () => ({
+    one: 'Tap a tile to discard it.',
+    two: 'Tap a tile to lift it, then tap it again to discard it.',
+    button: 'Tap a tile to lift it, then press Discard.',
+  })[d.tapMode()] + ' You can change this in Settings, under Discarding.';
+
+  function coinsHtml() {
+    const L = d.W.LOAN;
+    return `
+    <h3>Coins and stakes</h3>
+    <p>You start with ${fmt(d.W.START_COINS)} coins. Every table except the Friendly one has a buy-in. When the game ends, you get the buy-in back plus your final result times the table’s rate, but never less than zero.</p>
+    <p>If you run out of coins, the bank lends you ${fmt(L.amount)} at a time, and you pay back ${fmt(Math.round(L.amount * (1 + L.interest)))}. Half of whatever you win goes to the bank until the loan is paid off. You can spend coins in the shop on tile backs, table felt, tile faces and avatars.</p>
+    <p>In a <b>tournament</b>, the four buy-ins make one prize pot that pays by where you finish instead of by points. Tap the <b>i</b> beside Tournament on the main menu to see what each table pays.</p>`;
+  }
+  const botsHtml = (list, key) => `<h3>The bots</h3>${rows(list.map((p) => [`<span class="help-av">${p.emoji}</span>`, `<b>${p.name}</b><small>${p[key]}</small>`]))}`;
+
+  const TABS = {
+    riichi: [['rules', 'Rules', riichiRules], ['yaku', 'Yaku', riichiYaku], ['ui', 'Interface', riichiInterface]],
+    american: [['rules', 'Rules', amRules], ['yaku', 'Hands', amHands], ['ui', 'Interface', amInterface]],
+  };
+
+  function open(tab = lastTab) {
+    const mode = d.mode() === 'american' ? 'american' : 'riichi';
+    const release = d.pauseFor();
+    return d.openSheet((card, done) => {
+      card.classList.add('help-card');
+      const close = () => { card.classList.remove('help-card'); if (release) release(); done(); };
+      d.sheetHead(card, mode === 'american' ? 'American mahjong' : 'Riichi mahjong', { close });
+      const tabs = el('div', 'help-tabs');
+      tabs.setAttribute('role', 'tablist');
+      const body = el('div', 'help-body');
+      const show = (k) => {
+        lastTab = k;
+        const [, , build] = TABS[mode].find((x) => x[0] === k) || TABS[mode][0];
+        for (const b of tabs.children) b.classList.toggle('on', b.dataset.k === k);
+        body.innerHTML = build();
+        tilesIn(body);
+        card.scrollTop = 0;
+      };
+      for (const [k, label] of TABS[mode]) {
+        const b = el('button', '', label);
+        b.dataset.k = k;
+        b.setAttribute('role', 'tab');
+        b.onclick = () => show(k);
+        tabs.appendChild(b);
+      }
+      card.querySelector('.sh-head').appendChild(tabs);
+      card.appendChild(body);
+      show(tab);
+    });
+  }
+
+  return { open };
+}

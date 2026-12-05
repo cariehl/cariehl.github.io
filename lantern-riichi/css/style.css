@@ -215,7 +215,7 @@ h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; letter-sp
 #bar { grid-area: bar; display: flex; align-items: center; gap: 10px; padding: 4px 8px; padding-top: max(4px, env(safe-area-inset-top)); background: rgba(0, 0, 0, 0.25); }
 #bar small { display: block; font-size: 11px; color: var(--muted); }
 .bar-round b { font-size: 16px; }
-.bar-round { min-width: 82px; }
+.bar-round { min-width: 82px; flex: none; }
 .bar-dora { flex: 1; display: flex; align-items: center; gap: 6px; justify-content: center; }
 .bar-dora .tile { --w: 22px; margin-right: 2px; }
 .bar-wall { text-align: right; min-width: 40px; }
@@ -454,11 +454,54 @@ h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; letter-sp
 .hand-log .res-hand { margin: 4px 0 0; }
 .hand-log .res-hand .tile, .hand-log .tg-row .tile { --w: min(20px, calc((100vw - 90px) / 15)); }
 .empty { color: var(--muted); text-align: center; padding: 30px 0; }
-.rules-body p, .rules-body li { color: #dfd6c3; }
-.yaku-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.yaku-table td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
-.yaku-table td:nth-child(2) { white-space: nowrap; color: var(--accent); text-align: right; }
-.yaku-table small { color: var(--muted); display: block; }
+
+/* ---------------------------------------------------------------- help (js/help.js) */
+.help-card { max-width: 600px; }
+.help-card .sh-head { margin-bottom: 4px; padding-bottom: 8px; }
+.help-tabs { grid-column: 1 / -1; display: flex; background: rgba(255, 255, 255, 0.05); border-radius: 9px; padding: 2px; margin: 4px 4px 0; }
+.help-tabs button { flex: 1; background: none; border: 0; border-radius: 7px; padding: 7px 6px; font-weight: 650; color: var(--muted); }
+.help-tabs button.on { background: var(--ink); color: #14231f; }
+.help-body { font-size: 14.5px; line-height: 1.5; }
+.help-body p, .help-body li { color: #dfd6c3; margin: 6px 0; }
+.help-body ul { padding-left: 20px; margin: 6px 0; }
+.help-body h3 { margin: 20px 0 6px; padding-bottom: 5px; border-bottom: 1px solid var(--line); font: 700 12.5px/1.2 system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.help-body > h3:first-child { margin-top: 10px; }
+.help-cap { font-size: 13px; color: var(--muted) !important; margin-top: 2px !important; }
+.help-n { color: var(--ink); }
+.help-table { width: 100%; border-collapse: collapse; margin: 6px 0; }
+.help-table th { text-align: left; font: 600 11px/1.2 system-ui, sans-serif; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); padding: 4px 6px; }
+.help-table td { padding: 7px 6px; border-top: 1px solid var(--line); vertical-align: middle; color: #dfd6c3; }
+.help-table td:first-child { white-space: nowrap; }
+.help-table td:first-child:not(:last-child) { width: 1%; }
+.help-table.defs td:first-child { width: 30%; white-space: normal; }
+.help-table small { display: block; color: var(--muted); font-size: 12.5px; white-space: normal; }
+.help-table td b small { font-weight: 400; }
+.help-tag { display: inline-block; min-width: 44px; text-align: center; padding: 2px 8px; border-radius: 6px; background: rgba(232, 163, 61, 0.14); color: var(--accent); }
+.help-ico { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: #13221e; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); font-size: 18px; font-weight: 600; }
+.help-ico.help-word { width: auto; padding: 0 10px; border-radius: 18px; font-size: 14px; color: var(--ink); }
+.help-av { font-size: 22px; }
+.help-body .rx-kp { display: inline-block; min-width: 26px; text-align: center; font-weight: 700; padding: 1px 5px; border-radius: 5px; background: rgba(255, 255, 255, 0.08); color: var(--ink); }
+.help-body .rx-kp.best { background: var(--good); color: #10251a; }
+.help-body .rx-kp.back { background: rgba(255, 255, 255, 0.08); color: var(--bad); }
+.help-body .rx-ks { width: 28px; }
+.help-body .rx-call { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 5px; border-radius: 4px; color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+.help-body .fx-away { display: inline-block; min-width: 40px; }
+.help-tiles { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 7px; margin: 8px 0; }
+.help-table .help-tiles { margin: 0; }
+.help-grp { display: inline-flex; gap: 1px; }
+.help-body .tile { --w: min(24px, calc((100vw - 110px) / 15)); }
+.help-body .tile.help-win { box-shadow: inset 0 calc(var(--w) * -0.07) 0 var(--tile-edge), 0 0 0 2px var(--gold); }
+.help-key { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; color: var(--muted); margin: 8px 0 4px; }
+.help-han { display: inline-block; padding: 1px 7px; border-radius: 999px; font: 700 12px/1.4 system-ui, sans-serif; background: var(--accent); color: #2a1a05; white-space: nowrap; }
+.help-han.open { background: transparent; color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.help-closed { display: inline-block; padding: 1px 7px; border-radius: 999px; font: 600 12px/1.4 system-ui, sans-serif; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap; }
+.help-yaku { list-style: none; padding: 0 !important; margin: 0; }
+.help-yaku li { padding: 9px 0; border-top: 1px solid var(--line); margin: 0 !important; }
+.help-yaku li:first-child { border-top: 0; }
+.help-yaku .hy-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.help-yaku .hy-head b { color: var(--ink); }
+.help-yaku .hy-head span { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.help-yaku p { margin: 3px 0 0 !important; font-size: 13.5px; }
 
 
 /* ---------------------------------------------------------------- American mahjong */
@@ -510,18 +553,11 @@ body.american #center small { font-size: 2.4cqw; }
 
 /* ---------------------------------------------------------------- focus mode */
 /* The table makes way for a big hand on top and a panel underneath (js/focus.js). */
-#focusBtn { font-size: 22px; color: var(--muted); }
-/* ◎ takes a tap and a press and hold: no callout, text selection or double-tap zoom on it */
-#focusBtn { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-/* while held, a ring fills in; it's done when focus mode flips */
-#focusBtn.holding { animation: hold-ring 450ms linear forwards; }
-@keyframes hold-ring { from { outline: 0 solid rgba(232, 163, 61, 0.5); } to { outline: 4px solid rgba(232, 163, 61, 0.5); } }
-/* discard hints shown by a tap on ◎, until your discard: lit like Sort */
-#game #focusBtn.peek { color: var(--accent); }
-/* Sort, beside ◎: lit while your hand keeps itself sorted */
-#sortBtn { color: var(--muted); display: inline-grid; place-items: center; -webkit-tap-highlight-color: transparent; }
-#game #sortBtn.on { color: var(--accent); }
-body.focus #focusBtn { color: var(--accent); background: rgba(232, 163, 61, 0.12); }
+/* the table buttons (discard hints, Sort, ◎): muted, and lit in the accent colour while on */
+#tableBtns .icon-btn, .fx-btns .icon-btn { display: inline-grid; place-items: center; padding: 0; color: var(--muted); -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+#tableBtns .icon-btn[hidden], .fx-btns .icon-btn[hidden] { display: none; }
+#focusBtn { font-size: 24px; }
+#game #sortBtn.on, #game #hintBtn.on { color: var(--accent); }
 body.focus #game { position: relative; grid-template-columns: 100%; grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: 'bar' 'dock' 'focus'; background: var(--bg); }
 body.focus #bar { flex-direction: row; align-items: center; justify-content: flex-start; background: rgba(0, 0, 0, 0.25); padding: 2px 8px; padding-top: max(2px, env(safe-area-inset-top)); gap: 10px; }
 body.focus .bar-round { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
@@ -664,12 +700,37 @@ body.focus #waits { order: 1; margin: 0 0 2px; }
 body.focus #actions { order: 2; }
 body.focus #hand { order: 3; }
 
-/* portrait: the ◎ button floats bottom right for one-handed play (--fab-b is set in ui.js) */
+/* at the table the buttons float: in a row bottom right in portrait, for one-handed play
+   (--fab-b is set in ui.js), and in a column right of your hand in landscape */
+#tableBtns { position: fixed; z-index: 7; display: flex; gap: 10px; pointer-events: none; }
+#tableBtns:empty { display: none; }
+#tableBtns .icon-btn { pointer-events: auto; width: 52px; height: 52px; border-radius: 50%; font-size: 24px; background: #1b2c27; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--line); }
 @media (max-aspect-ratio: 1/1) {
-  #sortBtn, body.focus #sortBtn { position: fixed; right: 74px; bottom: calc(max(var(--fab-b, 0px), env(safe-area-inset-bottom)) + 12px); z-index: 7; width: 52px; height: 52px; border-radius: 50%; background: #1b2c27; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--line); }
-  #focusBtn, body.focus #focusBtn { position: fixed; right: 12px; bottom: calc(max(var(--fab-b, 0px), env(safe-area-inset-bottom)) + 12px); z-index: 7; width: 52px; height: 52px; border-radius: 50%; font-size: 26px; background: #1b2c27; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--line); }
-  body.focus #focusBtn { background: #3a3220; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1.5px var(--accent); }
-  body.focus .fx-body { padding-bottom: 76px; }
+  #tableBtns { right: 12px; bottom: calc(max(var(--fab-b, 0px), env(safe-area-inset-bottom)) + 12px); }
+  #tableBtns #focusBtn { font-size: 26px; }
+}
+@media (min-aspect-ratio: 1/1) {
+  #tableBtns { flex-direction: column; right: max(12px, env(safe-area-inset-right)); bottom: calc(var(--hand-mid, 40px) - 26px); }
+}
+/* the desktop HUD is focus mode too: ◎ stays lit */
+body.hud #focusBtn { color: var(--accent); background: #3a3220; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1.5px var(--accent); }
+
+/* focus mode: the table buttons sit at the end of the tab row (ui.js dockFocusBtns), in thumb reach above the hand */
+.fx-btns { display: flex; gap: 8px; flex: none; }
+.fx-btns:empty { display: none; }
+body.focus .fx-btns .icon-btn { width: 44px; height: 44px; border-radius: 50%; background: #1b2c27; box-shadow: inset 0 0 0 1px var(--line); }
+body.focus .fx-btns #focusBtn { color: var(--accent); background: #3a3220; box-shadow: inset 0 0 0 1.5px var(--accent); }
+@media (max-height: 520px) { body.focus .fx-btns .icon-btn { width: 40px; height: 40px; } }
+/* a narrow phone: tabs, the last discard and both buttons share one row, so everything packs closer */
+@media (max-width: 440px) {
+  body.focus #focus .fx-head { gap: 6px; padding-left: 6px; padding-right: 6px; }
+  body.focus .fx-tabs button { padding-left: 10px; padding-right: 10px; }
+  body.focus .fx-btns { gap: 6px; }
+  body.focus .fx-last { min-width: 0; gap: 5px; }
+  body.focus .fx-last .fx-from { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body.focus .fx-last .tile.fx-big { --w: 26px; flex: none; }
+  /* with all three buttons showing, the last discard is just its tile (the Call buttons say the rest) */
+  body.focus .fx-head:has(#hintBtn:not([hidden])) .fx-from { display: none; }
 }
 
 /* ---------------------------------------------------------------- riichi focus layouts (focus-riichi.js) */
@@ -908,6 +969,8 @@ body:not(.focus) #game { grid-template-columns: 100%; grid-template-rows: minmax
 body:not(.focus) #bar { display: contents; }
 body:not(.focus) #bar > :not(.icon-btn):not(.bar-btns) { display: none; }
 .bar-btns { display: flex; gap: 2px; }
+body.focus .bar-btns .icon-btn { width: 34px; }
+.bar-round small { white-space: nowrap; }
 #exitBtn { color: var(--muted); display: inline-grid; place-items: center; }
 /* at the table, ⚙ and the leave button sit together in the top right corner */
 body:not(.focus) .bar-btns { position: fixed; z-index: 7; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); gap: 8px; }
@@ -927,7 +990,7 @@ body:not(.focus):not(.american) #tableDora { position: fixed; left: max(12px, en
 #center:hover { background: rgba(0, 0, 0, 0.4); }
 #center small#centerCount { font-size: 2.3cqw; }
 body.show-opps #center { box-shadow: inset 0 0 0 1px var(--accent); }
-.fab, body:not(.focus) #focusBtn, body:not(.focus) #sortBtn, #cardFab { position: fixed; z-index: 7; width: 52px; height: 52px; border-radius: 50%; font-size: 24px; color: var(--muted); background: #1b2c27; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--line); }
+.fab, #cardFab { position: fixed; z-index: 7; width: 52px; height: 52px; border-radius: 50%; font-size: 24px; color: var(--muted); background: #1b2c27; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--line); }
 #cardFab { display: none; width: auto; height: 40px; padding: 0 14px; border-radius: 99px; font: 650 14px system-ui, sans-serif; color: var(--ink); }
 body.american:not(.focus) #cardFab { display: block; }
 @media (max-aspect-ratio: 1/1) {
@@ -936,8 +999,6 @@ body.american:not(.focus) #cardFab { display: block; }
 }
 @media (min-aspect-ratio: 1/1) {
   #tableDora { bottom: calc(var(--hand-mid, 40px) + var(--hw, 44px) * 0.7 + 22px); }
-  body:not(.focus) #focusBtn { right: max(12px, env(safe-area-inset-right)); bottom: calc(var(--hand-mid, 40px) - 26px); }
-  body:not(.focus) #sortBtn { right: max(12px, env(safe-area-inset-right)); bottom: calc(var(--hand-mid, 40px) + 36px); }
   #cardFab { left: max(12px, env(safe-area-inset-left)); bottom: calc(var(--hand-mid, 40px) - 20px); }
   body:not(.focus) #dock { --hw: min(60px, calc((100vw - 150px) / 15), 8.5vh); }
 }
@@ -982,7 +1043,6 @@ body.hud #hudL { grid-area: hudl; border-right: 1px solid var(--line); }
 body.hud #hudR { grid-area: hudr; border-left: 1px solid var(--line); }
 body.hud .hud-side .fx-head { min-height: 42px; }
 body.hud .hud-side .fx-body { padding-bottom: 8px; }
-body.hud #focusBtn { color: var(--accent); background: #3a3220; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1.5px var(--accent); }
 /* the riichi layouts stack in a column, as they do on a phone */
 body.hud .fx-body.fxl-split, body.hud .fx-body.fxl-waits { display: flex; flex-direction: column; }
 body.hud .fxl-split .rx-cols, body.hud .fxl-waits .rx-cols { display: grid; }

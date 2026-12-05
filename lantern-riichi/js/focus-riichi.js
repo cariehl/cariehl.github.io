@@ -617,7 +617,6 @@ export function createRiichiLayouts(d) {
     const key = furitenKey(gs);
     if (key) all.appendChild(key);
     box.appendChild(all);
-    if (d.settings.discardHint !== 'never') box.appendChild(el('div', 'rx-note', `<span><b class="rx-kp best">12</b> The number on a tile is how many ready hands stay in reach if you discard it.</span> <span><i class="rx-ks"></i> marks a dangerous tile.</span> <span><b class="neg">↑</b> means that discard sets you back a step.</span>`));
   }
 
   // Waits layout: on each of your tiles, how many waits survive cutting it, and its danger.

@@ -6,7 +6,6 @@ import { amType, amCounts, amSort, isJoker, JOKER } from './tiles.js';
 import { arrangeHand, arranging } from '../hand-order.js';
 import { parseGroups, missing, exposuresFit, compileCard, strengthScores } from './hands.js';
 import { amBotTurn, amBotReaction, amBotPass, amBotVote, amBotCourtesy, closestTargets } from './bots.js';
-import { AM_RULES } from './game.js';
 import { morph, morphHTML, draft, commit, setText } from '../morph.js';
 import { cardById } from './card.js';
 import { loadRecord, saveRecord, noteHand, noteGame, backfill, summary } from './record.js';
@@ -228,8 +227,8 @@ export function createAmericanTable(d) {
     const allowed = ui.turn ? new Set(ui.turn.opts.discards) : ui.pass ? new Set(p.hand.filter((id) => !isJoker(id))) : null;
     // focus mode with a hand pinned: mark the tiles that hand has no use for
     const spare = spareTiles(p);
-    // the tile strength hint: one number per tile type, from the whole hand
-    const strength = settings.amStrength && !ui.reveal ? strengthScores(game().cc, amCounts(p.hand), exps(p)) : null;
+    // the discard hint in American is tile strength: one number per tile type, from the whole hand
+    const strength = d.hintShown() && !ui.reveal ? strengthScores(game().cc, amCounts(p.hand), exps(p)) : null;
     if (ui.hover !== null && (!allowed || !allowed.has(ui.hover))) ui.hover = null;
     const add = (id, gap) => {
       const dim = allowed && !allowed.has(id);
@@ -662,32 +661,5 @@ export function createAmericanTable(d) {
     return li;
   }
 
-  // ---------------------------------------------------------------- rules
-
-  function rulesHtml(personas) {
-    const card = cardById(settings.amCard);
-    return `
-    <h2>American mahjong</h2>
-    <p>Four players, 152 tiles: the three suits (Craks, Bams and Dots) 1-9, four winds, three dragons, eight flowers and eight jokers, four of each tile otherwise. The White dragon is called <b>Soap</b> and doubles as the zero in year hands like 2026. You play to make one of the hands on the card, exactly as written. A short game is ${AM_RULES.hands.east} hands (everyone deals once), a long game ${AM_RULES.hands.south}.</p>
-    <h2>The card</h2>
-    <p>The real card changes every year and belongs to the National Mah Jongg League, which sells it; its hands are copyrighted, so this table plays the <b>${card.name}</b>, an original card in the same style and categories: the year (2026), 2468, any like numbers, quints, consecutive runs, 13579, winds and dragons, 369, and singles and pairs. Tap <b>Card</b> during a game to see every hand and how far you are from it.</p>
-    <p>Colours mark suits: groups in one colour share a suit, different colours are different suits, and you choose which. D is the dragon that goes with a group's suit (Craks Red, Bams Green, Dots Soap). X hands may have exposures; C hands are concealed, so you may only call the tile that wins.</p>
-    <h2>The Charleston</h2>
-    <p>Before play everyone passes three tiles right, then across, then left. Then, if all four agree, a second Charleston passes left, across and right. Last comes an optional courtesy pass of up to three tiles with the player across (you pass as many as the smaller offer). Jokers are never passed. (Blind passing isn't played here.)</p>
-    <h2>Play</h2>
-    <ul>
-      <li>East starts with 14 tiles and discards first; play goes to the right. Draw, then discard.</li>
-      <li>Any player may call a discard to <b>expose</b> a pung (3), kong (4), quint (5) or sextet (6) of the same tile, using jokers for any of them. The caller then discards. Pairs and singles can only be called to win. The player next in turn gets a contested tile; Mahjong beats an exposure.</li>
-      <li>Jokers stand in for any tile of a set of three or more, never a pair or a single. A discarded joker is dead.</li>
-      <li>On your turn you may swap a real tile from your hand for a joker in anyone's exposure, if the joker stands for that tile.</li>
-      <li>You're asked about calls when you hold two of the tile, or the exposure fits one of the hands you're closest to. Mahjong is always offered.</li>
-      <li>If the wall runs out, it's a wall game and nobody pays.</li>
-    </ul>
-    <h2>Paying</h2>
-    <p>The hand's value from the card. Win on a discard: the discarder pays double, the other two pay the value. Self-picked: all three pay double. A hand with no jokers in it doubles again (jokerless), except singles-and-pairs hands, which can't use jokers anyway. Final points for coins and history are your score ÷ ${AM_RULES.pointsPer}.</p>
-    <h2>The bots</h2>
-    <table class="yaku-table">${personas.map((p) => `<tr><td>${p.emoji} <b>${p.name}</b> · ${p.style}<small>${p.amBlurb}</small></td><td></td></tr>`).join('')}</table>`;
-  }
-
-  return { human, botAgent, onEvent, render, exposureEl, cardSheet, cardProgressEl, historyItem, winHandRow, rulesHtml, handText, focusHands, focusInfo };
+  return { human, botAgent, onEvent, render, exposureEl, cardSheet, cardProgressEl, historyItem, winHandRow, handText, focusHands, focusInfo };
 }

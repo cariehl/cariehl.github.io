@@ -42,8 +42,10 @@ export function createFocus(d) {
     // Discard hints (a setting): the same numbers on your tiles at the table or in any layout
     const shown = hintShown();
     // lit, like Sort, while a tap on it is showing the hints for this turn
-    $('#focusBtn').classList.toggle('peek', shown && ui.peek === true);
-    const hint = () => { if (shown) RL.hints(); };
+    const hb = $('#hintBtn');
+    hb.classList.toggle('on', shown && ui.peek === true);
+    hb.setAttribute('aria-pressed', String(shown && ui.peek === true));
+    const hint = () => { if (shown && g && g.mode !== 'american') RL.hints(); };
     if (!on) return hint();
     const layout = LAYOUTS.some(([k]) => k === settings.focusLayout) ? settings.focusLayout : 'split';
     if (hud) { renderHud(g, layout); return hint(); }
@@ -55,10 +57,10 @@ export function createFocus(d) {
     hint();
   }
 
-  // Discard hints on your tiles: the setting, or a tap on ◎ showing them until your next discard (ui.peek).
+  // Discard hints on your tiles (riichi: the discard numbers; American: tile strength): the setting, or a tap on the hint button showing them until your next discard (ui.peek).
   function hintShown() {
     const g = d.game();
-    if (!g || !g.h || g.mode === 'american') return false;
+    if (!g || !g.h) return false;
     if (ui.peek !== null && ui.peek !== undefined) return ui.peek;
     const on = !!settings.focus;
     return settings.discardHint === 'always' || (on && settings.discardHint === 'focus');
@@ -106,18 +108,16 @@ export function createFocus(d) {
     fill($('.fx-body', R), rtab, g, layout);
   }
 
-  // The last discard, big, with who threw it: the tile you'd be calling.
+  // The last discard, big, with who threw it: the tile you'd be calling. (The tiles left in
+  // the wall are in the top bar, so this row leaves them out and makes room for the table buttons.)
   function renderLast(live, g) { morph(live, (box) => fillLast(box, g)); }
   function fillLast(box, g) {
     const s = ui.lastDiscard;
     const H = g.h;
-    if (s === null || s === undefined || !H.players[s].discards.length) {
-      box.appendChild(el('span', 'fx-wall', `${H.wall.length} in the wall`));
-      return;
-    }
+    if (s === null || s === undefined || !H.players[s].discards.length) return;
     const x = H.players[s].discards[H.players[s].discards.length - 1];
     const info = d.info();
-    box.appendChild(el('span', 'fx-from', `${ui.react ? '<b>Call?</b> ' : ''}${d.seats()[s].name} discarded<small>${H.wall.length} in the wall</small>`));
+    box.appendChild(el('span', 'fx-from', ui.react ? `<b>Call?</b><small>${d.seats()[s].name}</small>` : `${d.seats()[s].name}<small>discarded</small>`));
     box.appendChild(info.tile(x.id, { cls: 'fx-big' }));
   }
 
