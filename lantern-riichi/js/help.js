@@ -291,7 +291,8 @@ export function createHelp(d) {
     <h3>Coins and stakes</h3>
     <p>You start with ${fmt(d.W.START_COINS)} coins. Every table except the Friendly one has a buy-in. When the game ends, you get the buy-in back plus your final result times the table’s rate, but never less than zero.</p>
     <p>If you run out of coins, the bank lends you ${fmt(L.amount)} at a time, and you pay back ${fmt(Math.round(L.amount * (1 + L.interest)))}. Half of whatever you win goes to the bank until the loan is paid off. You can spend coins in the shop on tile backs, table felt, tile faces and avatars.</p>
-    <p>In a <b>tournament</b>, the four buy-ins make one prize pot that pays by where you finish instead of by points. Tap the <b>i</b> beside Tournament on the main menu to see what each table pays.</p>`;
+    <p>In a <b>tournament</b>, the four buy-ins make one prize pot that pays by where you finish instead of by points. Tap the <b>i</b> beside Tournament on the main menu to see what each table pays.</p>
+    <p>An <b>endless</b> game has no last hand. You choose how many coins to bring, up to everything in your wallet, and they become your starting points at the table’s rate. The bots start on zero and can go below it. Play goes on until you run out of points, or until you press <b>Cash out</b> after a hand, which turns your points back into coins at the same rate. If you leave an endless game and start a new one from the menu, the old one is cashed out first.</p>`;
   }
   const botsHtml = (list, key) => `<h3>The bots</h3>${rows(list.map((p) => [`<span class="help-av">${p.emoji}</span>`, `<b>${p.name}</b><small>${p[key]}</small>`]))}`;
 

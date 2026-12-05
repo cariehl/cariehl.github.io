@@ -137,6 +137,16 @@ h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; letter-sp
 .wallet-txt small { color: var(--muted); font-size: 12px; }
 .wallet-txt small.neg { color: var(--bad); }
 .seg.stakes { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#lengthSeg { grid-template-columns: repeat(3, 1fr); }
+#stakeSeg.endless { grid-template-columns: repeat(3, 1fr); }
+.bring { margin-top: 10px; padding: 10px 12px 6px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255, 255, 255, 0.03); }
+.bring[hidden], .menu-toggle[hidden] { display: none; }
+.bring-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.bring-top small { color: var(--muted); font-size: 12px; }
+.bring-amt { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.bring-amt input { width: 7.5em; padding: 6px 8px; font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; color: inherit; background: rgba(0, 0, 0, 0.25); border: 1px solid var(--line); border-radius: 8px; }
+.bring-amt input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.bring input[type=range] { width: 100%; margin: 8px 0 4px; accent-color: var(--accent); }
 .seg.stakes button { padding: 7px 2px; font-size: 14px; }
 .seg.stakes small { font-variant-numeric: tabular-nums; }
 .seg button.short { opacity: 0.55; }

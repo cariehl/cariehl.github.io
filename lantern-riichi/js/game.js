@@ -40,18 +40,24 @@ export function roundName(round) {
 const meldRecord = (m) => ({ kind: m.kind, tiles: m.tiles.slice(), called: m.called, added: m.added, rel: m.rel });
 
 export class Game {
-  constructor({ agents, length = 'south', seed = Date.now(), hooks = {}, resume = null }) {
+  // length 'endless': hands go on, wind after wind, until seat 0 has no points left or the
+  // player cashes out (set cashOut, and the game ends after the current hand). Everyone starts
+  // on startScores (the opponents usually on 0, free to go below it); no uma, no busting.
+  constructor({ agents, length = 'south', seed = Date.now(), hooks = {}, resume = null, startScores = null }) {
     this.agents = agents;
     this.hooks = hooks;
-    this.length = length;
-    this.lastRound = length === 'east' ? 3 : 7;
+    this.length = length = resume ? resume.length : length;
+    this.endless = length === 'endless';
+    this.lastRound = this.endless ? Infinity : length === 'east' ? 3 : 7;
+    this.cashOut = false;
     if (resume) {
       Object.assign(this, structuredClone(resume));
       this.rng = mulberry32(resume.rngState);
     } else {
       this.rng = mulberry32(seed);
       this.seed = seed;
-      this.scores = [RULES.startPoints, RULES.startPoints, RULES.startPoints, RULES.startPoints];
+      this.scores = startScores ? startScores.slice() : [RULES.startPoints, RULES.startPoints, RULES.startPoints, RULES.startPoints];
+      this.startScores = this.scores.slice();
       this.round = 0;
       this.honba = 0;
       this.sticks = 0;
@@ -66,8 +72,8 @@ export class Game {
 
   // What a save needs to restart the current hand from its beginning.
   snapshot() {
-    const { seed, scores, round, honba, sticks, firstDealer, dealer, log, handNo, length } = this;
-    return structuredClone({ seed, scores, round, honba, sticks, firstDealer, dealer, log, handNo, length, rngState: this.rng.state() });
+    const { seed, scores, startScores, round, honba, sticks, firstDealer, dealer, log, handNo, length } = this;
+    return structuredClone({ seed, scores, startScores, round, honba, sticks, firstDealer, dealer, log, handNo, length, rngState: this.rng.state() });
   }
 
   async emit(type, data = {}) {
@@ -272,7 +278,9 @@ export class Game {
       if (afterCall) forbidden = this.h.kuikae || new Set();
       opts.discards = p.hand.filter((id) => !forbidden.has(typeOf(id)));
       const closed = p.melds.every((m) => m.kind === 'ankan');
-      if (closed && drawn !== null && this.scores[seat] >= 1000 && H.wall.length >= 4) {
+      // in endless games the opponents' points can go below zero, so only you need the 1,000
+      const canPay = this.scores[seat] >= 1000 || (this.endless && seat !== 0);
+      if (closed && drawn !== null && canPay && H.wall.length >= 4) {
         const seen = new Set();
         for (const id of p.hand) {
           const t = typeOf(id);
@@ -592,7 +600,8 @@ export class Game {
 
     // does the game end?
     let end = false;
-    if (this.scores.some((s) => s < 0)) end = true;
+    if (this.endless) end = this.scores[0] <= 0;
+    else if (this.scores.some((s) => s < 0)) end = true;
     else if (round > this.lastRound + 4) end = true; // the extra round is over too
     else if (round > this.lastRound) {
       if (Math.max(...this.scores) >= RULES.returnPoints) end = true;
@@ -604,19 +613,22 @@ export class Game {
     record.last = end;
     await this.emit('handEnd', record);
     Object.assign(this, { honba, dealer, round });
-    if (end) await this.endGame();
+    if (end || (this.endless && this.cashOut)) await this.endGame();
   }
 
   async endGame() {
     const order = this.ranking();
-    if (this.sticks) { this.scores[order[0]] += this.sticks * 1000; this.sticks = 0; }
+    // endless: riichi sticks still on the table stay there; points are what each seat won or lost
+    if (this.sticks && !this.endless) { this.scores[order[0]] += this.sticks * 1000; this.sticks = 0; }
+    const start = this.startScores || [RULES.startPoints, RULES.startPoints, RULES.startPoints, RULES.startPoints];
     const final = [0, 1, 2, 3].map((s) => {
       const place = order.indexOf(s);
-      const pts = (this.scores[s] - RULES.returnPoints) / 1000 + RULES.uma[place] + (place === 0 ? RULES.oka : 0);
+      const pts = this.endless ? (this.scores[s] - start[s]) / 1000
+        : (this.scores[s] - RULES.returnPoints) / 1000 + RULES.uma[place] + (place === 0 ? RULES.oka : 0);
       return { seat: s, score: this.scores[s], place: place + 1, points: Math.round(pts * 10) / 10 };
     });
     this.over = true;
-    this.result = { final, order, log: this.log, length: this.length, firstDealer: this.firstDealer };
+    this.result = { final, order, log: this.log, length: this.length, firstDealer: this.firstDealer, ...(this.endless ? { endless: true, cashedOut: this.scores[0] > 0 } : {}) };
     await this.emit('gameEnd', this.result);
   }
 }

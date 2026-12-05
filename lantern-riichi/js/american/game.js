@@ -24,12 +24,16 @@ const DIRS = { 1: 'right', 2: 'across', 3: 'left' };
 const exposureRecord = (e) => ({ t: e.t, n: e.n, tiles: e.tiles.slice(), called: e.called, from: e.from });
 
 export class AmericanGame {
-  constructor({ agents, length = 'south', seed = Date.now(), hooks = {}, resume = null, cardId }) {
+  // length 'endless': hands go on until seat 0's score is 0 or less, or the player cashes out
+  // (set cashOut; the game ends after the current hand). Seats start on startScores.
+  constructor({ agents, length = 'south', seed = Date.now(), hooks = {}, resume = null, cardId, startScores = null }) {
     this.mode = 'american';
     this.agents = agents;
     this.hooks = hooks;
-    this.length = length;
-    this.totalHands = AM_RULES.hands[length] || 8;
+    this.length = length = resume ? resume.length : length;
+    this.endless = length === 'endless';
+    this.totalHands = this.endless ? Infinity : AM_RULES.hands[length] || 8;
+    this.cashOut = false;
     if (resume) {
       Object.assign(this, structuredClone(resume));
       this.rng = mulberry32(resume.rngState);
@@ -37,7 +41,8 @@ export class AmericanGame {
       this.rng = mulberry32(seed);
       this.seed = seed;
       this.cardId = cardById(cardId).id;
-      this.scores = [0, 0, 0, 0];
+      this.scores = startScores ? startScores.slice() : [0, 0, 0, 0];
+      this.startScores = this.scores.slice();
       this.firstDealer = Math.floor(this.rng() * 4);
       this.handNo = 0;
       this.log = [];
@@ -49,8 +54,8 @@ export class AmericanGame {
   }
 
   snapshot() {
-    const { seed, cardId, scores, firstDealer, handNo, log, length } = this;
-    return structuredClone({ mode: 'american', seed, cardId, scores, firstDealer, handNo, log, length, rngState: this.rng.state() });
+    const { seed, cardId, scores, startScores, firstDealer, handNo, log, length } = this;
+    return structuredClone({ mode: 'american', seed, cardId, scores, startScores, firstDealer, handNo, log, length, rngState: this.rng.state() });
   }
 
   async emit(type, data = {}) {
@@ -59,7 +64,7 @@ export class AmericanGame {
 
   get dealer() { return (this.firstDealer + this.handNo) % 4; }
   seatWind(seat) { return (seat - this.dealer + 4) % 4; }
-  handName() { return `Hand ${this.handNo + 1} of ${this.totalHands}`; }
+  handName() { return this.endless ? `Hand ${this.handNo + 1}` : `Hand ${this.handNo + 1} of ${this.totalHands}`; }
 
   async run() {
     while (!this.over) await this.playHand();
@@ -307,16 +312,17 @@ export class AmericanGame {
     record.open = [0, 1, 2, 3].filter((s) => P[s].exposures.length);
     this.log.push(record);
     this.handNo++;
-    record.last = this.handNo >= this.totalHands;
+    record.last = this.endless ? this.scores[0] <= 0 : this.handNo >= this.totalHands;
     await this.emit('handEnd', record);
-    if (record.last) await this.endGame();
+    if (record.last || (this.endless && this.cashOut)) await this.endGame();
   }
 
   async endGame() {
     const order = this.ranking();
-    const final = [0, 1, 2, 3].map((s) => ({ seat: s, score: this.scores[s], place: order.indexOf(s) + 1, points: Math.round((this.scores[s] / AM_RULES.pointsPer) * 10) / 10 }));
+    const start = this.startScores || [0, 0, 0, 0];
+    const final = [0, 1, 2, 3].map((s) => ({ seat: s, score: this.scores[s], place: order.indexOf(s) + 1, points: Math.round(((this.scores[s] - start[s]) / AM_RULES.pointsPer) * 10) / 10 }));
     this.over = true;
-    this.result = { final, order, log: this.log, length: this.length, firstDealer: this.firstDealer, mode: 'american', cardId: this.cardId };
+    this.result = { final, order, log: this.log, length: this.length, firstDealer: this.firstDealer, mode: 'american', cardId: this.cardId, ...(this.endless ? { endless: true, cashedOut: this.scores[0] > 0 } : {}) };
     await this.emit('gameEnd', this.result);
   }
 }

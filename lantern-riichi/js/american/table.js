@@ -180,7 +180,7 @@ export function createAmericanTable(d) {
     if (!g || !g.h) return;
     const H = g.h, seats = d.seats();
     // each part is built afresh and morphed onto the page (js/morph.js): only what changed is touched
-    setText($('#roundName'), `Hand ${g.handNo + 1}/${g.totalHands}`);
+    setText($('#roundName'), g.endless ? `Hand ${g.handNo + 1}` : `Hand ${g.handNo + 1}/${g.totalHands}`);
     setText($('#roundSub'), H.charleston ? `${STAGE_NAME[H.charleston.stage]}` : H.phase === 'charleston' ? 'Charleston' : `${seats[g.dealer].name} dealt`);
     setText($('#wallLeft'), H.wall.length);
     setText($('#centerRound'), H.charleston ? `Pass ${DIR_NAME[H.charleston.dir]}` : H.phase === 'charleston' ? 'Charleston' : `Hand ${g.handNo + 1}`);
@@ -646,6 +646,7 @@ export function createAmericanTable(d) {
       }
       card.appendChild(d.deltasEl(rec.deltas, rec.scores));
       const btns = el('div', 'sheet-btns');
+      d.addCashOut(btns, rec, done); // endless games
       btns.appendChild(btn(rec.last ? 'See results' : 'Next hand', 'big', () => done()));
       card.appendChild(btns);
     });

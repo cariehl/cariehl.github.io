@@ -248,10 +248,16 @@ const oppKey = () => (isAm() ? 'amOpponents' : 'opponents');
 const myOpps = () => settings[oppKey()];
 const cast = () => (isAm() ? AM_PERSONAS : PERSONAS);
 
+// Endless games (js/wallet.js): a point is 1,000 table points in riichi, AM_RULES.pointsPer in American.
+const PER_POINT = (american) => (american ? AM_RULES.pointsPer : 1000);
+const cashValue = (g) => W.cashOutValue(g.stake, g.scores[0] / PER_POINT(g.mode === 'american'));
+
 function renderMenu() {
   const am = isAm();
+  const endless = settings.length === 'endless';
+  if (endless && !W.stakeById(settings.stake).rate) settings.stake = 'low'; // no friendly endless table
   for (const b of document.querySelectorAll('#modeSeg button')) b.classList.toggle('on', b.dataset.v === settings.mode);
-  const lens = am ? [['Short game', '4 hands'], ['Long game', '8 hands']] : [['East round', '4+ hands'], ['Half game', 'East + South']];
+  const lens = (am ? [['Short game', '4 hands'], ['Long game', '8 hands']] : [['East round', '4+ hands'], ['Half game', 'East + South']]).concat([['Endless', 'No hand limit']]);
   document.querySelectorAll('#lengthSeg button').forEach((b, i) => { $('.len-name', b).textContent = lens[i][0]; $('.len-sub', b).textContent = lens[i][1]; });
   $('#cardBtn').hidden = !am;
   // one chip per seat; tapping a seat picks who sits there (the same bot may fill several)
@@ -267,28 +273,48 @@ function renderMenu() {
   }
   for (const b of document.querySelectorAll('#lengthSeg button')) b.classList.toggle('on', b.dataset.v === settings.length);
   $('#tourneyChk').checked = !!settings.tournament;
+  $('#tourneyRow').hidden = endless; // tournaments have a fixed length
   $('#continueBtn').hidden = !readJSON(SAVE_KEY);
   const stakeBox = $('#stakeSeg');
   stakeBox.innerHTML = '';
+  stakeBox.classList.toggle('endless', endless);
   for (const st of W.STAKES) {
-    const b = el('button', st.id === settings.stake ? 'on' : '', `${st.name.replace(' stakes', '')}<small>${st.buyIn ? coins(st.buyIn) : 'Free'}</small>`);
-    if (!W.canAfford(wallet, st)) b.classList.add('short');
+    if (endless && !st.rate) continue;
+    const b = el('button', st.id === settings.stake ? 'on' : '', `${st.name.replace(' stakes', '')}<small>${endless ? `${coins(st.rate)} / point` : st.buyIn ? coins(st.buyIn) : 'Free'}</small>`);
+    if (endless ? !W.canEndless(wallet, st) : !W.canAfford(wallet, st)) b.classList.add('short');
     b.onclick = () => { settings.stake = st.id; saveSettings(); renderMenu(); };
     stakeBox.appendChild(b);
   }
   const stake = W.stakeById(settings.stake);
-  $('#stakeNote').textContent = !stake.buyIn ? 'No coins are at stake in a friendly game.'
-    : settings.tournament ? `It costs ${coins(stake.buyIn)} to enter, and the winner gets ${coins(W.tournamentPrizes(stake)[0])}.`
-      : `It costs ${coins(stake.buyIn)} to sit down, and every point is worth ${coins(stake.rate)}.`;
-  const ok = myOpps().length === 3 && W.canAfford(wallet, stake);
+  $('#stakeNote').textContent = endless ? `Every point is worth ${coins(stake.rate)}, and you need to bring at least ${coins(W.endlessMin(stake))}.`
+    : !stake.buyIn ? 'No coins are at stake in a friendly game.'
+      : settings.tournament ? `It costs ${coins(stake.buyIn)} to enter, and the winner gets ${coins(W.tournamentPrizes(stake)[0])}.`
+        : `It costs ${coins(stake.buyIn)} to sit down, and every point is worth ${coins(stake.rate)}.`;
+  // endless: how many coins to bring, in whole points, up to everything in your wallet
+  const canSit = endless ? W.canEndless(wallet, stake) : W.canAfford(wallet, stake);
+  $('#bringRow').hidden = !endless || !canSit;
+  if (endless && canSit) {
+    settings.bring = W.clampBring(wallet, stake, settings.bring ?? stake.buyIn);
+    const r = $('#bringRange');
+    r.min = W.endlessMin(stake);
+    r.max = Math.floor(wallet.coins / stake.rate) * stake.rate;
+    r.step = stake.rate;
+    r.value = settings.bring;
+    const pts = settings.bring / stake.rate;
+    const box = $('#bringInput');
+    box.min = r.min; box.max = r.max; box.step = stake.rate;
+    if (document.activeElement !== box) box.value = settings.bring;
+    $('#bringPts').textContent = `That’s ${fmt(pts)} ${pts === 1 ? 'point' : 'points'}, so you start on ${fmt(pts * PER_POINT(am))}.`;
+  }
+  const ok = myOpps().length === 3 && canSit;
   $('#startBtn').disabled = !ok;
   $('#startBtn').style.opacity = ok ? 1 : 0.5;
-  $('#startBtn').innerHTML = myOpps().length !== 3 ? 'Pick three opponents' : `Sit down<small>${stake.buyIn ? `Buy in ${coins(stake.buyIn)}` : 'Friendly game'}</small>`;
+  $('#startBtn').innerHTML = myOpps().length !== 3 ? 'Pick three opponents' : `Sit down<small>${endless ? `Bring ${coins(settings.bring)}` : stake.buyIn ? `Buy in ${coins(stake.buyIn)}` : 'Friendly game'}</small>`;
   $('#walletCoins').textContent = coins(wallet.coins);
   $('#walletDebt').textContent = wallet.debt ? `You owe: ${coins(wallet.debt)}` : 'No debt';
   $('#walletDebt').classList.toggle('neg', wallet.debt > 0);
-  $('#shortNote').hidden = W.canAfford(wallet, stake);
-  $('#shortNote').textContent = W.canBorrow(wallet) ? `You need ${coins(stake.buyIn - wallet.coins)} more for this table. Visit the bank for a loan, or pick a smaller table.` : 'The bank won\'t lend you more. Pick a smaller table, play a friendly game, or visit the bank.';
+  $('#shortNote').hidden = canSit;
+  $('#shortNote').textContent = endless ? `You need at least ${coins(W.endlessMin(stake))} for this table. Visit the bank for a loan, or pick a smaller table.` : W.canBorrow(wallet) ? `You need ${coins(stake.buyIn - wallet.coins)} more for this table. Visit the bank for a loan, or pick a smaller table.` : 'The bank won\'t lend you more. Pick a smaller table, play a friendly game, or visit the bank.';
   const av = myAvatar();
   $('#playerName').textContent = myName();
   $('#walletAv').textContent = av.emoji;
@@ -471,6 +497,12 @@ function cardEditor(card) {
 }
 for (const b of document.querySelectorAll('#lengthSeg button')) b.onclick = () => { settings.length = b.dataset.v; saveSettings(); renderMenu(); };
 $('#tourneyChk').onchange = (e) => { settings.tournament = e.target.checked; saveSettings(); renderMenu(); };
+$('#bringRange').oninput = (e) => { settings.bring = +e.target.value; renderMenu(); };
+$('#bringRange').onchange = () => saveSettings();
+// typing an amount: the slider follows as you type; on leaving the box it snaps to whole points in range
+$('#bringInput').oninput = (e) => { const v = +e.target.value; if (v > 0) { settings.bring = v; renderMenu(); } };
+$('#bringInput').onchange = (e) => { settings.bring = +e.target.value || 0; e.target.blur(); renderMenu(); saveSettings(); };
+$('#bringInput').onkeydown = (e) => { if (e.key === 'Enter') e.target.blur(); };
 $('#startBtn').onclick = async () => {
   if (myOpps().length !== 3) return;
   if (!await confirmOverwrite()) return;
@@ -478,13 +510,36 @@ $('#startBtn').onclick = async () => {
 };
 
 // A new game takes the place of the saved one, and the saved game's buy-in is lost: ask first.
-function confirmOverwrite() {
+// A saved endless game is cashed out instead, for the points you had when its hand began.
+async function confirmOverwrite() {
   const save = readJSON(SAVE_KEY);
-  if (!save) return Promise.resolve(true);
+  if (!save) return true;
+  if (save.state && save.state.length === 'endless') {
+    const value = W.cashOutValue(W.stakeById(save.stake), save.state.scores[0] / PER_POINT(save.state.mode === 'american'));
+    const ok = await ask({ title: 'Cash out your endless game?', body: `You have an endless game in progress. Starting a new game will <b>cash it out</b> for ${coins(value)}.`, ok: `Cash out ${coins(value)}`, cancel: 'Go back' });
+    if (ok) cashOutSave(save);
+    return ok;
+  }
   const buyIn = W.stakeById(save.stake || 'free').buyIn;
   return ask(buyIn
     ? { title: 'Warning!', body: `You have a game in progress. Starting a new game will <b>cancel</b> your in-progress game, and you will lose your buy-in of ${coins(buyIn)}.`, ok: `Forfeit ${coins(buyIn)}`, cancel: 'Go back', danger: true }
     : { title: 'Warning!', body: 'You have a game in progress. Starting a new game will <b>cancel</b> it.', ok: 'Start new game', cancel: 'Go back', danger: true });
+}
+// End a saved endless game: pay out its points and keep it in your history.
+function cashOutSave(save) {
+  const st = save.state, am = st.mode === 'american', per = PER_POINT(am);
+  const money = W.settleEndless(wallet, W.stakeById(save.stake), save.bring || 0, st.scores[0] / per);
+  saveWallet();
+  const start = st.startScores || [0, 0, 0, 0];
+  const order = [0, 1, 2, 3].sort((a, b) => st.scores[b] - st.scores[a] || a - b);
+  const final = [0, 1, 2, 3].map((s) => ({ seat: s, score: st.scores[s], place: order.indexOf(s) + 1, points: Math.round(((st.scores[s] - start[s]) / per) * 10) / 10 }));
+  const av = myAvatar();
+  const seatList = [{ name: 'You', tag: myName(), emoji: av.emoji, color: av.color, persona: null, style: 'You' }]
+    .concat(save.opponents.map(personaById).map((p) => ({ name: p.name, emoji: p.emoji, color: p.color, persona: p.id, style: p.style })));
+  const rec = makeRecord({ mode: am ? 'american' : 'riichi', cardId: st.cardId, length: 'endless', result: { final, log: st.log, firstDealer: st.firstDealer } }, seatList, save.replays);
+  rec.money = money;
+  addGame(rec);
+  try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
 }
 $('#continueBtn').onclick = () => { const s = readJSON(SAVE_KEY); if (s) startGame(s); };
 $('#historyBtn').onclick = () => { histMode = settings.mode; renderHistory(); show('history'); };
@@ -745,6 +800,7 @@ const AM = createAmericanTable({
   hintShown: () => FOCUS.hintShown(),
   updateMatches: () => updateMatches(),
   deltasEl: (dl, sc) => deltasEl(dl, sc),
+  addCashOut: (btns, rec, done) => addCashOut(btns, rec, done),
   helperPersona: () => personaById('kuma'),
   pauseFor: () => pauseFor(),
 });
@@ -835,10 +891,16 @@ async function startGame(save) {
   const opp = save ? save.opponents : myOpps().slice();
   const personas = opp.map(personaById);
   const stake = W.stakeById(save ? save.stake || 'free' : settings.stake);
+  const american = save ? save.state.mode === 'american' : isAm();
+  const length = save ? save.state.length : settings.length;
+  const endless = length === 'endless';
+  // endless: the coins you bring become your starting points; the opponents start on 0
+  const bring = save ? save.bring || 0 : endless ? W.clampBring(wallet, stake, settings.bring ?? stake.buyIn) : 0;
   if (!save) {
-    if (!W.payBuyIn(wallet, stake)) { renderMenu(); return; }
+    if (endless ? !W.canEndless(wallet, stake) || !W.payIn(wallet, bring) : !W.payBuyIn(wallet, stake)) { renderMenu(); return; }
     saveWallet();
   }
+  const startScores = endless && !save ? [(bring / stake.rate) * PER_POINT(american), 0, 0, 0] : null;
   const av = myAvatar();
   // seat 0 is "You" in the game's own messages; tag is the name on your card at the table
   seats = [{ name: 'You', tag: myName(), emoji: av.emoji, color: av.color, persona: null, style: 'You' }].concat(
@@ -849,20 +911,19 @@ async function startGame(save) {
       return { name: dup ? `${p.name} ${nth}` : p.name, emoji: p.emoji, color: p.color, persona: p.id, style: p.style };
     }),
   );
-  const american = save ? save.state.mode === 'american' : isAm();
-  const length = save ? save.state.length : settings.length;
   const seed = (Math.random() * 2 ** 31) | 0;
   const resume = save ? save.state : null;
   if (american) {
     const agents = [AM.human, ...personas.map(AM.botAgent)];
-    game = new AmericanGame({ agents, length, seed, hooks: { event: onEvent }, resume, cardId: settings.amCard });
+    game = new AmericanGame({ agents, length, seed, hooks: { event: onEvent }, resume, cardId: settings.amCard, startScores });
   } else {
     const agents = [human, ...personas.map(botAgent)];
-    game = new Game({ agents, length, seed, hooks: { event: onEvent }, resume });
+    game = new Game({ agents, length, seed, hooks: { event: onEvent }, resume, startScores });
   }
   game.opponents = opp;
   game.stake = stake;
-  game.tournament = save ? !!save.tournament : !!settings.tournament;
+  game.tournament = !endless && (save ? !!save.tournament : !!settings.tournament);
+  game.bring = bring;
   game.recorder = createRecorder(save && save.replays ? save.replays : []);
   Object.assign(ui, { turn: null, react: null, selected: null, riichiMode: false, reveal: false, pass: null, vote: null, courtesy: null, swapPick: false, fresh: null, amPin: null, lastDiscard: null });
   FOCUS.reset();
@@ -887,7 +948,7 @@ async function onEvent(type, d, g) {
   g.recorder.event(type, d, g);
   logEvent(type, d, g);
   if (g.mode === 'american') {
-    if (type === 'handStart') writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id, tournament: g.tournament, replays: g.recorder.replays });
+    if (type === 'handStart') writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id, tournament: g.tournament, bring: g.bring, replays: g.recorder.replays });
     if (type === 'gameEnd') await finishGame(d, g);
     else await AM.onEvent(type, d, g);
     if (g !== game) throw new Quit();
@@ -897,7 +958,7 @@ async function onEvent(type, d, g) {
     case 'handStart':
       ui.reveal = false;
       ui.lastDiscard = null;
-      writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id, tournament: g.tournament, replays: g.recorder.replays });
+      writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id, tournament: g.tournament, bring: g.bring, replays: g.recorder.replays });
       render();
       await callout(`${roundName(g.round)}${g.honba ? ` · ${g.honba} honba` : ''}`, null, 1000);
       break;
@@ -942,7 +1003,8 @@ async function finishGame(d, g) {
   try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
   const me = d.final.find((f) => f.seat === 0);
   // tournaments pay by place, plus a bonus for each point above par (js/wallet.js)
-  const money = g.tournament
+  const money = g.endless ? W.settleEndless(wallet, g.stake, g.bring, g.scores[0] / PER_POINT(g.mode === 'american'))
+    : g.tournament
     ? W.settleTournament(wallet, g.stake, d.final, 0, g.mode === 'american' ? me.points : (me.score - RULES.returnPoints) / 1000)
     : W.settleGame(wallet, g.stake, me.points);
   saveWallet();
@@ -1437,23 +1499,32 @@ function handSheet(rec, g) {
     if (rec.kind !== 'ron' && rec.kind !== 'tsumo' && rec.indicators) card.appendChild(indicatorsEl(rec));
     card.appendChild(deltasEl(rec.deltas, rec.scores));
     const btns = el('div', 'sheet-btns');
+    addCashOut(btns, rec, done);
     btns.appendChild(btn(rec.last ? 'See results' : 'Next hand', 'big', () => done()));
     card.appendChild(btns);
   });
 }
 
+// Endless games: a Cash out button beside Next hand. The game ends once this sheet closes.
+function addCashOut(btns, rec, done) {
+  const g = game;
+  if (!g || !g.endless || rec.last) return;
+  btns.appendChild(btn(`Cash out ${coins(cashValue(g))}`, 'ghost', () => { g.cashOut = true; done(); }));
+}
+
 function endSheet(res, g, money) {
   return openSheet((card, done) => {
     const me = res.final.find((f) => f.seat === 0);
-    card.appendChild(el('h2', '', ['First place!', 'Second place', 'Third place', 'Fourth place'][me.place - 1]));
+    card.appendChild(el('h2', '', res.endless ? (res.cashedOut ? 'Cashed out' : 'Out of points') : ['First place!', 'Second place', 'Third place', 'Fourth place'][me.place - 1]));
     card.appendChild(el('p', 'sub', `${gameDescription(g)} It lasted ${res.log.length === 1 ? '1 hand' : `${res.log.length} hands`} and is saved in your history.`));
     card.appendChild(standingsTable(res.final, seats, g.mode === 'american'));
     if (money && money.buyIn) {
       const m = el('div', 'money');
-      const paid = money.tournament
+      let paid = money.tournament
         ? `<div><small>Prize</small><b>${coins(money.payout)}</b>${money.bonus ? `<span class="bonus">including a ${coins(money.bonus)} bonus</span>` : ''}</div>`
         : `<div><small>Payout</small><b>${coins(money.payout)}</b></div>`;
-      m.innerHTML = `<div><small>${money.tournament ? 'Entry' : 'Buy-in'}</small><b>${coins(money.buyIn)}</b></div>${paid}<div><small>Profit</small><b class="${money.profit > 0 ? 'pos' : money.profit < 0 ? 'neg' : ''}">${signed(money.profit)}</b></div><div><small>Wallet</small><b>${coins(wallet.coins)}</b></div>`;
+      if (money.endless) paid = `<div><small>Cashed out</small><b>${coins(money.payout)}</b></div>`;
+      m.innerHTML = `<div><small>${money.endless ? 'Brought' : money.tournament ? 'Entry' : 'Buy-in'}</small><b>${coins(money.buyIn)}</b></div>${paid}<div><small>Profit</small><b class="${money.profit > 0 ? 'pos' : money.profit < 0 ? 'neg' : ''}">${signed(money.profit)}</b></div><div><small>Wallet</small><b>${coins(wallet.coins)}</b></div>`;
       card.appendChild(m);
       if (money.repaid) card.appendChild(el('p', 'sub', `${coins(money.repaid)} went to the bank. You still owe ${coins(wallet.debt)}.`));
       else if (wallet.debt) card.appendChild(el('p', 'sub', `You owe the bank ${coins(wallet.debt)}.`));
@@ -1470,8 +1541,9 @@ function endSheet(res, g, money) {
       settings.mode = g.mode === 'american' ? 'american' : 'riichi';
       settings.stake = g.stake.id;
       settings.tournament = !!g.tournament;
+      if (g.endless) settings.bring = g.bring;
       saveSettings();
-      if (W.canAfford(wallet, g.stake)) startGame(null);
+      if (g.endless ? W.canEndless(wallet, g.stake) : W.canAfford(wallet, g.stake)) startGame(null);
       else { renderMenu(); show('menu'); }
     }));
     card.appendChild(btns);
@@ -1480,7 +1552,8 @@ function endSheet(res, g, money) {
 
 // "This was a tournament half game." for the end-of-game sheet.
 function gameDescription(g) {
-  const kind = g.mode === 'american' ? `${g.length === 'east' ? 'short' : 'long'} American game` : g.length === 'east' ? 'East-round game' : 'half game';
+  const kind = g.length === 'endless' ? (g.mode === 'american' ? 'endless American game' : 'endless game')
+    : g.mode === 'american' ? `${g.length === 'east' ? 'short' : 'long'} American game` : g.length === 'east' ? 'East-round game' : 'half game';
   const what = (g.tournament ? 'tournament ' : '') + kind;
   return `This was ${/^[aeiouAEIOU]/.test(what) ? 'an' : 'a'} ${what}.`;
 }
@@ -1490,6 +1563,7 @@ const andList = (xs, word = 'and') => (xs.length < 2 ? xs.join('') : `${xs.slice
 
 function lengthName(mode, length, tournament = false) {
   const t = tournament ? ' · tournament' : '';
+  if (length === 'endless') return mode === 'american' ? 'American · endless' : 'Endless';
   if (mode === 'american') return `American · ${length === 'east' ? 'short' : 'long'} game${t}`;
   return (length === 'east' ? 'East round' : 'Half game') + t;
 }
@@ -1835,7 +1909,7 @@ function gameRow(g) {
   const when = d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const money = g.money && g.money.buyIn ? `<span class="${g.money.profit >= 0 ? 'pos' : 'neg'}">🪙 ${signed(g.money.profit)}</span>` : '<span class="meta">friendly</span>';
   head.innerHTML = `<span class="medal p${me.place}">${me.place}</span>` +
-    `<span class="gr-mid"><b>${g.mode === 'american' ? (g.length === 'east' ? 'Short game' : 'Long game') : lengthName(g.mode, g.length)}</b><span class="meta">${g.tournament ? 'Tournament · ' : ''}${when}</span></span>` +
+    `<span class="gr-mid"><b>${g.mode === 'american' ? (g.length === 'endless' ? 'Endless' : g.length === 'east' ? 'Short game' : 'Long game') : lengthName(g.mode, g.length)}</b><span class="meta">${g.tournament ? 'Tournament · ' : ''}${when}</span></span>` +
     `<span class="opp">${opp}</span>` +
     `<span class="pts"><b class="${me.points >= 0 ? 'pos' : 'neg'}">${me.points > 0 ? '+' : ''}${me.points.toFixed(1)}</b>${money}</span>`;
   const star = el('button', 'star-btn' + (g.starred ? ' on' : ''), g.starred ? '★' : '☆');

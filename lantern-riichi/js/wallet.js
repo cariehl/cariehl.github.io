@@ -120,6 +120,28 @@ export function settleTournament(w, stake, final, seat, margin) {
   return credit(w, stake, prize + bonus, { tournament: true, prize, bonus });
 }
 
+// Endless games (length 'endless'): you bring any amount of coins, at least ENDLESS_MIN_POINTS
+// points' worth, and play at the table's rate per point until you cash out or run out. Cashing
+// out pays your points back at the same rate (rounded down).
+export const ENDLESS_MIN_POINTS = 10;
+export const endlessMin = (stake) => stake.rate * ENDLESS_MIN_POINTS;
+export const canEndless = (w, stake) => stake.rate > 0 && w.coins >= endlessMin(stake);
+// Bring is kept to whole points: a multiple of the rate, between the minimum and your coins.
+export function clampBring(w, stake, amount) {
+  const max = Math.floor(w.coins / stake.rate) * stake.rate;
+  const n = Math.floor((+amount || 0) / stake.rate) * stake.rate;
+  return Math.max(endlessMin(stake), Math.min(max, n));
+}
+export function payIn(w, amount) {
+  if (!(amount > 0) || w.coins < amount) return false;
+  w.coins -= amount;
+  return true;
+}
+export const cashOutValue = (stake, points) => Math.max(0, Math.floor(points * stake.rate));
+export function settleEndless(w, stake, brought, points) {
+  return credit(w, { ...stake, buyIn: brought }, cashOutValue(stake, points), { endless: true });
+}
+
 // Coins still on loan: the debt without its interest.
 export const onLoan = (w) => Math.ceil(w.debt / (1 + LOAN.interest));
 // The next loan: a full LOAN.amount, or whatever is left under the limit.
