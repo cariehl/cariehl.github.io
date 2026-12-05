@@ -1427,12 +1427,29 @@ function handSheet(rec, g) {
       const ready = rec.tenpai.map((s) => names[s]);
       card.appendChild(el('p', 'sub', rec.nagashi.length ? `${rec.nagashi.map((s) => names[s]).join(' and ')} discarded only terminals and honors.` : ready.length ? `${andList(ready)} ${ready.length === 1 && ready[0] !== 'You' ? 'was' : 'were'} ready.` : 'Nobody was ready.'));
       for (const h of rec.hands) {
-        card.appendChild(el('div', 'sub', `${names[h.seat]} ${h.seat === 0 ? 'were' : 'was'} waiting on ${orList(h.waits.map((t) => tileLongName(t)))}.`));
+        // "Kame was waiting on" followed by pictures of the winning tiles, then the hand itself
+        const line = el('div', 'res-waits');
+        line.appendChild(el('span', 'sub', `${names[h.seat]} ${h.seat === 0 ? 'were' : 'was'} waiting on`));
+        const tiles = el('span', 'tiles');
+        for (const t of h.waits) tiles.appendChild(typeTile(t, { dora: false }));
+        line.appendChild(tiles);
+        card.appendChild(line);
         card.appendChild(handRow(h.hand, h.melds));
       }
     } else {
       card.appendChild(el('h2', '', 'Abortive draw'));
-      card.appendChild(el('p', 'sub', rec.reason));
+      const c = rec.caller;
+      if (c) {
+        const you = c.seat === 0;
+        card.appendChild(el('p', 'sub', `${names[c.seat]} had nine different terminals and honors on ${you ? 'your' : 'their'} first draw, so ${you ? 'you' : 'they'} called off the hand.`));
+        // outline the terminals and honors, so the nine kinds are easy to count
+        const row = el('div', 'res-hand');
+        for (const id of c.hand.slice().sort((a, b) => a - b)) {
+          const t = typeOf(id);
+          row.appendChild(tileEl(id, { dora: false, cls: t >= 27 || t % 9 === 0 || t % 9 === 8 ? 'hl' : '' }));
+        }
+        card.appendChild(row);
+      } else card.appendChild(el('p', 'sub', rec.reason));
     }
     if (rec.kind !== 'ron' && rec.kind !== 'tsumo' && rec.indicators) card.appendChild(indicatorsEl(rec));
     card.appendChild(deltasEl(rec.deltas, rec.scores));
@@ -1485,9 +1502,8 @@ function gameDescription(g) {
   return `This was ${/^[aeiouAEIOU]/.test(what) ? 'an' : 'a'} ${what}.`;
 }
 
-// "A, B and C" / "A, B or C"
+// "A, B and C"
 const andList = (xs, word = 'and') => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${word} ${xs.at(-1)}`);
-const orList = (xs) => andList(xs, 'or');
 
 function lengthName(mode, length, tournament = false) {
   const t = tournament ? ' · tournament' : '';

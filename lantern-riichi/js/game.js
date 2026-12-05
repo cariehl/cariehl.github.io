@@ -143,7 +143,7 @@ export class Game {
       if (act.type === 'tsumo') {
         return this.settleWins([{ seat, from: null, tile: drawn, result: opts.tsumoResult }]);
       }
-      if (act.type === 'kyuushu') return this.abort('A player had nine different terminals and honors on their first draw.');
+      if (act.type === 'kyuushu') return this.abort('A player had nine different terminals and honors on their first draw.', seat);
       if (act.type === 'ankan' || act.type === 'kakan') {
         const robbed = await this.doKan(seat, act.type, act.t);
         if (robbed) return robbed;
@@ -562,8 +562,13 @@ export class Game {
     return this.finishHand(record, tenpai.includes(this.dealer), false);
   }
 
-  async abort(reason) {
+  // `seat` is the player who called the draw, when one did (nine terminals); their hand is kept for the summary.
+  async abort(reason, seat = null) {
     const record = { round: this.round, honba: this.honba, dealer: this.dealer, kind: 'abort', reason, deltas: [0, 0, 0, 0], scores: this.scores.slice() };
+    if (seat !== null) {
+      const p = this.h.players[seat];
+      record.caller = { seat, hand: p.hand.slice(), melds: p.melds.map(meldRecord) };
+    }
     return this.finishHand(record, true, false);
   }
 
