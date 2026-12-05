@@ -143,7 +143,7 @@ export class Game {
       if (act.type === 'tsumo') {
         return this.settleWins([{ seat, from: null, tile: drawn, result: opts.tsumoResult }]);
       }
-      if (act.type === 'kyuushu') return this.abort('Nine different terminals and honors');
+      if (act.type === 'kyuushu') return this.abort('A player had nine different terminals and honors on their first draw.');
       if (act.type === 'ankan' || act.type === 'kakan') {
         const robbed = await this.doKan(seat, act.type, act.t);
         if (robbed) return robbed;
@@ -175,7 +175,7 @@ export class Game {
 
       const res = await this.reactions(seat, tile, {});
       if (res.rons.length) {
-        if (res.rons.length === 3) return this.abort('Triple ron');
+        if (res.rons.length === 3) return this.abort('Three players called ron on the same tile.');
         return this.settleWins(res.rons);
       }
       if (declaring) {
@@ -186,12 +186,12 @@ export class Game {
         this.scores[seat] -= 1000;
         this.sticks++;
         await this.emit('riichi', { seat });
-        if (H.players.every((q) => q.riichi)) return this.abort('Four riichi');
+        if (H.players.every((q) => q.riichi)) return this.abort('All four players declared riichi.');
       }
       if (H.uninterrupted && H.discardsMade === 4 && !res.call && H.firstWinds.every((t) => isWind(t) && t === H.firstWinds[0])) {
-        return this.abort('Four of the same wind');
+        return this.abort('All four players discarded the same wind on their first turn.');
       }
-      if (H.kans === 4 && new Set(H.kanSeats).size > 1 && !res.call) return this.abort('Four kans');
+      if (H.kans === 4 && new Set(H.kanSeats).size > 1 && !res.call) return this.abort('Four kans were declared by more than one player.');
 
       if (res.call) {
         seat = res.call.seat;
@@ -450,7 +450,7 @@ export class Game {
     await this.emit('kan', { seat, kind, meld });
     const res = await this.reactions(seat, robTile, kind === 'ankan' ? { ankan: true } : { chankan: true });
     if (res.rons.length) {
-      if (res.rons.length === 3) return this.abort('Triple ron');
+      if (res.rons.length === 3) return this.abort('Three players called ron on the same tile.');
       return this.settleWins(res.rons);
     }
     if (kind === 'ankan') await this.revealDora(1);

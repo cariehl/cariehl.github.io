@@ -81,18 +81,18 @@ export function yakuPaths(g, p, hand, s) {
   const ready = (x) => Math.max(0, x);
   const out = [];
   out.push(closed
-    ? { name: 'Riichi', short: 'Riichi', han: 1, d: ready(s), why: s <= 0 ? 'Ready: declare riichi on your turn' : 'Any closed hand once it is ready' }
-    : { name: 'Riichi', short: 'Riichi', han: 1, d: null, why: 'Only with a closed hand' });
+    ? { name: 'Riichi', short: 'Riichi', han: 1, d: ready(s), why: s <= 0 ? 'You’re ready, so you can declare riichi on your turn.' : 'Any closed hand can declare riichi once it’s ready.' }
+    : { name: 'Riichi', short: 'Riichi', han: 1, d: null, why: 'You need a closed hand to declare riichi.' });
   const yao = hand.filter((id) => isYaochu(typeOf(id))).length;
   const meldYao = meldTypes.some(isYaochu);
-  out.push({ name: 'All Simples', short: 'Tanyao', han: 1, d: meldYao ? null : yao, why: meldYao ? 'A call holds a terminal or honor' : yao ? `Swap out ${yao} terminal and honor tile${yao === 1 ? '' : 's'}` : 'No terminals or honors', count: `${yao} 1/9/honor` });
+  out.push({ name: 'All Simples', short: 'Tanyao', han: 1, d: meldYao ? null : yao, why: meldYao ? 'One of your calls has a terminal or honor in it.' : yao ? `Swap out your ${yao === 1 ? 'one terminal or honor tile' : `${yao} terminal and honor tiles`}.` : 'You have no terminals or honors.', count: `${yao} 1/9/honor` });
   const seatW = 27 + g.seatWind(0), roundW = 27 + g.roundWind;
   for (const t of [...new Set([31, 32, 33, seatW, roundW])]) {
     const n = all[t];
     if (n < 2) continue;
     const both = t === seatW && t === roundW;
     const nm = HONOR_NAMES[t - 27] + (t >= 31 ? ' dragon' : '') + (both ? ' (seat+round)' : t === seatW ? ' (seat)' : t === roundW ? ' (round)' : '');
-    out.push({ name: nm, short: HONOR_NAMES[t - 27], han: both ? 2 : 1, d: n >= 3 ? 0 : 1, why: n >= 3 ? 'You have the triplet' : 'You have a pair: one more makes it', count: `${n} held` });
+    out.push({ name: nm, short: HONOR_NAMES[t - 27], han: both ? 2 : 1, d: n >= 3 ? 0 : 1, why: n >= 3 ? 'You have the triplet.' : 'You have a pair. One more makes the triplet.', count: `${n} held` });
   }
   let bestSuit = 0, bestOff = 99, bestOffFull = 99;
   for (let su = 0; su < 3; su++) {
@@ -107,19 +107,19 @@ export function yakuPaths(g, p, hand, s) {
   }
   const meldOff = meldTypes.some((t) => suitOf(t) !== bestSuit && suitOf(t) !== 3);
   const meldOffFull = meldTypes.some((t) => suitOf(t) !== bestSuit);
-  out.push({ name: `Half Flush (${SUITS[bestSuit]})`, short: `Honitsu ${SUITS[bestSuit][0].toLowerCase()}`, han: closed ? 3 : 2, d: meldOff ? null : bestOff, why: bestOff ? `${bestOff} tile${bestOff === 1 ? '' : 's'} outside ${SUITS[bestSuit]} and honors` : 'One suit plus honors', count: `${bestOff} off-suit` });
-  if (bestOffFull <= 6) out.push({ name: `Full Flush (${SUITS[bestSuit]})`, short: `Chinitsu ${SUITS[bestSuit][0].toLowerCase()}`, han: closed ? 6 : 5, d: meldOffFull ? null : bestOffFull, why: bestOffFull ? `${bestOffFull} tile${bestOffFull === 1 ? '' : 's'} outside ${SUITS[bestSuit]}` : `All ${SUITS[bestSuit]}`, count: `${bestOffFull} off-suit` });
+  out.push({ name: `Half Flush (${SUITS[bestSuit]})`, short: `Honitsu ${SUITS[bestSuit][0].toLowerCase()}`, han: closed ? 3 : 2, d: meldOff ? null : bestOff, why: bestOff ? `${bestOff === 1 ? '1 of your tiles isn’t' : `${bestOff} of your tiles aren’t`} ${SUITS[bestSuit]} or honors.` : 'Your hand is one suit plus honors.', count: `${bestOff} off-suit` });
+  if (bestOffFull <= 6) out.push({ name: `Full Flush (${SUITS[bestSuit]})`, short: `Chinitsu ${SUITS[bestSuit][0].toLowerCase()}`, han: closed ? 6 : 5, d: meldOffFull ? null : bestOffFull, why: bestOffFull ? `${bestOffFull === 1 ? '1 of your tiles isn’t' : `${bestOffFull} of your tiles aren’t`} ${SUITS[bestSuit]}.` : `Your hand is all ${SUITS[bestSuit]}.`, count: `${bestOffFull} off-suit` });
   if (!p.melds.length) {
     const sc = shantenChiitoi(c);
     let pairs = 0;
     for (let t = 0; t < 34; t++) if (c[t] >= 2) pairs++;
-    out.push({ name: 'Seven Pairs', short: 'Chiitoi', han: 2, d: ready(sc), why: `${pairs} pair${pairs === 1 ? '' : 's'} so far`, count: `${pairs} pairs` });
+    out.push({ name: 'Seven Pairs', short: 'Chiitoi', han: 2, d: ready(sc), why: `You have ${pairs === 1 ? '1 pair' : `${pairs} pairs`} so far.`, count: `${pairs} pairs` });
   }
   let trips = p.melds.filter((m) => m.kind !== 'chi').length, prs = 0;
   const openRun = p.melds.some((m) => m.kind === 'chi');
   for (let t = 0; t < 34; t++) { if (c[t] >= 3) trips++; else if (c[t] === 2) prs++; }
   const tt = 8 - 2 * trips - Math.min(prs, 5 - trips);
-  if (trips + prs >= 3) out.push({ name: 'All Triplets', short: 'Toitoi', han: 2, d: openRun ? null : ready(tt), why: openRun ? 'You called a run' : `${trips} triplet${trips === 1 ? '' : 's'}, ${prs} pair${prs === 1 ? '' : 's'}`, count: `${trips}T ${prs}P` });
+  if (trips + prs >= 3) out.push({ name: 'All Triplets', short: 'Toitoi', han: 2, d: openRun ? null : ready(tt), why: openRun ? 'You called a run, so this can’t count.' : `You have ${trips === 1 ? '1 triplet' : `${trips} triplets`} and ${prs === 1 ? '1 pair' : `${prs} pairs`}.`, count: `${trips}T ${prs}P` });
   return out.sort((a, b) => (a.d === null) - (b.d === null) || a.d - b.d);
 }
 
@@ -165,6 +165,9 @@ export function createRiichiLayouts(d) {
   // are quick enough to do on the spot. One result is kept, for the hand on screen.
   let worker = null, workerFailed = false, pendingKey = null;
   let cache = { key: null, res: null };
+  // While a new search runs, what's on screen stays up to HOLD ms (no "…" flash between turns).
+  const HOLD = 200;
+  let wait = { key: null, since: 0 };
   const view = { idx: 0, pin: null, hand: null, cut: null };
 
   function getWorker() {
@@ -201,7 +204,11 @@ export function createRiichiLayouts(d) {
       return { res: cache.res, loading: false };
     }
     if (pendingKey !== key) { pendingKey = key; w.postMessage({ key, job }); }
-    return { res: null, loading: true };
+    if (wait.key !== key) {
+      wait = { key, since: performance.now() };
+      setTimeout(() => { if (pendingKey === key) d.render(); }, HOLD + 10);
+    }
+    return { res: null, loading: true, hold: cache.key !== null && performance.now() - wait.since < HOLD };
   }
 
   const sortBy = () => (d.settings.focusSort === 'value' ? 'value' : 'likely');
@@ -267,7 +274,20 @@ export function createRiichiLayouts(d) {
   }
 
   // Shown beside shanten when every ready hand in reach has no yaku without riichi.
-  const RQ_ALL = '<span class="rx-rq-all" title="Every ready hand in reach has no yaku without riichi: keep the hand closed and declare riichi to win">Needs riichi</span>';
+  const RQ_ALL = '<span class="rx-rq-all" title="None of the ready hands in reach has a yaku without riichi. Keep your hand closed and declare riichi to win.">Needs riichi</span>';
+  // The F beside a wait's tile count: furiten on that wait in every hand, or only in some.
+  const furitenWait = (f) => (f === 'some'
+    ? 'In some of these hands you’re in furiten on this wait, so you could only win on it by drawing it yourself.'
+    : 'You’re in furiten on this wait, so you can only win on it by drawing it yourself.');
+  // A key under a waits table for the F markers in it, so a phone (no hover) can read them too.
+  function furitenKey(gs) {
+    const kinds = new Set(gs.map((x) => x.furiten).filter(Boolean));
+    if (!kinds.size) return null;
+    const k = el('div', 'rx-note rx-key');
+    if ([...kinds].some((f) => f !== 'some')) k.appendChild(el('span', '', '<span class="rx-f">F</span> You’re in furiten on that wait, so you can only win on it by drawing the tile yourself.'));
+    if (kinds.has('some')) k.appendChild(el('span', '', '<span class="rx-f some">F</span> You’re in furiten on that wait in some of your hands.'));
+    return k;
+  }
   const needsRiichi = (T) => !!(T && T.res && allNeedRiichi(T.res.targets));
 
   function shRow(a, T) {
@@ -358,7 +378,7 @@ export function createRiichiLayouts(d) {
         td.appendChild(c);
       }
       tr.appendChild(td);
-      tr.appendChild(el('td', 'ctr strong', String(g.left) + (g.furiten ? ` <span class="rx-f ${g.furiten}" title="Furiten${g.furiten === 'some' ? ' in some hands' : ''}">F</span>` : '')));
+      tr.appendChild(el('td', 'ctr strong', String(g.left) + (g.furiten ? ` <span class="rx-f ${g.furiten}" title="${furitenWait(g.furiten)}">F</span>` : '')));
       tr.appendChild(el('td', 'rx-v', T.loading ? '<span class="rx-wait">…</span>' : g.best.pts ? `${vbar(Math.round((g.best.pts / top) * 99), 'gold')}<span class="rx-n">${short(g.best.pts)}</span>` : '<span class="neg">no yaku</span>'));
       if (!cut && g.cuts.length === 1 && ui.turn) {
         const id = a.p.hand.find((x) => typeOf(x) === g.cuts[0]);
@@ -367,6 +387,8 @@ export function createRiichiLayouts(d) {
       body.appendChild(tr);
     }
     tb.appendChild(body); sc.appendChild(tb); p.appendChild(sc);
+    const key = furitenKey(gs);
+    if (key) p.appendChild(key);
     return p;
   }
 
@@ -409,9 +431,9 @@ export function createRiichiLayouts(d) {
   const valueLine = (w, tsumo = false) => (w.pts ? `<b>${fmtPts(w.pts)}</b><small>${w.han} han ${w.fu} fu${w.limit ? ' · ' + w.limit : ''}${tsumo ? ' · tsumo' : ''}</small>${w.needsRiichi ? '<small class="rx-rq">requires riichi</small>' : ''}` : '<b class="neg">No yaku</b>');
   // Pon / Chi chips on a tile you could call toward a target, with the open hand's best value
   const callChips = (h, compact = false) => ['pon', 'chi'].filter((k) => k in h && h[k] > 0)
-    .map((k) => `<span class="rx-call" title="${k === 'pon' ? 'Pon' : 'Chi'} it: worth up to ${fmtPts(h[k])} open">${compact ? k[0].toUpperCase() : (k === 'pon' ? 'Pon ' : 'Chi ') + short(h[k])}</span>`).join('');
-  const FURITEN = { discard: 'Furiten · tsumo only', riichi: 'Riichi furiten · tsumo only', temp: 'Furiten until you discard' };
-  const furitenTag = (why) => `<span class="rx-furi" title="Furiten: you can’t win by ron on this hand, only by drawing the tile yourself">${why}</span>`;
+    .map((k) => `<span class="rx-call" title="If you call ${k} on this tile, the open hand is worth up to ${fmtPts(h[k])}.">${compact ? k[0].toUpperCase() : (k === 'pon' ? 'Pon ' : 'Chi ') + short(h[k])}</span>`).join('');
+  const FURITEN = { discard: 'Furiten (tsumo only)', riichi: 'Riichi furiten (tsumo only)', temp: 'Furiten until you discard' };
+  const furitenTag = (why) => `<span class="rx-furi" title="You’re in furiten, so you can’t win on someone’s discard. You can only win by drawing the tile yourself.">${why}</span>`;
 
   // Tags for a target hand: closed or open, whether it needs riichi to win, furiten, its limit, calls.
   function targetTags(tg, best) {
@@ -419,15 +441,15 @@ export function createRiichiLayouts(d) {
     const tags = [tg.closed ? '<span class="rx-tag">Closed</span>' : '<span class="rx-tag open">Open</span>'];
     if (tg.closed && scoring.length) {
       const rq = scoring.filter((w) => w.needsRiichi).length;
-      if (rq === scoring.length) tags.push('<span class="rx-tag rq" title="No yaku without riichi: declare riichi to win on it">Needs riichi</span>');
-      else if (rq) tags.push('<span class="rx-tag rq some" title="Some waits have no yaku without riichi">Riichi on some waits</span>');
-      else tags.push('<span class="rx-tag ok" title="Wins without riichi too (dama)">Dama OK</span>');
+      if (rq === scoring.length) tags.push('<span class="rx-tag rq" title="This hand has no yaku without riichi, so you need to declare riichi to win with it.">Needs riichi</span>');
+      else if (rq) tags.push('<span class="rx-tag rq some" title="Some of this hand’s waits have no yaku unless you declare riichi.">Riichi on some waits</span>');
+      else tags.push('<span class="rx-tag ok" title="This hand can win without declaring riichi (dama).">Dama OK</span>');
     }
     if (tg.furiten) tags.push(furitenTag(FURITEN[tg.furiten]));
     if (best.limit) tags.push(`<span class="rx-tag lim">${best.limit}</span>`);
     tags.push(`<span class="rx-tag dim">${tg.waits.length} wait${tg.waits.length === 1 ? '' : 's'}</span>`);
     const nc = Object.keys(tg.calls || {}).length;
-    if (nc) tags.push(`<span class="rx-tag dim" title="Tiles you could pon or chi toward this hand">${nc} callable</span>`);
+    if (nc) tags.push(`<span class="rx-tag dim" title="How many tiles you could call pon or chi on to build toward this hand.">${nc} callable</span>`);
     return tags.join('');
   }
   // Every yaku the target scores, with its han on the best wait; ones only some waits get are marked.
@@ -439,7 +461,7 @@ export function createRiichiLayouts(d) {
     for (const w of scoring) for (const [n, h] of w.yakuHan || []) { const o = by.get(n) || { n, h: 0, k: 0 }; o.h = Math.max(o.h, h); o.k++; by.set(n, o); }
     const order = (best.yakuHan || []).map(([n]) => n);
     const list = [...by.values()].sort((a, b) => (order.indexOf(a.n) + 1 || 99) - (order.indexOf(b.n) + 1 || 99));
-    return list.map((y) => `<span class="rx-yk${y.k < scoring.length ? ' some' : ''}${/^(Dora|Red Five|Ura Dora)$/.test(y.n) ? ' dora' : ''}"${y.k < scoring.length ? ' title="Only on some waits"' : ''}>${y.n}<b>${typeof y.h === 'number' ? y.h : '★'}</b></span>`).join('');
+    return list.map((y) => `<span class="rx-yk${y.k < scoring.length ? ' some' : ''}${/^(Dora|Red Five|Ura Dora)$/.test(y.n) ? ' dora' : ''}"${y.k < scoring.length ? ' title="This yaku only counts on some of the waits."' : ''}>${y.n}<b>${typeof y.h === 'number' ? y.h : '★'}</b></span>`).join('');
   }
 
   // ------------------------------------------------------------ split
@@ -457,7 +479,7 @@ export function createRiichiLayouts(d) {
       afterCut(head.querySelector('h4'), cut, 'after');
       card.appendChild(head);
       card.appendChild(sortToggle());
-      card.appendChild(el('div', 'rx-empty', T.loading ? 'Finding the ready hands in reach…' : cut && cut.disc && cut.disc.s > a.s ? 'Cutting this goes back a step: no ready hand in reach' : cut ? 'No ready hand in reach after this cut' : 'No ready hand in reach'));
+      card.appendChild(el('div', 'rx-empty', T.loading ? 'Finding the ready hands in reach…' : cut && cut.disc && cut.disc.s > a.s ? 'Discarding this sets you back a step, and no ready hand is in reach.' : cut ? 'No ready hand is in reach after this discard.' : 'No ready hand is in reach yet.'));
       return card;
     }
     const best = tg.waits.reduce((x, w) => (w.pts > x.pts ? w : x), tg.waits[0]);
@@ -526,8 +548,8 @@ export function createRiichiLayouts(d) {
       cols.appendChild(helpPanel(a, T, null, cut));
       cols.appendChild(discPanel(a, T, null));
       box.appendChild(cols);
-      if (cut && T.res && T.res.targets.length) box.appendChild(el('div', 'rx-note', 'No ready hand in reach after this cut.'));
-      else if (a.s >= 0) box.appendChild(el('div', 'rx-note', `Waits show up once you are ${MAX_SHANTEN} tiles or fewer from ready.`));
+      if (cut && T.res && T.res.targets.length) box.appendChild(el('div', 'rx-note', 'No ready hand is in reach after this discard.'));
+      else if (a.s >= 0) box.appendChild(el('div', 'rx-note', `Waits show up once you’re ${MAX_SHANTEN} or fewer tiles away from ready.`));
       return;
     }
     // each wait shape you could end up on (3m6m), not each tile
@@ -554,8 +576,8 @@ export function createRiichiLayouts(d) {
     arrows(row, gs.length, i, (k) => { view.idx = k; d.render(); });
     card.appendChild(row);
     if (g.furiten) card.appendChild(el('div', 'rx-furirow', g.furiten === 'all'
-      ? furitenTag(g.discarded ? 'Furiten · you discarded one of these' : 'Furiten · tsumo only') + '<small>no ron on this wait</small>'
-      : furitenTag(`Furiten in ${g.furitenHands} of ${g.hands} hands`) + '<small>those can only tsumo</small>'));
+      ? furitenTag(g.discarded ? 'Furiten (you discarded one of these)' : 'Furiten (tsumo only)') + '<small>You can’t win on a discard with this wait.</small>'
+      : furitenTag(`Furiten in ${g.furitenHands} of ${g.hands} hands`) + '<small>Those hands can only win by drawing the tile yourself.</small>'));
     if (g.lead.length) {
       card.appendChild(el('div', 'rx-lh', `<span>Tiles that lead here</span><b>${g.leadN}</b><small>tiles · ${g.lead.length} kind${g.lead.length === 1 ? '' : 's'} · ${g.hands} ready hand${g.hands === 1 ? '' : 's'}</small>`));
       const chips = el('div', 'rx-lead');
@@ -566,12 +588,13 @@ export function createRiichiLayouts(d) {
         chips.appendChild(c);
       }
       card.appendChild(chips);
+      if (g.lead.some((x) => callChips(x, true))) card.appendChild(el('div', 'rx-note rx-key', 'P or C on a tile means you could call pon or chi on it.'));
     } else if (g.cuts.length && !cut) {
       const lh = el('div', 'rx-lh', '<span>Cut</span>');
       for (const t of g.cuts) lh.appendChild(small(t, 22));
-      lh.appendChild(el('small', '', 'to wait on this'));
+      lh.appendChild(el('small', '', 'to wait on this.'));
       card.appendChild(lh);
-    } else card.appendChild(el('div', 'rx-lh', '<span>You are ready</span><small>this wait is live now</small>'));
+    } else card.appendChild(el('div', 'rx-lh', '<span>You’re ready</span><small>You can win on this wait now.</small>'));
     box.appendChild(card);
 
     const all = el('section', 'rx-panel rx-list');
@@ -583,7 +606,7 @@ export function createRiichiLayouts(d) {
     gs.forEach((x, k) => {
       const tr = el('tr', k === i ? 'on' : '');
       const td = el('td', 'tg'); td.appendChild(waitTiles(x.ts, 22)); tr.appendChild(td);
-      tr.appendChild(el('td', 'ctr strong', String(x.left) + (x.furiten ? ` <span class="rx-f ${x.furiten}" title="Furiten${x.furiten === 'some' ? ' in some hands' : ''}">F</span>` : '')));
+      tr.appendChild(el('td', 'ctr strong', String(x.left) + (x.furiten ? ` <span class="rx-f ${x.furiten}" title="${furitenWait(x.furiten)}">F</span>` : '')));
       tr.appendChild(el('td', 'ctr', x.lead.length ? String(x.leadN) : '–'));
       tr.appendChild(el('td', 'num rx-wv2', x.best.pts ? `${vbar(Math.round((x.best.pts / topV) * 100), 'gold')}<b>${short(x.best.pts)}</b><small>${x.best.han}h${x.best.fu}</small>` : '<span class="neg">no yaku</span>'));
       tr.onclick = () => { view.idx = k; d.render(); };
@@ -591,8 +614,10 @@ export function createRiichiLayouts(d) {
     });
     tb.appendChild(body);
     const sc = el('div', 'rx-scroll'); sc.appendChild(tb); all.appendChild(sc);
+    const key = furitenKey(gs);
+    if (key) all.appendChild(key);
     box.appendChild(all);
-    if (d.settings.discardHint !== 'never') box.appendChild(el('div', 'rx-note', `<span><b class="rx-kp best">12</b> on a tile: ready hands still in reach if you cut it</span> <span><i class="rx-ks"></i> danger</span> <span><b class="neg">↑</b> goes back a step</span>`));
+    if (d.settings.discardHint !== 'never') box.appendChild(el('div', 'rx-note', `<span><b class="rx-kp best">12</b> The number on a tile is how many ready hands stay in reach if you discard it.</span> <span><i class="rx-ks"></i> marks a dangerous tile.</span> <span><b class="neg">↑</b> means that discard sets you back a step.</span>`));
   }
 
   // Waits layout: on each of your tiles, how many waits survive cutting it, and its danger.
@@ -605,10 +630,28 @@ export function createRiichiLayouts(d) {
     decorateHand(a, targetState(a));
   }
 
+  // True while a search for a new hand has run under HOLD ms: the hand layouts are left as they
+  // are on screen until it finishes or the time is up (then they show it's updating).
+  function holding() {
+    const g = d.game();
+    if (!g || !g.h || g.mode === 'american' || ui.reveal) return false;
+    const a = analyze(g, d, ui);
+    return a.s >= 0 && !!targetState(a).hold;
+  }
+
+  // The numbers last put on your tiles, by tile id, to put back on the tiles still in hand
+  // while a hold lasts.
+  let lastMarks = new Map();
+
   function decorateHand(a, T) {
     if (document.querySelector('#hand .rx-kp, #hand .rx-dgs')) return;
     const tiles = document.querySelectorAll('#hand .tile[data-id]');
     if (!tiles.length) return;
+    if (T && T.hold) {
+      for (const e of tiles) { const m = lastMarks.get(e.dataset.id); if (m) for (const x of m) e.appendChild(x.cloneNode(true)); }
+      return;
+    }
+    const marks = new Map();
     const list = discardRows(a, T || { res: null }, null);
     const rows = new Map(list.map((r) => [r.t, r]));
     for (const e of tiles) {
@@ -617,12 +660,16 @@ export function createRiichiLayouts(d) {
       if (!r) continue;
       // the same number the Discards list shows: ready hands kept, or tiles that help when none are in reach
       const v = r.back ? '↑' : T && T.loading ? '…' : r.hands !== undefined ? String(r.hands) : r.tiles !== null ? String(r.tiles) : '';
-      if (v) e.appendChild(el('span', 'rx-kp' + (r.back ? ' back' : '') + (!(T && T.loading) && isBest(a, list, r) ? ' best' : ''), v));
+      const add = [];
+      if (v) add.push(el('span', 'rx-kp' + (r.back ? ' back' : '') + (!(T && T.loading) && isBest(a, list, r) ? ' best' : ''), v));
       if (a.anyThreat) {
         const x = pct(r.danger);
-        e.appendChild(el('span', 'rx-dgs', `<i style="width:${Math.max(8, x)}%;background:${x ? dgColor(x) : 'var(--good)'}"></i>`));
+        add.push(el('span', 'rx-dgs', `<i style="width:${Math.max(8, x)}%;background:${x ? dgColor(x) : 'var(--good)'}"></i>`));
       }
+      for (const x of add) e.appendChild(x);
+      marks.set(e.dataset.id, add);
     }
+    if (!(T && T.loading)) lastMarks = marks;
   }
 
   // ------------------------------------------------------------ C: matrix
@@ -676,5 +723,5 @@ export function createRiichiLayouts(d) {
     box.appendChild(el('div', 'lx-legend', `<span><i class="k held"></i>in hand ×n</span><span><i class="k helps"></i>would help</span><span><i class="k best"></i>best cut</span><span>Right of each tile: <b class="hd">×n</b> held · <b>12</b> ${T.res && T.res.targets.length ? 'ready hands kept' : 'tiles that help'} if you cut it (↑ goes backwards) · <b class="lft">3</b> unseen</span>` + (a.anyThreat ? '<span><i class="k dg"></i>dangerous</span>' : '')));
   }
 
-  return { split, waits, matrix, hints };
+  return { split, waits, matrix, hints, holding };
 }

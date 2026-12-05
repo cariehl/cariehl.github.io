@@ -41,7 +41,8 @@ export function createFocus(d) {
     for (const e of document.querySelectorAll('#hand .rx-kp, #hand .rx-dgs')) e.remove();
     // Discard hints (a setting): the same numbers on your tiles at the table or in any layout
     const shown = hintShown();
-    $('#focusBtn').classList.toggle('peek', shown);
+    // lit, like Sort, while a tap on it is showing the hints for this turn
+    $('#focusBtn').classList.toggle('peek', shown && ui.peek === true);
     const hint = () => { if (shown) RL.hints(); };
     if (!on) return hint();
     const layout = LAYOUTS.some(([k]) => k === settings.focusLayout) ? settings.focusLayout : 'split';
@@ -49,7 +50,8 @@ export function createFocus(d) {
     const tab = TABS.some(([k]) => k === settings.focusTab) ? settings.focusTab : 'hands';
     tabsRow($('.fx-tabs', box), TABS.map(([k, label]) => [k, label === 'Hands' && g.mode !== 'american' ? 'Hand' : label]), tab, (k) => { settings.focusTab = k; });
     renderLast($('.fx-last', box), g);
-    fill($('.fx-body', box), tab, g, layout);
+    // a riichi layout stays as it is while its new numbers load (up to RL's HOLD ms)
+    if (!(tab === 'hands' && g.mode !== 'american' && RL.holding())) fill($('.fx-body', box), tab, g, layout);
     hint();
   }
 
@@ -98,7 +100,7 @@ export function createFocus(d) {
     const lt = $('.fx-tabs', L);
     if (g.mode === 'american') morph(lt, (x) => x.appendChild(el('button', 'on', 'Hands')));
     else tabsRow(lt, LAYOUTS, layout, (k) => { settings.focusLayout = k; });
-    fill($('.fx-body', L), 'hands', g, layout);
+    if (g.mode === 'american' || !RL.holding()) fill($('.fx-body', L), 'hands', g, layout);
     const rtab = settings.hudTab === 'tiles' ? 'tiles' : 'table';
     tabsRow($('.fx-tabs', R), [['table', 'Table'], ['tiles', 'Tiles']], rtab, (k) => { settings.hudTab = k; });
     fill($('.fx-body', R), rtab, g, layout);
@@ -122,7 +124,7 @@ export function createFocus(d) {
   // ------------------------------------------------------------ Tiles tab
 
   function tilesTab(box, info) {
-    box.appendChild(el('div', 'fx-note', `Tiles you haven't seen yet (not in your hand, the discards or any exposure) · ${info.wall} in the wall`));
+    box.appendChild(el('div', 'fx-note', `These are the tiles you haven’t seen yet in your hand, the discards or anyone’s exposures. ${info.wall === 1 ? '1 tile is' : `${info.wall} tiles are`} left in the wall.`));
     const grid = el('div', 'fx-grid');
     for (const [name, types] of info.rows) {
       const row = el('div', 'fx-trow');

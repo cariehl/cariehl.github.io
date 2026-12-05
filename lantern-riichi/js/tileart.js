@@ -2,6 +2,9 @@
 
 const INK = '#1d2433', RED = '#c0392b', GREEN = '#1f7a4d', BLUE = '#1f4e8c';
 const FONT = `'Hiragino Mincho ProN','Yu Mincho','Noto Serif CJK JP','Noto Serif JP','Songti SC','SimSun','WenQuanYi Zen Hei',serif`;
+// CJK glyphs (characters, winds, dragons) get an outline in their own colour, so they read
+// bold even where the font has no heavy weight.
+const STROKE = 1.6;
 const NUMS = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
 
 function circle(x, y, r, color) {
@@ -78,8 +81,8 @@ function face(t, red) {
   else if (t === 35) body = jokerFace();
   else if (t < 9) {
     const n = t + 1;
-    body = `<text x="30" y="35" font-size="27" text-anchor="middle" font-family="${FONT}" font-weight="700" fill="${red ? RED : INK}">${NUMS[n - 1]}</text>` +
-      `<text x="30" y="70" font-size="29" text-anchor="middle" font-family="${FONT}" font-weight="700" fill="${RED}">萬</text>`;
+    body = `<text x="30" y="35" font-size="27" text-anchor="middle" font-family="${FONT}" font-weight="700" fill="${red ? RED : INK}" stroke="${red ? RED : INK}" stroke-width="${STROKE}" stroke-linejoin="round">${NUMS[n - 1]}</text>` +
+      `<text x="30" y="70" font-size="29" text-anchor="middle" font-family="${FONT}" font-weight="700" fill="${RED}" stroke="${RED}" stroke-width="${STROKE}" stroke-linejoin="round">萬</text>`;
   } else if (t < 18) {
     const n = t - 8;
     body = PIN[n].map(([x, y, r, col]) => circle(x, y, r, red ? RED : col)).join('');
@@ -87,12 +90,12 @@ function face(t, red) {
     const n = t - 17;
     body = n === 1 ? souOne() : SOU[n].map(([x, y, col]) => stick(x, y, red ? RED : col)).join('');
   } else if (t < 31) {
-    body = `<text x="30" y="55" font-size="40" text-anchor="middle" font-family="${FONT}" font-weight="700" fill="${INK}">${'東南西北'[t - 27]}</text>`;
+    body = `<text x="30" y="55" font-size="40" text-anchor="middle" font-family="${FONT}" font-weight="700" fill="${INK}" stroke="${INK}" stroke-width="${STROKE}" stroke-linejoin="round">${'東南西北'[t - 27]}</text>`;
   } else if (t === 31) {
     body = `<rect x="11" y="13" width="38" height="54" rx="3" fill="none" stroke="${BLUE}" stroke-width="3.2"/><rect x="16" y="18" width="28" height="44" rx="2" fill="none" stroke="${BLUE}" stroke-width="1.2"/>`;
   } else {
     const col = t === 32 ? GREEN : RED;
-    body = `<text x="30" y="56" font-size="42" text-anchor="middle" font-family="${FONT}" font-weight="700" fill="${col}">${t === 32 ? '發' : '中'}</text>`;
+    body = `<text x="30" y="56" font-size="42" text-anchor="middle" font-family="${FONT}" font-weight="700" fill="${col}" stroke="${col}" stroke-width="${STROKE}" stroke-linejoin="round">${t === 32 ? '發' : '中'}</text>`;
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 80">${body}</svg>`;
 }
@@ -112,18 +115,18 @@ function clearFace(t, red) {
     const s = Math.floor(t / 9), n = (t % 9) + 1;
     mark = String(n);
     markColor = red ? RED : INK;
-    if (s === 0) suit = `<text x="3" y="37" font-size="36" font-family="${FONT}" font-weight="700" fill="${red ? RED : INK}">萬</text>`;
+    if (s === 0) suit = `<text x="3" y="37" font-size="36" font-family="${FONT}" font-weight="700" fill="${red ? RED : INK}" stroke="${red ? RED : INK}" stroke-width="${STROKE}" stroke-linejoin="round">萬</text>`;
     else if (s === 1) suit = circle(21, 21, 17, red ? RED : BLUE);
     else suit = stick(12, 22, red ? RED : GREEN, 36, 9) + stick(27, 22, red ? RED : GREEN, 36, 9);
   } else if (t < 31) {
-    suit = `<text x="3" y="36" font-size="34" font-family="${FONT}" font-weight="700" fill="${INK}">${'東南西北'[t - 27]}</text>`;
+    suit = `<text x="3" y="36" font-size="34" font-family="${FONT}" font-weight="700" fill="${INK}" stroke="${INK}" stroke-width="${STROKE}" stroke-linejoin="round">${'東南西北'[t - 27]}</text>`;
     mark = 'ESWN'[t - 27];
   } else if (t === 31) {
     suit = `<rect x="5" y="5" width="28" height="34" rx="2" fill="none" stroke="${BLUE}" stroke-width="3.4"/>`;
     mark = 'Wh'; size = 30;
   } else {
     const col = t === 32 ? GREEN : RED;
-    suit = `<text x="3" y="36" font-size="34" font-family="${FONT}" font-weight="700" fill="${col}">${t === 32 ? '發' : '中'}</text>`;
+    suit = `<text x="3" y="36" font-size="34" font-family="${FONT}" font-weight="700" fill="${col}" stroke="${col}" stroke-width="${STROKE}" stroke-linejoin="round">${t === 32 ? '發' : '中'}</text>`;
     mark = t === 32 ? 'G' : 'R';
   }
   const num = `<text x="57" y="77" font-size="${size}" text-anchor="end" font-family="${NUM_FONT}" font-weight="800" fill="${markColor}">${mark}</text>`;

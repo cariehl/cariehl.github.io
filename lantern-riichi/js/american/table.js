@@ -307,7 +307,7 @@ export function createAmericanTable(d) {
       return;
     }
     if (ui.courtesy) {
-      box.appendChild(el('span', 'note', 'Courtesy pass across: how many tiles?'));
+      box.appendChild(el('span', 'note', 'How many tiles will you pass across?'));
       for (const n of [0, 1, 2, 3]) box.appendChild(btn(String(n), 'num' + (n ? '' : ' pass'), () => ui.courtesy.resolve(n)));
       return;
     }
@@ -402,7 +402,7 @@ export function createAmericanTable(d) {
     const ex = exps(p);
     const [best] = closestTargets(g.cc, c, ex, 1);
     if (!best) {
-      box.appendChild(el('span', 'furiten', 'Your exposures fit no hand on the card'));
+      box.appendChild(el('span', 'furiten', 'Your exposures don’t fit any hand on the card.'));
       box.hidden = false;
       return;
     }
@@ -454,7 +454,8 @@ export function createAmericanTable(d) {
     const blocked = g.cc.hands.filter((h) => !list.some((x) => x.tg.hand === h));
     const sum = summary(getRecord(), g.cc);
     const head = el('div', 'fx-note');
-    head.innerHTML = `${picked ? (ui.pass ? '<b>After this pass</b> · ' : '<b>After this discard</b> · ') : ''}${list.length} hands possible${blocked.length ? `, ${blocked.length} blocked by your exposures` : ''} · <span class="muted">tap a hand to pin it</span>`;
+    const n = list.length === 1 ? '1 hand is' : `${list.length} hands are`;
+    head.innerHTML = `${picked ? `<b>After this ${ui.pass ? 'pass' : 'discard'}</b>, ${n}` : n[0].toUpperCase() + n.slice(1)} still possible${blocked.length ? `, and your exposures rule out ${blocked.length}` : ''}. <span class="muted">Tap a hand to pin it.</span>`;
     box.appendChild(head);
     const pin = list.find((x) => x.tg.hand.index === ui.amPin);
     if (ui.amPin !== null && ui.amPin !== undefined && !pin) ui.amPin = null;
@@ -474,7 +475,7 @@ export function createAmericanTable(d) {
     row.appendChild(targetRow(tg, best ? c : null, best ? ex : [], 'tg-row fx-tiles'));
     const mine = sum.hands[hand.text];
     const meta = el('span', 'fx-meta');
-    meta.innerHTML = `${pinned ? '<span class="pin">📌</span>' : ''}<b>${hand.section}</b> <span class="v">${hand.concealed ? 'C' : 'X'} ${hand.value}</span>${mine && mine.wins ? ` <span class="made-tag">✓${mine.wins}</span>` : ''}${hand.note ? `<small>${hand.note}</small>` : ''}${best ? '' : '<small class="neg">Your exposures don’t fit</small>'}`;
+    meta.innerHTML = `${pinned ? '<span class="pin">📌</span>' : ''}<b>${hand.section}</b> <span class="v">${hand.concealed ? 'C' : 'X'} ${hand.value}</span>${mine && mine.wins ? ` <span class="made-tag">✓${mine.wins}</span>` : ''}${hand.note ? `<small>${hand.note}</small>` : ''}${best ? '' : '<small class="neg">Your exposures don’t fit this hand.</small>'}`;
     row.appendChild(meta);
     if (best) row.onclick = () => { ui.amPin = pinned ? null : hand.index; render(); };
     return row;
@@ -561,7 +562,7 @@ export function createAmericanTable(d) {
         const b = best.get(hand.index);
         const mine = sum.hands[hand.text];
         if (mine && mine.wins) row.classList.add('made');
-        top.appendChild(el('span', 'card-val', `${mine && mine.wins ? `<span class="made-tag" title="Made ${mine.wins}×, best ${mine.best}${mine.jokerless ? `, ${mine.jokerless} jokerless` : ''}">✓ ${mine.wins}×</span> ` : ''}` + `${b ? `<em class="${b.m <= 3 ? 'pos' : ''}">${b.m} away</em> · ` : g && g.h ? '<em class="neg">blocked</em> · ' : ''}${hand.concealed ? 'C' : 'X'} ${hand.value}`));
+        top.appendChild(el('span', 'card-val', `${mine && mine.wins ? `<span class="made-tag" title="You’ve made this hand ${mine.wins === 1 ? 'once' : `${mine.wins} times`}${mine.jokerless ? `, ${mine.jokerless === mine.wins ? (mine.wins === 1 ? 'without jokers' : 'all without jokers') : `${mine.jokerless} without jokers`}` : ''}. Your best score with it is ${mine.best}.">✓ ${mine.wins}×</span> ` : ''}` + `${b ? `<em class="${b.m <= 3 ? 'pos' : ''}">${b.m} away</em> · ` : g && g.h ? '<em class="neg">blocked</em> · ' : ''}${hand.concealed ? 'C' : 'X'} ${hand.value}`));
         row.appendChild(top);
         if (hand.note) row.appendChild(el('small', '', hand.note));
         const tg = b ? b.tg : cc.targets.find((x) => x.hand === hand);
@@ -625,11 +626,11 @@ export function createAmericanTable(d) {
         head.appendChild(el('span', 'card-val', `${w.section} · ${w.concealed ? 'C' : 'X'} ${w.base}`));
         card.appendChild(head);
         card.appendChild(winHandRow(w));
-        if (noted) card.appendChild(el('p', 'sub card-note', noted.firstTime ? `★ First time you’ve made this hand. It’s marked on your card.` : `You’ve made this hand ${noted.entry.wins} times.`));
+        if (noted) card.appendChild(el('p', 'sub card-note', noted.firstTime ? '★ This is the first time you’ve made this hand, so it’s now marked on your card.' : `You’ve made this hand ${noted.entry.wins} times.`));
         const ul = el('ul', 'yaku');
         ul.appendChild(el('li', '', `<span>Hand value</span><span>${w.base}</span>`));
         if (w.jokerless) ul.appendChild(el('li', '', '<span>Jokerless</span><span>×2</span>'));
-        ul.appendChild(el('li', '', w.from === null ? `<span>Self-picked: everyone pays double</span><span>3 × ${2 * w.value}</span>` : `<span>${names[w.from]} ${w.from === 0 ? 'pay' : 'pays'} double, the others once</span><span>${2 * w.value} + ${w.value} + ${w.value}</span>`));
+        ul.appendChild(el('li', '', w.from === null ? `<span>${names[w.seat]} drew the winning tile, so everyone pays double</span><span>3 × ${2 * w.value}</span>` : `<span>${names[w.from]} ${w.from === 0 ? 'pay' : 'pays'} double and the others pay once</span><span>${2 * w.value} + ${w.value} + ${w.value}</span>`));
         card.appendChild(ul);
         card.appendChild(el('div', 'total', `<span>${names[w.seat]} ${w.seat === 0 ? 'collect' : 'collects'}</span><span>${fmt(w.points)}</span>`));
       } else {

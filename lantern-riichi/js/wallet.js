@@ -6,10 +6,10 @@ export const START_COINS = 10000;
 // Payout = buy-in + final points × rate, never below zero. Final points sum to zero
 // across the table, so on average the bots neither gain nor lose.
 export const STAKES = [
-  { id: 'free', name: 'Friendly', buyIn: 0, rate: 0, blurb: 'No coins at stake' },
-  { id: 'low', name: 'Low stakes', buyIn: 500, rate: 10, blurb: '500 buy-in · 10 per point' },
-  { id: 'mid', name: 'Mid stakes', buyIn: 2000, rate: 40, blurb: '2,000 buy-in · 40 per point' },
-  { id: 'high', name: 'High stakes', buyIn: 8000, rate: 160, blurb: '8,000 buy-in · 160 per point' },
+  { id: 'free', name: 'Friendly', buyIn: 0, rate: 0 },
+  { id: 'low', name: 'Low stakes', buyIn: 500, rate: 10 },
+  { id: 'mid', name: 'Mid stakes', buyIn: 2000, rate: 40 },
+  { id: 'high', name: 'High stakes', buyIn: 8000, rate: 160 },
 ];
 export const stakeById = (id) => STAKES.find((s) => s.id === id) || STAKES[1];
 
@@ -17,37 +17,38 @@ export const stakeById = (id) => STAKES.find((s) => s.id === id) || STAKES[1];
 export const LOAN = { amount: 5000, interest: 0.1, maxBorrow: 20000, autoRepay: 0.5 };
 
 // Cosmetics. `vars` are CSS custom properties set on the page; avatars change your emoji.
+// `flavor` is the line shown under each one in Customize.
 export const COSMETICS = [
-  { id: 'back-ember', kind: 'back', name: 'Ember backs', price: 0, vars: { '--back': '#b8432e', '--back-2': '#8f2f1f' } },
-  { id: 'back-jade', kind: 'back', name: 'Jade backs', price: 1500, vars: { '--back': '#2f8a6d', '--back-2': '#1c5c48' } },
-  { id: 'back-indigo', kind: 'back', name: 'Indigo backs', price: 1500, vars: { '--back': '#3d4f9a', '--back-2': '#273370' } },
-  { id: 'back-plum', kind: 'back', name: 'Plum backs', price: 3000, vars: { '--back': '#7d3c7a', '--back-2': '#552553' } },
-  { id: 'back-gold', kind: 'back', name: 'Gilded backs', price: 12000, vars: { '--back': '#d9a63a', '--back-2': '#9c6d16' } },
-  { id: 'felt-pine', kind: 'felt', name: 'Pine felt', price: 0, vars: { '--felt': '#1d3a33', '--felt-2': '#17302a' } },
-  { id: 'felt-wine', kind: 'felt', name: 'Wine felt', price: 2500, vars: { '--felt': '#4a1f29', '--felt-2': '#33141c' } },
-  { id: 'felt-sea', kind: 'felt', name: 'Night sea felt', price: 2500, vars: { '--felt': '#1b3150', '--felt-2': '#132338' } },
-  { id: 'felt-ink', kind: 'felt', name: 'Ink felt', price: 4000, vars: { '--felt': '#2a2a2e', '--felt-2': '#1b1b1f' } },
-  { id: 'felt-lantern', kind: 'felt', name: 'Lantern glow felt', price: 15000, vars: { '--felt': '#5a3a17', '--felt-2': '#3a250e' } },
-  { id: 'face-ivory', kind: 'face', name: 'Ivory faces', price: 0, vars: { '--tile': '#f8f2e3', '--tile-edge': '#d6c8a8' } },
-  { id: 'face-bamboo', kind: 'face', name: 'Bamboo faces', price: 3500, vars: { '--tile': '#f3e7c2', '--tile-edge': '#b8984f' } },
-  { id: 'face-frost', kind: 'face', name: 'Frost faces', price: 3500, vars: { '--tile': '#eef4f7', '--tile-edge': '#a9c0cc' } },
-  { id: 'face-rose', kind: 'face', name: 'Rose quartz faces', price: 9000, vars: { '--tile': '#f9e8e6', '--tile-edge': '#d4a6a0' } },
-  { id: 'av-smile', kind: 'avatar', name: 'Smile', price: 0, emoji: '🙂', color: '#5d7f74' },
+  { id: 'back-ember', kind: 'back', name: 'Ember backs', flavor: 'Warm red, like coals after a long night.', price: 0, vars: { '--back': '#b8432e', '--back-2': '#8f2f1f' } },
+  { id: 'back-jade', kind: 'back', name: 'Jade backs', flavor: 'Cool green stone, smooth to the touch.', price: 1500, vars: { '--back': '#2f8a6d', '--back-2': '#1c5c48' } },
+  { id: 'back-indigo', kind: 'back', name: 'Indigo backs', flavor: 'Deep blue, dyed the old-fashioned way.', price: 1500, vars: { '--back': '#3d4f9a', '--back-2': '#273370' } },
+  { id: 'back-plum', kind: 'back', name: 'Plum backs', flavor: 'A rich purple for a confident player.', price: 3000, vars: { '--back': '#7d3c7a', '--back-2': '#552553' } },
+  { id: 'back-gold', kind: 'back', name: 'Gilded backs', flavor: 'Every tile looks like a prize.', price: 12000, vars: { '--back': '#d9a63a', '--back-2': '#9c6d16' } },
+  { id: 'felt-pine', kind: 'felt', name: 'Pine felt', flavor: 'The classic green of a quiet parlor.', price: 0, vars: { '--felt': '#1d3a33', '--felt-2': '#17302a' } },
+  { id: 'felt-wine', kind: 'felt', name: 'Wine felt', flavor: 'Dark red, for late games and high stakes.', price: 2500, vars: { '--felt': '#4a1f29', '--felt-2': '#33141c' } },
+  { id: 'felt-sea', kind: 'felt', name: 'Night sea felt', flavor: 'Midnight blue, calm as the open water.', price: 2500, vars: { '--felt': '#1b3150', '--felt-2': '#132338' } },
+  { id: 'felt-ink', kind: 'felt', name: 'Ink felt', flavor: 'Charcoal black that lets the tiles shine.', price: 4000, vars: { '--felt': '#2a2a2e', '--felt-2': '#1b1b1f' } },
+  { id: 'felt-lantern', kind: 'felt', name: 'Lantern glow felt', flavor: 'Bathed in the warm light of paper lanterns.', price: 15000, vars: { '--felt': '#5a3a17', '--felt-2': '#3a250e' } },
+  { id: 'face-ivory', kind: 'face', name: 'Ivory faces', flavor: 'Clean and bright, just like the old sets.', price: 0, vars: { '--tile': '#f8f2e3', '--tile-edge': '#d6c8a8' } },
+  { id: 'face-bamboo', kind: 'face', name: 'Bamboo faces', flavor: 'Golden, like tiles carved from bamboo.', price: 3500, vars: { '--tile': '#f3e7c2', '--tile-edge': '#b8984f' } },
+  { id: 'face-frost', kind: 'face', name: 'Frost faces', flavor: 'A crisp, cool white with a hint of blue.', price: 3500, vars: { '--tile': '#eef4f7', '--tile-edge': '#a9c0cc' } },
+  { id: 'face-rose', kind: 'face', name: 'Rose quartz faces', flavor: 'Pale pink stone with a soft glow.', price: 9000, vars: { '--tile': '#f9e8e6', '--tile-edge': '#d4a6a0' } },
+  { id: 'av-smile', kind: 'avatar', name: 'Smile', flavor: 'Happy just to be at the table.', price: 0, emoji: '🙂', color: '#5d7f74' },
   // free faces, for the profile; anything priced 0 counts as owned
-  { id: 'av-grin', kind: 'avatar', name: 'Grin', price: 0, emoji: '😄', color: '#c98b3f' },
-  { id: 'av-cool', kind: 'avatar', name: 'Cool', price: 0, emoji: '😎', color: '#4a6fa5' },
-  { id: 'av-nerd', kind: 'avatar', name: 'Nerd', price: 0, emoji: '🤓', color: '#7a6bb0' },
-  { id: 'av-party', kind: 'avatar', name: 'Party', price: 0, emoji: '🥳', color: '#a85d7a' },
-  { id: 'av-angel', kind: 'avatar', name: 'Angel', price: 0, emoji: '😇', color: '#6f8fa6' },
-  { id: 'av-cowboy', kind: 'avatar', name: 'Cowboy', price: 0, emoji: '🤠', color: '#8a6a4a' },
-  { id: 'av-think', kind: 'avatar', name: 'Thinker', price: 0, emoji: '🤔', color: '#3f8f6b' },
-  { id: 'av-smirk', kind: 'avatar', name: 'Smirk', price: 0, emoji: '😏', color: '#c4553a' },
-  { id: 'av-sleepy', kind: 'avatar', name: 'Sleepy', price: 0, emoji: '😴', color: '#56606a' },
-  { id: 'av-cat', kind: 'avatar', name: 'Cat', price: 1000, emoji: '🐱', color: '#c98b3f' },
-  { id: 'av-frog', kind: 'avatar', name: 'Frog', price: 1000, emoji: '🐸', color: '#4f8f3a' },
-  { id: 'av-panda', kind: 'avatar', name: 'Panda', price: 2500, emoji: '🐼', color: '#56606a' },
-  { id: 'av-tiger', kind: 'avatar', name: 'Tiger', price: 5000, emoji: '🐯', color: '#d07a26' },
-  { id: 'av-dragon', kind: 'avatar', name: 'Dragon', price: 20000, emoji: '🐲', color: '#2e8a5c' },
+  { id: 'av-grin', kind: 'avatar', name: 'Grin', flavor: 'Already counting the points.', price: 0, emoji: '😄', color: '#c98b3f' },
+  { id: 'av-cool', kind: 'avatar', name: 'Cool', flavor: 'Never lets a bad draw show.', price: 0, emoji: '😎', color: '#4a6fa5' },
+  { id: 'av-nerd', kind: 'avatar', name: 'Nerd', flavor: 'Has memorized every yaku.', price: 0, emoji: '🤓', color: '#7a6bb0' },
+  { id: 'av-party', kind: 'avatar', name: 'Party', flavor: 'Every win is a celebration.', price: 0, emoji: '🥳', color: '#a85d7a' },
+  { id: 'av-angel', kind: 'avatar', name: 'Angel', flavor: 'Would never deal into your hand. Probably.', price: 0, emoji: '😇', color: '#6f8fa6' },
+  { id: 'av-cowboy', kind: 'avatar', name: 'Cowboy', flavor: 'The fastest discard in the West.', price: 0, emoji: '🤠', color: '#8a6a4a' },
+  { id: 'av-think', kind: 'avatar', name: 'Thinker', flavor: 'Still deciding which tile to throw.', price: 0, emoji: '🤔', color: '#3f8f6b' },
+  { id: 'av-smirk', kind: 'avatar', name: 'Smirk', flavor: 'Knows something you don’t.', price: 0, emoji: '😏', color: '#c4553a' },
+  { id: 'av-sleepy', kind: 'avatar', name: 'Sleepy', flavor: 'Plays best after midnight.', price: 0, emoji: '😴', color: '#56606a' },
+  { id: 'av-cat', kind: 'avatar', name: 'Cat', flavor: 'Pounces on every discard.', price: 1000, emoji: '🐱', color: '#c98b3f' },
+  { id: 'av-frog', kind: 'avatar', name: 'Frog', flavor: 'Leaps from one hand to the next.', price: 1000, emoji: '🐸', color: '#4f8f3a' },
+  { id: 'av-panda', kind: 'avatar', name: 'Panda', flavor: 'Calm, patient and hard to rattle.', price: 2500, emoji: '🐼', color: '#56606a' },
+  { id: 'av-tiger', kind: 'avatar', name: 'Tiger', flavor: 'Hunts the big hands.', price: 5000, emoji: '🐯', color: '#d07a26' },
+  { id: 'av-dragon', kind: 'avatar', name: 'Dragon', flavor: 'The rarest face at any table.', price: 20000, emoji: '🐲', color: '#2e8a5c' },
 ];
 export const KINDS = [['back', 'Tile backs'], ['felt', 'Table felt'], ['face', 'Tile faces'], ['avatar', 'Your avatar']];
 export const cosmeticById = (id) => COSMETICS.find((c) => c.id === id);

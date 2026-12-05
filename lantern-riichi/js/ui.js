@@ -89,6 +89,9 @@ function applyLooks() {
   setTileStyle(settings.tileStyle);
   syncSortBtn();
   placeFocusBtn();
+  const focusHow = { double: 'Double-press', hold: 'Press and hold', both: 'Double-press or hold' }[settings.focusPress];
+  $('#focusBtn').title = `Tap to show discard hints until you discard. ${focusHow} to turn focus mode on or off.`;
+  $('#focusBtn').setAttribute('aria-label', `Discard hints. ${focusHow} for focus mode.`);
 }
 
 const HUD = '(min-width: 1200px) and (min-height: 600px) and (min-aspect-ratio: 5/4)';
@@ -103,8 +106,10 @@ function placeFocusBtn() {
   const g = document.getElementById('game');
   if (!g) return;
   if (!matchMedia(PORTRAIT).matches) {
-    const r = document.getElementById('hand').getBoundingClientRect();
+    const hand = document.getElementById('hand');
+    const r = hand.getBoundingClientRect();
     if (r.height) g.style.setProperty('--hand-mid', `${Math.round(innerHeight - (r.top + r.height / 2))}px`);
+    placeDora(hand, r);
     return;
   }
   const top = (s) => { const e = document.querySelector(s); const r = e && e.getBoundingClientRect(); return r && r.height ? r.top : Infinity; };
@@ -112,6 +117,22 @@ function placeFocusBtn() {
   if (!document.body.classList.contains('focus')) t = Math.min(top('#dock'), top('#actions'), top('#waits'));
   else t = top('#focus .fx-head');
   g.style.setProperty('--fab-b', `${Math.max(0, Math.round(innerHeight - Math.min(t, innerHeight)))}px`);
+}
+// In landscape the dora panel sits in the hand row, left of your tiles and as tall as one of
+// them where there's room, when a full hand (14 tiles) leaves room for it at all; otherwise
+// it stays above the hand.
+function placeDora(hand, r) {
+  const g = document.getElementById('game');
+  const t = hand.querySelector('.tile');
+  const tr = t && t.getBoundingClientRect();
+  if (!tr || !tr.width) return;
+  const handW = 14 * (tr.width + 2) + tr.width * 0.35;
+  const room = (r.width - handW) / 2 + r.left - 24;
+  // as tall as a hand tile, or as big as the room beside the hand allows (label and padding: 56px)
+  const doraW = Math.min(Math.floor((tr.height - 10) / 1.34), Math.floor((room - 56) / 5) - 1);
+  const fits = doraW >= 20;
+  g.classList.toggle('dora-inrow', fits);
+  g.style.setProperty('--dora-w', `${fits ? doraW : 20}px`);
 }
 addEventListener('resize', placeFocusBtn);
 matchMedia(PORTRAIT).addEventListener('change', placeFocusBtn);
@@ -223,15 +244,14 @@ function renderMenu() {
   stakeBox.innerHTML = '';
   for (const st of W.STAKES) {
     const b = el('button', st.id === settings.stake ? 'on' : '', `${st.name.replace(' stakes', '')}<small>${st.buyIn ? coins(st.buyIn) : 'Free'}</small>`);
-    b.title = st.blurb;
     if (!W.canAfford(wallet, st)) b.classList.add('short');
     b.onclick = () => { settings.stake = st.id; saveSettings(); renderMenu(); };
     stakeBox.appendChild(b);
   }
   const stake = W.stakeById(settings.stake);
-  $('#stakeNote').textContent = !stake.buyIn ? 'No coins at stake'
-    : settings.tournament ? `${coins(stake.buyIn)} entry · prizes ${coins(W.tournamentPrizes(stake)[0])} / ${W.tournamentPrizes(stake).slice(1).map(fmt).join(' / ')}`
-      : `${coins(stake.buyIn)} buy-in · ${coins(stake.rate)} per point`;
+  $('#stakeNote').textContent = !stake.buyIn ? 'No coins are at stake in a friendly game.'
+    : settings.tournament ? `It costs ${coins(stake.buyIn)} to enter, and the winner gets ${coins(W.tournamentPrizes(stake)[0])}.`
+      : `It costs ${coins(stake.buyIn)} to sit down, and every point is worth ${coins(stake.rate)}.`;
   const ok = myOpps().length === 3 && W.canAfford(wallet, stake);
   $('#startBtn').disabled = !ok;
   $('#startBtn').style.opacity = ok ? 1 : 0.5;
@@ -252,13 +272,13 @@ function renderMenu() {
 function seatSheet(seat) {
   return openSheet((card, done) => {
     const close = () => { done(); renderMenu(); };
-    sheetHead(card, `Seat ${seat + 1}`, { close });
-    card.appendChild(el('p', 'sub', 'Pick who sits here. Each one plays their own way, and the same opponent can fill more than one seat.'));
+    sheetHead(card, ['Seat on your right', 'Seat across from you', 'Seat on your left'][seat], { close });
+    card.appendChild(el('p', 'sub', 'Pick who sits here. Each character has their own personality and playstyle. The same character can sit in multiple seats.'));
     const grid = el('div', 'persona-grid');
     for (const p of cast()) {
       const b = el('button', 'persona' + (myOpps()[seat] === p.id ? ' on' : ''));
       const elsewhere = myOpps().filter((x, i) => i !== seat && x === p.id).length;
-      b.innerHTML = `<span class="av" style="--c:${p.color}">${p.emoji}</span><b>${p.name}</b><span class="style">${p.style}${elsewhere ? ' · in another seat' : ''}</span><p>${isAm() ? p.amBlurb : p.blurb}</p>`;
+      b.innerHTML = `<span class="av" style="--c:${p.color}">${p.emoji}</span><b>${p.name}</b><span class="style">${p.style}${elsewhere ? ' (also in another seat)' : ''}</span><p>${isAm() ? p.amBlurb : p.blurb}</p>`;
       b.onclick = () => { myOpps()[seat] = p.id; saveSettings(); close(); };
       grid.appendChild(b);
     }
@@ -282,10 +302,8 @@ function tournamentInfo() {
     sheetHead(card, 'Tournament', { close: () => done() });
     card.appendChild(el('div', 'info-body', `
       <p>In a tournament, what matters is where you finish, not how many points you end up with. Everyone pays the table's usual buy-in, and all four buy-ins go into one pot.</p>
-      <h3 class="shop-h">Splitting the pot</h3>
-      <p>The winner gets back double their buy-in. Second place gets their buy-in back plus a third, third place gets back two thirds of it, and fourth place loses their buy-in. Players who tie split the prizes for the places they share.</p>
-      <h3 class="shop-h">Bonus for a big game</h3>
-      <p>Finish with a big score and the house adds a bonus on top of your prize (the last column below) for every 1,000 points over ${par} in riichi, or every point you score in American.</p>
+      <p>Players who tie split the prizes for the places they share.</p>
+      <p>If you finish in 1st place, you get a bonus for every 1,000 points over ${par} in riichi, or for every point in American.</p>
       <h3 class="shop-h">What each table pays</h3>
       <table class="info-table"><thead><tr><th>Table</th><th>1st</th><th>2nd</th><th>3rd</th><th>4th</th><th>Bonus</th></tr></thead><tbody>${rows}</tbody></table>`));
     const btns = el('div', 'sheet-btns');
@@ -306,7 +324,7 @@ function syncSortBtn() {
   const b = $('#sortBtn');
   b.classList.toggle('on', on);
   b.setAttribute('aria-pressed', String(on));
-  b.title = on ? 'Sort is on: your hand stays sorted. Drag a tile to arrange it yourself' : 'Sort is off: your hand keeps your order. Tap to sort it';
+  b.title = on ? 'Sorting is on, so your hand stays in order. Drag a tile to arrange the hand yourself.' : 'Sorting is off, so your tiles stay where you put them. Tap to sort your hand.';
 }
 dragToArrange($('#hand'), (order) => {
   if (!game || !game.h) return;
@@ -582,7 +600,8 @@ function bankSheet() {
     const draw = () => {
       card.innerHTML = '';
       sheetHead(card, 'The bank', { close: () => { done(); renderMenu(); } });
-      card.appendChild(el('p', 'sub', `Loans come in ${coins(W.LOAN.amount)} coins, and you pay back ${Math.round(W.LOAN.interest * 100)}% more. Half of any winnings go to the bank while you owe it. You can have up to ${fmt(W.LOAN.maxBorrow)} on loan at once.`));
+			card.appendChild(el('p', 'sub', `The bank can grant you loans for ${coins(W.LOAN.amount)} each, but you'll have to pay them back with ${Math.round(W.LOAN.interest * 100)}% interest.`));
+			card.appendChild(el('p', 'sub', `You can have up to four loans at a time (up to ${coins(W.LOAN.maxBorrow)}). While you have a loan, half of all your winnings will go to the bank until it's paid off.`))
       const grid = el('div', 'stat-grid');
       grid.appendChild(el('div', 'stat', `<b>${coins(wallet.coins)}</b><small>coins</small>`));
       grid.appendChild(el('div', 'stat', `<b class="${wallet.debt ? 'neg' : ''}">${coins(wallet.debt)}</b><small>owed</small>`));
@@ -600,14 +619,13 @@ function bankSheet() {
       if (!amt) b2.style.opacity = 0.5;
       btns.appendChild(b2);
       card.appendChild(btns);
-      card.appendChild(el('h3', 'shop-h', 'Start over'));
+      card.appendChild(el('h3', 'shop-h', ''));
       const bk = el('div', 'bankrupt');
-      bk.appendChild(el('p', 'sub', `Going bankrupt wipes your debt and puts you back on ${coins(W.START_COINS)} coins, but the bank takes every cosmetic you have bought.`));
-      bk.appendChild(btn('Go bankrupt', 'danger', async () => {
+      bk.appendChild(btn('Declare bankruptcy', 'danger', async () => {
         const lost = wallet.owned.filter((id) => W.cosmeticById(id)?.price > 0).length;
         const ok = await ask({
           title: 'Go bankrupt?',
-          body: `Your debt of ${coins(wallet.debt)} is cleared and your coins are set to ${coins(W.START_COINS)}. <b>You lose ${lost ? `all ${lost} cosmetic${lost === 1 ? '' : 's'} you have bought` : 'any cosmetics you have bought'}</b>: tile backs, felt, tile faces and avatar go back to the starting set. This can’t be undone.`,
+          body: `Your debt of ${coins(wallet.debt)} will be cleared, and you will start over with ${coins(W.START_COINS)}. <b>You will lose ${lost ? `all ${lost} cosmetic${lost === 1 ? '' : 's'} you have bought` : 'any cosmetics you have bought'}</b>. This can’t be undone.`,
           ok: 'Go bankrupt',
           danger: true,
         });
@@ -616,7 +634,8 @@ function bankSheet() {
         saveWallet();
         applyLooks();
         draw();
-      }));
+			}));
+			bk.appendChild(el('p', 'sub', `Going bankrupt will wipe your debt. You will start over with ${coins(W.START_COINS)}, <b>but the bank will take every cosmetic you have bought</b>.`));
       card.appendChild(bk);
     };
     draw();
@@ -629,16 +648,18 @@ function shopSheet() {
       const scroll = card.scrollTop;
       card.innerHTML = '';
       sheetHead(card, 'Customize', { close: () => { done(); renderMenu(); } });
-      card.appendChild(el('p', 'sub', `You have ${coins(wallet.coins)}. Buying something puts it on straight away. Tap anything you own to use it.`));
+      card.appendChild(el('p', 'sub', `You can spend your ${coins(wallet.coins)} here to buy cosmetics. Select any owned cosmetic to equip it.`));
       for (const [kind, label] of W.KINDS) {
         card.appendChild(el('h3', 'shop-h', label));
         const grid = el('div', 'shop-grid');
         for (const c of W.COSMETICS.filter((x) => x.kind === kind)) {
           const owned = W.owns(wallet, c.id);
           const on = wallet.equipped[kind] === c.id;
-          const b = el('button', 'shop-item' + (on ? ' on' : '') + (!owned && wallet.coins < c.price ? ' short' : ''));
+          const short = !owned && wallet.coins < c.price;
+          const b = el('button', 'shop-item' + (owned ? '' : ' locked') + (on ? ' on' : '') + (short ? ' short' : ''));
           b.appendChild(previewEl(c));
           b.appendChild(el('span', 'nm', c.name));
+          b.appendChild(el('span', 'fl', short ? 'Too expensive!' : c.flavor));
           b.appendChild(el('span', 'pr', on ? 'In use' : owned ? 'Owned' : coins(c.price)));
           b.onclick = () => {
             if (owned) W.equip(wallet, c.id);
@@ -803,8 +824,8 @@ function logEvent(type, d, g) {
   const say = (x) => { FOCUS.note(x); };
   switch (type) {
     case 'handStart': FOCUS.reset(); ui.peek = null; ui.order = null; lastCaller = null; say(am ? g.handName() : roundName(g.round)); break;
-    case 'charleston': say(`Charleston: everyone passed ${{ 1: 'right', 2: 'across', 3: 'left' }[d.dir]}`); break;
-    case 'courtesy': say(`Courtesy pass: ${d.counts[0]} across`); break;
+    case 'charleston': say(`Everyone passed tiles to the ${{ 1: 'right', 2: 'across', 3: 'left' }[d.dir].replace('across', 'player across')}.`); break;
+    case 'courtesy': say(`You passed ${d.counts[0] === 1 ? '1 tile' : `${d.counts[0]} tiles`} across in the courtesy pass.`); break;
     case 'discard':
       // "Rin called 5 Bam from Kuma (pung), discarded Flower" reads as one move
       // a peek at the discard hints lasts until your discard
@@ -817,12 +838,12 @@ function logEvent(type, d, g) {
       lastCaller = d.seat;
       const what = am ? { 3: 'pung', 4: 'kong', 5: 'quint', 6: 'sextet' }[d.exposure.n] : { pon: 'pon', chi: 'chi', minkan: 'kan' }[d.type];
       const t = am ? d.exposure.t : typeOf(d.meld.called ?? d.meld.tiles[0]);
-      say(`${names[d.seat]} called ${tt(t)} from ${names[d.from]} (${what})`);
+      say(`${names[d.seat]} called ${what} on ${tt(t)} from ${names[d.from]}`);
       break;
     }
     case 'swap': say(`${names[d.seat]} swapped for a joker in ${d.owner === d.seat ? 'their own' : `${names[d.owner]}’s`} exposure`); break;
     case 'kan': say(`${names[d.seat]} declared a kan`); break;
-    case 'handEnd': say(d.kind === 'mahjong' ? `${names[d.wins[0].seat]}: Mahjong!` : d.kind === 'ron' || d.kind === 'tsumo' ? `${d.wins.map((w) => names[w.seat]).join(' and ')}: ${d.kind}` : 'Draw'); break;
+    case 'handEnd': say(d.kind === 'mahjong' ? `${names[d.wins[0].seat]} made Mahjong!` : d.kind === 'ron' || d.kind === 'tsumo' ? `${d.wins.map((w) => names[w.seat]).join(' and ')} won by ${d.kind}.` : 'The hand ended in a draw.'); break;
   }
 }
 
@@ -996,6 +1017,7 @@ function render(fresh = false) {
   for (const row of [$('#doraRow'), $('#tableDoraRow')]) {
     morph(row, (dr) => { for (let i = 0; i < 5; i++) dr.appendChild(i < H.doraShown ? tileEl(H.doraInd[i], { dora: false }) : tileEl(null, { back: true })); });
   }
+  placeDora($('#hand'), $('#hand').getBoundingClientRect());
 
   const turnSeat = currentTurnSeat();
   for (let s = 0; s < 4; s++) {
@@ -1165,7 +1187,7 @@ function fillActions(box) {
     if (o.canTsumo) box.appendChild(btn('Tsumo', 'ron', () => ui.turn.resolve({ type: 'tsumo' })));
     if (o.riichi.length && !ui.riichiMode) box.appendChild(btn('Riichi', '', () => { ui.riichiMode = true; ui.selected = null; render(); }));
     if (ui.riichiMode) {
-      box.appendChild(el('span', 'note', 'Pick the tile to discard for riichi'));
+      box.appendChild(el('span', 'note', 'Pick the tile to discard with your riichi.'));
       box.appendChild(btn('Cancel', 'pass', () => { ui.riichiMode = false; render(); }));
     }
     const kans = o.ankan.length + o.kakan.length;
@@ -1173,7 +1195,7 @@ function fillActions(box) {
       if (kans === 1) ui.turn.resolve(o.ankan.length ? { type: 'ankan', t: o.ankan[0] } : { type: 'kakan', t: o.kakan[0] });
       else { ui.kanPick = true; render(); }
     }));
-    if (o.kyuushu) box.appendChild(btn('Abort (9 terminals)', 'pass', () => ui.turn.resolve({ type: 'kyuushu' })));
+    if (o.kyuushu) box.appendChild(btn('Abort the hand (9 terminals)', 'pass', () => ui.turn.resolve({ type: 'kyuushu' })));
     if (game.h.players[0].riichi && (o.canTsumo || o.ankan.length)) box.appendChild(btn('Discard', 'pass', () => ui.turn.resolve({ type: 'discard', tile: o.drawn })));
     else if (discardStyle() === 'button') {
       const allowed = ui.riichiMode ? o.riichi : o.discards;
@@ -1217,7 +1239,7 @@ function fillWaits(box) {
     const pick = ui.selected ?? ui.hover;
     if (pick === null || !ui.turn || !hand.includes(pick)) return;
     hand.splice(hand.indexOf(pick), 1);
-    label = 'Discard this to wait on';
+    label = 'Discard this tile to wait on';
   }
   const c = counts(hand);
   if (shanten(c, p.melds.length) !== 0) return;
@@ -1233,13 +1255,13 @@ function fillWaits(box) {
     box.appendChild(it);
   }
   const furiten = p.discards.some((d) => waits.includes(typeOf(d.id))) || (hand.length === p.hand.length && (p.furitenTemp || p.furitenRiichi));
-  if (furiten) box.appendChild(el('span', 'furiten', 'Furiten: no ron'));
+  if (furiten) box.appendChild(el('span', 'furiten', 'You’re in furiten, so you can’t win on a discard.'));
   const noRon = waits.filter((w) => !y.ron.has(w)).length;
   if (noRon && !y.riichi) {
     let msg;
-    if (y.closed) msg = noRon === waits.length ? 'No yaku: riichi, or win by tsumo' : 'Some waits have no yaku for ron: riichi to be safe';
-    else if (waits.every((w) => !y.any.has(w))) msg = "No yaku: this hand can't win";
-    else msg = noRon === waits.length && y.any.size ? 'No yaku for ron: tsumo only' : 'No yaku on the crossed-out waits';
+    if (y.closed) msg = noRon === waits.length ? 'This hand has no yaku. Declare riichi, or win by drawing the tile yourself.' : 'Some of these waits have no yaku if you win on a discard. Declare riichi to be safe.';
+    else if (waits.every((w) => !y.any.has(w))) msg = 'This hand has no yaku, so it can’t win.';
+    else msg = noRon === waits.length && y.any.size ? 'This hand has no yaku for a win on a discard. You can only win by drawing the tile yourself.' : 'The crossed-out waits have no yaku.';
     box.appendChild(el('span', 'furiten', msg));
   }
   box.hidden = false;
@@ -1403,9 +1425,9 @@ function handSheet(rec, g) {
     } else if (rec.kind === 'draw') {
       card.appendChild(el('h2', '', rec.nagashi.length ? 'Nagashi mangan' : 'Exhaustive draw'));
       const ready = rec.tenpai.map((s) => names[s]);
-      card.appendChild(el('p', 'sub', rec.nagashi.length ? `${rec.nagashi.map((s) => names[s]).join(' and ')} discarded only terminals and honors.` : ready.length ? `Ready: ${ready.join(', ')}` : 'Nobody was ready.'));
+      card.appendChild(el('p', 'sub', rec.nagashi.length ? `${rec.nagashi.map((s) => names[s]).join(' and ')} discarded only terminals and honors.` : ready.length ? `${andList(ready)} ${ready.length === 1 && ready[0] !== 'You' ? 'was' : 'were'} ready.` : 'Nobody was ready.'));
       for (const h of rec.hands) {
-        card.appendChild(el('div', 'sub', `${names[h.seat]} — waiting on ${h.waits.map((t) => tileLongName(t)).join(', ')}`));
+        card.appendChild(el('div', 'sub', `${names[h.seat]} ${h.seat === 0 ? 'were' : 'was'} waiting on ${orList(h.waits.map((t) => tileLongName(t)))}.`));
         card.appendChild(handRow(h.hand, h.melds));
       }
     } else {
@@ -1424,12 +1446,12 @@ function endSheet(res, g, money) {
   return openSheet((card, done) => {
     const me = res.final.find((f) => f.seat === 0);
     card.appendChild(el('h2', '', ['First place!', 'Second place', 'Third place', 'Fourth place'][me.place - 1]));
-    card.appendChild(el('p', 'sub', `${lengthName(g.mode, g.length, g.tournament)} · ${res.log.length} hands · saved to your history`));
+    card.appendChild(el('p', 'sub', `${gameDescription(g)} It lasted ${res.log.length === 1 ? '1 hand' : `${res.log.length} hands`} and is saved in your history.`));
     card.appendChild(standingsTable(res.final, seats, g.mode === 'american'));
     if (money && money.buyIn) {
       const m = el('div', 'money');
       const paid = money.tournament
-        ? `<div><small>Prize</small><b>${coins(money.payout)}</b>${money.bonus ? `<span class="bonus">incl. ${coins(money.bonus)} bonus</span>` : ''}</div>`
+        ? `<div><small>Prize</small><b>${coins(money.payout)}</b>${money.bonus ? `<span class="bonus">including a ${coins(money.bonus)} bonus</span>` : ''}</div>`
         : `<div><small>Payout</small><b>${coins(money.payout)}</b></div>`;
       m.innerHTML = `<div><small>${money.tournament ? 'Entry' : 'Buy-in'}</small><b>${coins(money.buyIn)}</b></div>${paid}<div><small>Profit</small><b class="${money.profit > 0 ? 'pos' : money.profit < 0 ? 'neg' : ''}">${signed(money.profit)}</b></div><div><small>Wallet</small><b>${coins(wallet.coins)}</b></div>`;
       card.appendChild(m);
@@ -1455,6 +1477,17 @@ function endSheet(res, g, money) {
     card.appendChild(btns);
   });
 }
+
+// "This was a tournament half game." for the end-of-game sheet.
+function gameDescription(g) {
+  const kind = g.mode === 'american' ? `${g.length === 'east' ? 'short' : 'long'} American game` : g.length === 'east' ? 'East-round game' : 'half game';
+  const what = (g.tournament ? 'tournament ' : '') + kind;
+  return `This was ${/^[aeiouAEIOU]/.test(what) ? 'an' : 'a'} ${what}.`;
+}
+
+// "A, B and C" / "A, B or C"
+const andList = (xs, word = 'and') => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${word} ${xs.at(-1)}`);
+const orList = (xs) => andList(xs, 'or');
 
 function lengthName(mode, length, tournament = false) {
   const t = tournament ? ' · tournament' : '';
@@ -1482,8 +1515,10 @@ function settingToggles(card, only = null) {
     if (blurb) h.appendChild(el('small', '', blurb));
     card.appendChild(h);
   };
+  // A hint is a sentence or a list of short paragraphs.
+  const hintHTML = (h) => [].concat(h).map((p) => `<small>${p}</small>`).join('');
   const tog = (key, label, hint) => {
-    const row = el('label', 'toggle', `<span>${label}<small>${hint}</small></span>`);
+    const row = el('label', 'toggle', `<span>${label}${hintHTML(hint)}</span>`);
     const input = el('input');
     input.type = 'checkbox';
     input.checked = !!settings[key];
@@ -1491,39 +1526,67 @@ function settingToggles(card, only = null) {
     row.appendChild(input);
     card.appendChild(row);
   };
+  // hint: as for tog, or a function of the chosen value (each option explained on its own).
   const sel = (key, label, hint, options) => {
-    const row = el('label', 'toggle', `<span>${label}<small>${hint}</small></span>`);
+    const text = el('span', 'hint');
+    const row = el('label', 'toggle', `<span>${label}</span>`);
+    row.firstChild.appendChild(text);
+    const say = () => { text.innerHTML = hintHTML(typeof hint === 'function' ? hint(settings[key]) : hint); };
     const s = el('select');
     for (const [v, t] of options) { const o = el('option', '', t); o.value = v; s.appendChild(o); }
     s.value = settings[key];
-    s.onchange = () => { settings[key] = s.value; onChange(); };
+    s.onchange = () => { settings[key] = s.value; say(); onChange(); };
+    say();
     row.appendChild(s);
     card.appendChild(row);
   };
 
-  section('General', 'Both riichi and American');
-  tog('showWaits', 'Show waits', 'Riichi: show which tiles finish a ready hand, mark discards that leave you ready, and warn on furiten. American: show your closest hand above your tiles');
-  tog('autoWin', 'Auto-win', 'Declare ron, tsumo and Mahjong for you');
-  tog('noCalls', 'No calls', 'Skip pon, chi, kan and pung/kong prompts');
+  const WAITS = {
+    riichi: 'Shows which tiles would finish your hand once it’s ready, marks the discards that keep it ready, and warns you when you’re in furiten.',
+    american: 'Shows the hand on your card that you’re closest to, above your tiles.',
+    both: 'In riichi, this shows which tiles would finish your hand once it’s ready, marks the discards that keep it ready, and warns you when you’re in furiten. In American, it shows the hand on your card that you’re closest to, above your tiles.',
+  };
+  section('General', 'These apply to both riichi and American games.');
+  tog('showWaits', 'Show waits', WAITS[only || 'both']);
+  tog('autoWin', 'Auto-win', 'Declares ron, tsumo or Mahjong for you whenever you can win.');
+  tog('noCalls', 'No calls', 'You won’t be asked whether to call pon, chi, kan, pung or kong.');
   styleRow(card);
-  sel('speed', 'Bot speed', 'How long the bots think', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']]);
-  sel('tapMode', 'Discarding', 'One tap discards; Two taps: tap to lift a tile, tap it again to discard; Discard button: tap to lift a tile, then press Discard', [['one', 'One tap'], ['two', 'Two taps'], ['button', 'Discard button']]);
-  sel('focusPress', 'Focus button', 'How the ◎ button at the table turns focus mode (a big hand and a panel of hands you are close to, tiles left and the table log) on and off. A single tap shows the discard hints until your next discard', [['double', 'Double press'], ['hold', 'Press and hold'], ['both', 'Both']]);
+  sel('speed', 'Bot speed', 'How long the bots take on their turn.', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']]);
+  sel('tapMode', 'Discarding', (v) => ({
+    one: 'Select a tile once to discard it.',
+    two: 'Select a tile to lift it, then select it again to discard it.',
+    button: 'Select a tile to lift it, then press Discard.',
+  })[v], [['one', 'One tap'], ['two', 'Two taps'], ['button', 'Discard button']]);
+  sel('focusPress', '◎ Focus button behavior', (v) => [`${({
+    double: 'Double-press',
+    hold: 'Press and hold',
+    both: 'Double-press or press and hold',
+  })[v]} the ◎ button at the table to turn focus mode on or off. A single tap shows discard hints until you discard.`], [['double', 'Double press'], ['hold', 'Press and hold'], ['both', 'Both']]);
 
   if (only !== 'american') {
     section('Riichi');
-    tog('redTint', 'Red five shading', 'Give red fives a red-tinted tile');
-    tog('doraTint', 'Dora shading', 'Give dora tiles a gold tint (gold and red stripes on a red five that is also dora)');
-    sel('discardHint', 'Show discard hint', 'Numbers on your tiles: how many ready hands stay in reach if you cut that tile (or how many tiles would help, when none are in reach), the same as the Discards list. A tap on the ◎ button shows them until your next discard. ↑ means cutting it goes back a step; the best cuts are green, and a danger stripe shows once someone threatens', [['never', 'Never'], ['focus', 'Focus mode'], ['always', 'Always']]);
-    sel('focusLayout', 'Focus layout', 'How focus mode shows your riichi hand: Split (tiles that help, discards and a carousel of ready hands in reach), Waits (the tiles you could win on, what leads to each and what each is worth, with discard numbers on your tiles) or Matrix (every tile in a grid)', LAYOUTS);
+    tog('redTint', 'Red five shading', 'Tints red fives red so they’re easy to spot.');
+    tog('doraTint', 'Dora shading', 'Tints dora tiles gold. A red five that’s also dora gets gold and red stripes.');
+    sel('discardHint', 'Show discard hint', (v) => [({
+      never: 'Discard hints only appear when you tap the ◎ button, and go away when you discard.',
+      focus: 'Discard hints appear in focus mode, or when you tap the ◎ button.',
+      always: 'Discard hints are always on your tiles.',
+    })[v],
+    'The number on each tile is how many ready hands you can still reach if you discard it, or how many tiles would help when none are in reach. The best discards are green.',
+    'An ↑ means that discard sets you back a step. Once someone is close to winning, dangerous tiles get a striped edge.'], [['never', 'Never'], ['focus', 'Focus mode'], ['always', 'Always']]);
+    sel('focusLayout', 'Focus layout', (v) => ({
+      split: 'Focus mode shows the tiles that would help you, your best discards, and the ready hands in reach, one at a time.',
+      waits: 'Focus mode lists every tile you could win on, how to get there and what each win is worth. Discard numbers show on your tiles.',
+      matrix: 'Focus mode shows every tile in a grid.',
+    })[v], LAYOUTS);
   }
   if (only !== 'riichi') {
     section('American');
-    tog('amStrength', 'Tile strength', 'A number in the corner of each of your tiles: how much the hands on your card want it, 0 to 99. Every hand the tile fits adds to it, and closer hands count far more: a hand counts as much as three hands one tile further away. 99 is your strongest tile; 0 means no hand on your card wants it');
+    tog('amStrength', 'Tile strength', ['Puts a number from 0 to 99 in the corner of each of your tiles. The higher the number, the more the hands on your card want that tile, and hands you’re close to count the most.', 'Your most useful tile is 99, and 0 means no hand on your card can use it.']);
   }
 }
 
-// Tile style picker: each choice shows a few tiles drawn in that style.
+// Tile style picker: each choice shows a few tiles drawn in that style, one of them a dora.
 function styleRow(card) {
   const row = el('div', 'toggle style-row', '<span>Tile style</span>');
   const opts = el('div', 'style-opts');
@@ -1536,6 +1599,7 @@ function styleRow(card) {
       const e = tileEl(id, { cls: v === 'labels' ? 'show-lbl' : 'no-lbl' });
       e.firstChild.style.backgroundImage = faceUrl(typeOf(id), isRed(id), v === 'clear' ? 'clear' : 'classic');
       e.removeAttribute('data-id');
+      if (id === 61) e.classList.add('dora'); // shows the Dora shading setting
       tiles.appendChild(e);
     }
     b.appendChild(tiles);
@@ -1614,13 +1678,13 @@ async function importBackup(file, status) {
 // The Your data section: whether the browser keeps your saves, the last backup, Export and Import.
 function dataControls(card) {
   const h = el('h3', 'set-head', 'Your data');
-  h.appendChild(el('small', '', 'Games, coins, cards and settings'));
+  h.appendChild(el('small', '', 'Back up your games, coins, cards and settings.'));
   card.appendChild(h);
   const meta = loadMeta();
   card.appendChild(el('p', 'sub data-note', dataKept
     ? 'Your browser has agreed to keep everything saved here. A backup still lets you move to another device.'
-    : 'Everything is saved in this browser only, and browsers can clear it: Safari does after 7 days without a visit. Export a backup to keep it safe or to move to another device. On iPhone and iPad the Home Screen app keeps its own data, so export here and import there.'));
-  const last = el('p', 'sub data-last', meta.lastExport ? `Last backup: ${esc(fmtDate(meta.lastExport))}` : 'No backup yet');
+    : 'Everything is saved only in this browser, and browsers can clear it. Safari does this after 7 days without a visit. Export a backup to keep your data safe or to move it to another device. On iPhone and iPad, the Home Screen app keeps its own data, so export a backup here and import it there.'));
+  const last = el('p', 'sub data-last', meta.lastExport ? `Last backup: ${esc(fmtDate(meta.lastExport))}` : 'You haven’t made a backup yet.');
   card.appendChild(last);
   const status = el('div', 'data-status');
   const file = el('input');
@@ -1657,12 +1721,11 @@ $('#pauseBtn').onclick = () => {
   openSheet((card, done0) => {
     const done = () => { done0(); unpause(); };
     sheetHead(card, 'Paused', { close: done });
-    card.appendChild(el('p', 'sub', `${game.mode === 'american' ? game.handName() : roundName(game.round)} · leaving keeps the game (and its buy-in); it restarts from the beginning of this hand.`));
-    settingToggles(card, game.mode === 'american' ? 'american' : 'riichi');
+    card.appendChild(el('p', 'sub', `This is ${game.mode === 'american' ? game.handName() : roundName(game.round)}. If you leave the table, your game and buy-in are kept, and play picks up again from the start of this hand.`));
     const btns = el('div', 'sheet-btns');
     btns.appendChild(btn('Leave table', 'danger', () => { done(); leaveTable(); }));
-    btns.appendChild(btn('Resume', '', () => done()));
     card.appendChild(btns);
+    settingToggles(card, game.mode === 'american' ? 'american' : 'riichi');
   });
 };
 
@@ -1778,8 +1841,8 @@ function gameRow(g) {
     `<span class="opp">${opp}</span>` +
     `<span class="pts"><b class="${me.points >= 0 ? 'pos' : 'neg'}">${me.points > 0 ? '+' : ''}${me.points.toFixed(1)}</b>${money}</span>`;
   const star = el('button', 'star-btn' + (g.starred ? ' on' : ''), g.starred ? '★' : '☆');
-  star.setAttribute('aria-label', g.starred ? 'Unstar this game' : 'Star this game: keep its replays');
-  star.title = g.starred ? 'Starred: its replays are kept' : 'Star to keep this game’s replays';
+  star.setAttribute('aria-label', g.starred ? 'Unstar this game' : 'Star this game to keep its replays');
+  star.title = g.starred ? 'This game is starred, so its replays are kept.' : 'Star this game to keep its replays.';
   star.onclick = async () => {
     if (g.starred && losesReplays(g.id) && !await ask({ title: 'Unstar this game?', body: `It is older than your last ${REPLAY_GAMES} games, so its replays will be deleted.`, ok: 'Unstar', danger: true })) return;
     const y = window.scrollY;

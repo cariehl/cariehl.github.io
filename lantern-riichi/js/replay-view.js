@@ -141,19 +141,19 @@ export function createReplayView(d) {
 
   function caption(st) {
     const m = st.move, n = names();
-    if (!m) return am() ? `${n[st.turn]} deals. Everyone has 13 tiles, ${n[st.turn]} 14.` : `${n[st.turn]} deals. Dora indicator ${tn(st.dora[0])}.`;
+    if (!m) return am() ? `${n[st.turn]} deals. Everyone has 13 tiles, and ${n[st.turn]} ${n[st.turn] === 'You' ? 'have' : 'has'} 14.` : `${n[st.turn]} deals. The dora indicator is ${tn(st.dora[0])}.`;
     switch (m.type) {
       case 'draw': return `${n[m.seat]} drew ${tn(m.tile)}${m.rinshan ? ' from the dead wall' : ''}`;
       case 'discard': return `${n[m.seat]} discarded ${tn(m.tile)}${m.riichi ? ' and declared riichi' : ''}${st.discards[m.seat].at(-1).tsumogiri ? ' (just drawn)' : ''}`;
       case 'call': {
         const what = am() ? { 3: 'pung', 4: 'kong', 5: 'quint', 6: 'sextet' }[m.rest.length + 1] : { pon: 'pon', chi: 'chi', minkan: 'kan' }[m.kind];
-        return `${n[m.seat]} called ${tn(m.called)} from ${n[m.from]} (${what})`;
+        return `${n[m.seat]} called ${what} on ${tn(m.called)} from ${n[m.from]}`;
       }
       case 'kan': return `${n[m.seat]} declared ${m.kind === 'ankan' ? 'a closed kan' : 'an added kan'} of ${tn(m.tiles[0])}`;
       case 'pass': {
-        const stage = st.passes <= 3 ? 'First Charleston' : st.passes <= 6 && m.passed.every((x) => x.length === 3) ? 'Second Charleston' : 'Courtesy pass';
+        const stage = st.passes <= 3 ? 'the first Charleston' : st.passes <= 6 && m.passed.every((x) => x.length === 3) ? 'the second Charleston' : 'the courtesy pass';
         const counts = m.passed.map((x) => x.length);
-        return `${stage}: everyone passed ${PASS_NAME[m.dir]}${counts.some((c) => c !== 3) ? ` (${counts.join(', ')} tiles)` : ''}`;
+        return `In ${stage}, everyone passed ${PASS_NAME[m.dir]}${counts.some((c) => c !== 3) ? ` (${counts.join(', ')} tiles)` : ''}`;
       }
       case 'swap': return `${n[m.seat]} swapped a tile for a joker in ${m.owner === m.seat ? 'their own' : `${n[m.owner]}’s`} exposure`;
     }
@@ -224,14 +224,14 @@ export function createReplayView(d) {
     let sub = '';
     if (h.kind === 'mahjong') {
       const w = h.wins[0];
-      title = `${n[w.seat]}: Mahjong! ${w.from === null ? 'Self-picked' : `on ${n[w.from]}’s discard`}`;
+      title = `${n[w.seat]} made Mahjong ${w.from === null ? 'by drawing the winning tile' : `on ${n[w.from]}’s discard`}.`;
       sub = `${w.section}: ${w.handText}${w.jokerless ? ' · jokerless' : ''}`;
     } else if (h.kind === 'ron' || h.kind === 'tsumo') {
       title = h.wins.map((w) => (h.kind === 'tsumo' ? `${n[w.seat]} wins by tsumo` : `${n[w.seat]} wins by ron from ${n[w.from]}`)).join(' · ');
       sub = h.wins.map((w) => `${w.yakuman ? w.limit : `${w.han} han ${w.fu} fu`}: ${w.yaku.map((y) => y.name).join(', ')}`).join(' · ');
-    } else if (h.kind === 'wall') title = 'Wall game: nobody made Mahjong';
-    else if (h.kind === 'draw') title = `Exhaustive draw · ready: ${h.tenpai.length ? h.tenpai.map((s) => n[s]).join(', ') : 'nobody'}`;
-    else if (h.kind === 'abort') title = `Abortive draw · ${h.reason}`;
+    } else if (h.kind === 'wall') title = 'Wall game. Nobody made Mahjong.';
+    else if (h.kind === 'draw') title = `Exhaustive draw. ${h.tenpai.length ? `Ready: ${h.tenpai.map((s) => n[s]).join(', ')}.` : 'Nobody was ready.'}`;
+    else if (h.kind === 'abort') title = `Abortive draw. ${h.reason}`;
     box.appendChild(el('b', '', title));
     if (sub) box.appendChild(el('small', '', sub));
     const dl = el('div', 'rp-deltas');

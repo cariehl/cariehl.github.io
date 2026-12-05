@@ -156,7 +156,10 @@ h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; letter-sp
 .shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
 .shop-item { background: rgba(255, 255, 255, 0.04); border: 1px solid var(--line); border-radius: 12px; padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .shop-item.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.shop-item.short { opacity: 0.5; }
+.shop-item.locked { background: rgba(0, 0, 0, 0.22); border-style: dashed; }
+.shop-item.short { opacity: 0.6; }
+.shop-item .fl { font-size: 11px; font-style: italic; color: var(--muted); text-align: center; line-height: 1.3; }
+.shop-item.short .fl { color: var(--bad); font-style: italic; }
 .shop-item .nm { font-size: 13px; text-align: center; }
 .shop-item .pr { font-size: 12px; color: var(--accent); }
 .shop-item .pv { height: 46px; display: grid; place-items: center; }
@@ -348,6 +351,7 @@ h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; letter-sp
 .win-block + .win-block { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px; }
 .toggle { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); gap: 14px; }
 .toggle small { display: block; color: var(--muted); font-size: 12px; }
+.toggle small + small { margin-top: 4px; }
 .toggle input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
 .style-row { flex-direction: column; align-items: stretch; gap: 8px; }
 .style-opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -508,8 +512,8 @@ body.american #center small { font-size: 2.4cqw; }
 /* while held, a ring fills in; it's done when focus mode flips */
 #focusBtn.holding { animation: hold-ring 450ms linear forwards; }
 @keyframes hold-ring { from { outline: 0 solid rgba(232, 163, 61, 0.5); } to { outline: 4px solid rgba(232, 163, 61, 0.5); } }
-/* discard hints peeked at (or on) for this hand */
-#focusBtn.peek { text-shadow: 0 0 8px var(--accent); }
+/* discard hints shown by a tap on ◎, until your discard: lit like Sort */
+#game #focusBtn.peek { color: var(--accent); }
 /* Sort, beside ◎: lit while your hand keeps itself sorted */
 #sortBtn { color: var(--muted); display: inline-grid; place-items: center; -webkit-tap-highlight-color: transparent; }
 #game #sortBtn.on { color: var(--accent); }
@@ -725,6 +729,7 @@ body.focus #hand { order: 3; }
 .rx-wait { color: var(--muted); }
 .rx-empty { padding: 10px 4px; text-align: center; color: var(--muted); font-size: 13px; }
 .rx-note { flex: none; font-size: 11px; color: var(--muted); text-align: center; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 12px; }
+.rx-key { margin-top: 4px; text-align: left; justify-content: flex-start; }
 .rx-note .rx-kp { display: inline-block; font-weight: 700; padding: 0 4px; border-radius: 5px; }
 .rx-ks { display: inline-block; width: 20px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--good), var(--accent), var(--bad)); vertical-align: middle; }
 .rx-target { flex: none; background: rgba(240, 198, 74, 0.06); border: 1px solid rgba(240, 198, 74, 0.25); border-radius: 12px; padding: 5px 6px 7px; }
@@ -908,7 +913,12 @@ body:not(.focus) .bar-btns .icon-btn { width: 44px; height: 44px; border-radius:
 /* dora: bottom left, across from ◎ (portrait: in the corner above your hand; landscape: above its left end) */
 body:not(.focus):not(.american) #tableDora { position: fixed; left: max(12px, env(safe-area-inset-left)); z-index: 2; display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 10px; background: rgba(0, 0, 0, 0.28); box-shadow: inset 0 0 0 1px var(--line); }
 #tableDora small { font-size: 11px; color: var(--muted); }
-#tableDora .tile { --w: 20px; margin-right: 1px; }
+#tableDora .tile { --w: var(--dora-w, 20px); margin-right: 1px; }
+/* landscape, with room beside a full hand: in the hand row, as tall as a hand tile (js placeDora) */
+@media (min-aspect-ratio: 1/1) {
+  #game.dora-inrow #tableDora { box-sizing: border-box; bottom: calc(var(--hand-mid, 40px) - (var(--dora-w) * 1.34 + 10px) / 2); }
+  #game.dora-inrow #tableDora small { font-size: 13px; }
+}
 #center { cursor: pointer; padding-bottom: 0; gap: 0.3cqw; }
 #center:hover { background: rgba(0, 0, 0, 0.4); }
 #center small#centerCount { font-size: 2.3cqw; }
