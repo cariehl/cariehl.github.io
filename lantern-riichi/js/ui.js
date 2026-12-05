@@ -37,7 +37,7 @@ const signed = (n) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : '0');
 const SETTINGS_KEY = 'lantern-riichi.settings.v1';
 const SAVE_KEY = 'lantern-riichi.save.v1';
 const settings = Object.assign(
-  { mode: 'riichi', amCard: 'lantern-2026', opponents: ['mashi', 'fuku', 'kame'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', focus: false, autoSort: true, hintBtn: true, sortBtn: true, focusBtn: true, focusTab: 'hands', focusLayout: 'split', focusSort: 'likely', hudTab: 'table', discardHint: 'focus', tournament: false },
+  { mode: 'riichi', amCard: 'lantern-2026', opponents: ['mashi', 'fuku', 'kame'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', riichiAutoDiscard: true, focus: false, autoSort: true, hintBtn: true, sortBtn: true, focusBtn: true, focusTab: 'hands', focusLayout: 'split', focusSort: 'likely', hudTab: 'table', discardHint: 'focus', tournament: false },
   readJSON(SETTINGS_KEY) || {},
 );
 function readJSON(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }
@@ -69,6 +69,7 @@ delete settings.focusPress;
 function saveSettings() { writeJSON(SETTINGS_KEY, settings); }
 // Fast is what Normal used to be; each step slower is about 1.7× longer.
 const SPEED = { slow: 1500, normal: 900, fast: 520 };
+const botDelay = () => SPEED[settings.speed] || SPEED.normal;
 
 // ---------------------------------------------------------------- wallet & looks
 
@@ -684,7 +685,8 @@ const human = {
   decideTurn(g, seat, opts) {
     const p = g.h.players[seat];
     if (opts.canTsumo && settings.autoWin) return { type: 'tsumo' };
-    if (p.riichi && !opts.canTsumo && !opts.ankan.length) return sleep(380).then(() => ({ type: 'discard', tile: opts.drawn }));
+    // in riichi the drawn tile goes out by itself, as slowly as a bot's turn
+    if (p.riichi && settings.riichiAutoDiscard && !opts.canTsumo && !opts.ankan.length) return sleep(botDelay()).then(waitUnpaused).then(() => ({ type: 'discard', tile: opts.drawn }));
     return new Promise((resolve) => {
       ui.turn = { opts, resolve: (a) => { ui.turn = null; ui.selected = null; ui.riichiMode = false; ui.kanPick = false; resolve(a); } };
       render();
@@ -714,12 +716,18 @@ function pauseFor() {
 function botAgent(persona) {
   return {
     async decideTurn(g, seat, opts) {
-      await sleep(SPEED[settings.speed] || SPEED.normal);
+      await sleep(botDelay());
       await waitUnpaused();
       return botTurn(g, seat, opts, persona);
     },
-    decideReaction(g, seat, tile, from, opts) {
-      return botReaction(g, seat, tile, from, opts, persona);
+    // a call (or ron) takes as long as a turn would; passing stays instant
+    async decideReaction(g, seat, tile, from, opts) {
+      const a = botReaction(g, seat, tile, from, opts, persona);
+      if (a && a.type !== 'pass') {
+        await sleep(botDelay());
+        await waitUnpaused();
+      }
+      return a;
     },
   };
 }
@@ -729,7 +737,7 @@ const AM = createAmericanTable({
   $, el, btn, sleep, fmt, signed, tileEl, openSheet, sheetHead, callout, settings, ui,
   game: () => game,
   seats: () => seats,
-  speed: () => SPEED[settings.speed] || SPEED.normal,
+  speed: botDelay,
   waitUnpaused: () => waitUnpaused(),
   discardStyle: () => discardStyle(),
   render: () => render(),
@@ -1567,6 +1575,7 @@ function settingToggles(card, only = null) {
     section('Riichi');
     tog('redTint', 'Red five shading', 'Tints red fives red so they’re easy to spot.');
     tog('doraTint', 'Dora shading', 'Tints dora tiles gold. A red five that’s also dora gets gold and red stripes.');
+    tog('riichiAutoDiscard', 'Auto-discard in riichi', 'After you declare riichi, each tile you draw is discarded for you, as quickly as the bots take their turns. Turn this off to discard each one yourself.');
     sel('focusLayout', 'Focus layout', (v) => ({
       split: 'Focus mode shows the tiles that would help you, your best discards, and the ready hands in reach, one at a time.',
       waits: 'Focus mode lists every tile you could win on, how to get there and what each win is worth. Discard numbers show on your tiles.',

@@ -77,7 +77,15 @@ export function createAmericanTable(d) {
         await d.waitUnpaused();
         return amBotTurn(g, seat, opts, persona);
       },
-      decideReaction: (g, seat, tile, from, opts) => amBotReaction(g, seat, tile, from, opts, persona),
+      // a call (or mahjong) takes as long as a turn would; passing stays instant
+      async decideReaction(g, seat, tile, from, opts) {
+        const a = amBotReaction(g, seat, tile, from, opts, persona);
+        if (a && a.type !== 'pass') {
+          await sleep(d.speed());
+          await d.waitUnpaused();
+        }
+        return a;
+      },
     };
   }
   const game = () => d.game();
