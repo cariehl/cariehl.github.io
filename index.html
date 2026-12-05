@@ -89,6 +89,25 @@
     .tags span.mobile { border-color: var(--accent); color: var(--accent); }
     .empty { color: var(--dim); }
 
+    /* Favorites: index script wraps each card in .card and adds the star. */
+    .card { position: relative; display: flex; flex-direction: column; }
+    .card[hidden] { display: none; }
+    .card > .game { flex: 1; }
+    .fav {
+      position: absolute; top: 10px; right: 10px; z-index: 1;
+      width: 40px; height: 40px; border-radius: 50%;
+      display: grid; place-items: center; padding: 0;
+      font: 22px/1 system-ui, sans-serif; color: #fff;
+      background: rgba(13, 11, 22, .72); border: 1px solid rgba(255, 255, 255, .18);
+      cursor: pointer; transition: transform .15s ease, background .15s ease, color .15s ease;
+    }
+    .card:hover > .fav { transform: translateY(-3px); }
+    .card > .fav:hover { transform: translateY(-3px) scale(1.08); background: rgba(13, 11, 22, .9); }
+    .fav:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .fav[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+    .card.favorite > .game { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+    .card.favorite > .game:hover, .card.favorite > .game:focus-visible { border-color: var(--accent); }
+
     .soon {
       border: 1px dashed var(--line);
       border-radius: 14px;
@@ -107,7 +126,7 @@
   <main>
     <header>
       <h1>Games and apps</h1>
-      <p>Small games and tools that run in your browser. No install, no account.</p>
+      <p>Small games and tools that run in your browser. No install, no account. Tap ☆ on a card to keep your favorites at the top.</p>
     </header>
 
     <div class="filter">
@@ -266,10 +285,12 @@
   </main>
   <script>
     (() => {
-      const KIND = 'games.kind', MOBILE = 'games.filter';
+      const KIND = 'games.kind', MOBILE = 'games.filter', FAVS = 'games.favorites';
       const kindButtons = document.querySelectorAll('.filter [data-kind]');
       const mobileButton = document.querySelector('.filter [data-mobile-toggle]');
-      const cards = document.querySelectorAll('.games .game');
+      const grid = document.querySelector('.games');
+      const soon = grid.querySelector('.soon');
+      const cards = [...grid.querySelectorAll('a.game')];
       const isMobile = (navigator.userAgentData && navigator.userAgentData.mobile) ||
         /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
         (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ||
@@ -287,7 +308,7 @@
         cards.forEach(card => {
           const kind = card.dataset.kind || 'game';
           const hide = (state.kind !== 'all' && kind !== state.kind) || (state.mobile && !card.hasAttribute('data-mobile'));
-          card.hidden = hide;
+          card.parentNode.hidden = hide;
           if (!hide) shown++;
         });
         kindButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kind === state.kind)));
@@ -296,6 +317,45 @@
       }
       kindButtons.forEach(b => b.addEventListener('click', () => { state.kind = b.dataset.kind; store(KIND, state.kind); apply(); }));
       mobileButton.addEventListener('click', () => { state.mobile = !state.mobile; store(MOBILE, state.mobile ? 'mobile' : 'all'); apply(); });
+
+      // Favorites: a star on each card; starred cards sort to the top, in page order.
+      // Saved as a list of card folders (like "orbs") so renaming a game keeps it.
+      const slug = card => card.getAttribute('href').replace(/\/$/, '');
+      const loadFavs = () => { try { const v = JSON.parse(load(FAVS)); return new Set(Array.isArray(v) ? v : []); } catch (e) { return new Set(); } };
+      let favs = loadFavs();
+      const entries = cards.map(card => {
+        const wrap = document.createElement('div');
+        wrap.className = 'card';
+        card.before(wrap);
+        wrap.appendChild(card);
+        const star = document.createElement('button');
+        star.type = 'button';
+        star.className = 'fav';
+        wrap.appendChild(star);
+        const entry = { card, wrap, star, slug: slug(card), name: card.querySelector('h2').textContent.replace(/^[^\p{L}\p{N}]+/u, '').trim() };
+        star.addEventListener('click', () => {
+          favs = loadFavs();
+          if (favs.has(entry.slug)) favs.delete(entry.slug); else favs.add(entry.slug);
+          store(FAVS, JSON.stringify([...favs]));
+          sortFavs();
+          star.focus();
+        });
+        return entry;
+      });
+      function sortFavs() {
+        for (const e of entries) {
+          const on = favs.has(e.slug);
+          e.wrap.classList.toggle('favorite', on);
+          e.star.setAttribute('aria-pressed', String(on));
+          e.star.textContent = on ? '★' : '☆';
+          e.star.title = on ? 'Remove from favorites' : 'Add to favorites';
+          e.star.setAttribute('aria-label', `Favorite ${e.name}`);
+        }
+        const ordered = [...entries.filter(e => favs.has(e.slug)), ...entries.filter(e => !favs.has(e.slug))];
+        for (const e of ordered) grid.insertBefore(e.wrap, soon);
+      }
+      window.addEventListener('storage', e => { if (e.key === FAVS) { favs = loadFavs(); sortFavs(); } });
+      sortFavs();
       apply();
     })();
   </script>

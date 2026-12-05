@@ -8,7 +8,7 @@
 // SHELL_VERSION is stamped by scripts/offline-manifest.mjs; a new value makes
 // browsers install this worker again and refresh the precached front page.
 
-const SHELL_VERSION = 'c31e0662775f';
+const SHELL_VERSION = 'e0a882a59906';
 const SHELL = `shell-${SHELL_VERSION}`;
 const SITE = 'site-v1';   // everything else: games, saved or just played
 const FONTS = 'fonts-v1'; // Google Fonts, which some games use
