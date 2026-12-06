@@ -1,7 +1,7 @@
 // The help panel: the ? button at the table and Game Rules & Info on the menu. Three tabs,
 // Rules, Yaku (Hands in American) and Interface, written for the game type in play (or picked
 // on the menu). The Yaku tab's list and example hands live in yaku-guide.js.
-// ui.js passes `d`: page helpers, the rule and wallet numbers, and the bots.
+// ui.js (the entry point) passes `d`: page helpers, the rule and wallet numbers, and the bots.
 
 import { YAKU_GROUPS, groupTypes } from './yaku-guide.js';
 

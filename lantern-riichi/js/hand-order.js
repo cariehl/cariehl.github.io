@@ -1,7 +1,7 @@
 // Your hand's order. With Sort on (settings.autoSort, the default) the hand is sorted on every
 // redraw. Drag a tile to move it and Sort turns off: from then on the hand keeps your order
 // (ui.order), dropping tiles that leave it and adding new ones on the right, until Sort goes
-// back on. Used by the riichi table (ui.js) and the American one (american/table.js).
+// back on. Used by the riichi table (ui/table.js) and the American one (american/table.js).
 
 // `prev` in the order of the tiles still in `ids`, then the new ones in `ids` order.
 export function orderHand(ids, prev) {

@@ -5,7 +5,7 @@
 //           and on your hand tiles how many waits each cut keeps and how dangerous it is
 //   matrix  every tile type in a 4×9 grid, coloured by what it does for you, with stats beside
 // Split and Waits are built on target hands (targets.js): ready hands within 3 draws.
-// ui.js passes `d` (the same helpers focus.js gets).
+// ui/play.js passes `d` (the same helpers focus.js gets).
 
 import { typeOf, counts, isYaochu, suitOf, doraOf, isRed } from './tiles.js';
 import { shanten, shantenRegular, shantenChiitoi, shantenKokushi } from './shanten.js';

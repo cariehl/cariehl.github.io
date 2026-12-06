@@ -1,7 +1,7 @@
 // Backups of everything the game keeps in this browser, so saves survive the browser
 // clearing site data (Safari does after 7 days without a visit) or a move to another
 // device or to the Home Screen app (which on iPhone has its own storage).
-// No DOM here; ui.js does the downloading and file picking.
+// No DOM here; ui/data.js does the downloading and file picking.
 
 // Every localStorage key the game writes. A new key needs adding here to be backed up.
 export const KEYS = [

@@ -1,0 +1,310 @@
+// Playing a game: the agents for you and the bots, the American table and focus mode, the
+// game loop's events, finishing a game, leaving the table and the pause menu.
+
+import * as W from '../wallet.js';
+import { AmericanGame } from '../american/game.js';
+import { createAmericanTable } from '../american/table.js';
+import { amTileLongName, amType } from '../american/tiles.js';
+import { botReaction, botTurn, personaById } from '../bots.js';
+import { createFocus } from '../focus.js';
+import { Game, RULES, roundName } from '../game.js';
+import { addGame, makeRecord } from '../history.js';
+import { createRecorder } from '../replay.js';
+import { WIND_NAMES, tileLongName, typeOf } from '../tiles.js';
+import { keepData } from './data.js';
+import { $, btn, el, fmt, show, signed, sleep } from './dom.js';
+import { renderMenu } from './menu.js';
+import { addCashOut, deltasEl, endSheet, handSheet } from './results.js';
+import { settingToggles } from './settings-sheet.js';
+import { openSheet, sheetHead } from './sheets.js';
+import { PER_POINT, SAVE_KEY, botDelay, discardStyle, game, holdBots, isAm, myAvatar, myName, myOpps, pauseFor, saveSettings, saveWallet, seats, setGame, setSeats, settings, ui, waitUnpaused, wallet, writeJSON } from './state.js';
+import { render, updateMatches, visibleRemaining } from './table.js';
+import { meldEl, tileEl, typeTile } from './tile-els.js';
+
+// ---------------------------------------------------------------- agents
+
+const human = {
+  decideTurn(g, seat, opts) {
+    const p = g.h.players[seat];
+    if (opts.canTsumo && settings.autoWin) return { type: 'tsumo' };
+    // in riichi the drawn tile goes out by itself, as slowly as a bot's turn
+    if (p.riichi && settings.riichiAutoDiscard && !opts.canTsumo && !opts.ankan.length) return sleep(botDelay()).then(waitUnpaused).then(() => ({ type: 'discard', tile: opts.drawn }));
+    return new Promise((resolve) => {
+      ui.turn = { opts, resolve: (a) => { ui.turn = null; ui.selected = null; ui.riichiMode = false; ui.kanPick = false; resolve(a); } };
+      render();
+    });
+  },
+  decideReaction(g, seat, tile, from, opts) {
+    if (opts.ron && settings.autoWin) return { type: 'ron' };
+    if (!opts.ron && settings.noCalls) return { type: 'pass' };
+    return new Promise((resolve) => {
+      ui.react = { tile, from, opts, resolve: (a) => { ui.react = null; render(); resolve(a); } };
+      render();
+    });
+  },
+};
+
+// the pause menu holds the bots until it closes
+
+function botAgent(persona) {
+  return {
+    async decideTurn(g, seat, opts) {
+      await sleep(botDelay());
+      await waitUnpaused();
+      return botTurn(g, seat, opts, persona);
+    },
+    // a call (or ron) takes as long as a turn would; passing stays instant
+    async decideReaction(g, seat, tile, from, opts) {
+      const a = botReaction(g, seat, tile, from, opts, persona);
+      if (a && a.type !== 'pass') {
+        await sleep(botDelay());
+        await waitUnpaused();
+      }
+      return a;
+    },
+  };
+}
+
+// The American table (js/american/table.js), given what it needs from this page.
+export const AM = createAmericanTable({
+  $, el, btn, sleep, fmt, signed, tileEl, openSheet, sheetHead, callout, settings, ui,
+  game: () => game,
+  seats: () => seats,
+  speed: botDelay,
+  waitUnpaused: () => waitUnpaused(),
+  discardStyle: () => discardStyle(),
+  render: () => render(),
+  renderFocus: () => FOCUS.render(),
+  hintShown: () => FOCUS.hintShown(),
+  updateMatches: () => updateMatches(),
+  deltasEl: (dl, sc) => deltasEl(dl, sc),
+  addCashOut: (btns, rec, done) => addCashOut(btns, rec, done),
+  helperPersona: () => personaById('kuma'),
+  pauseFor: () => pauseFor(),
+});
+
+// Focus mode (js/focus.js): a big hand and a panel in place of the table.
+export const FOCUS = createFocus({
+  $, el, settings, ui, saveSettings, typeTile,
+  game: () => game,
+  seats: () => seats,
+  render: () => render(),
+  visibleRemaining: (s, h) => visibleRemaining(s, h),
+  amHands: (box) => AM.focusHands(box),
+  info: () => (game.mode === 'american' ? AM.focusInfo() : riichiFocusInfo()),
+});
+
+function riichiFocusInfo() {
+  const g = game, H = g.h;
+  return {
+    rows: [['Man', [0, 1, 2, 3, 4, 5, 6, 7, 8]], ['Pin', [9, 10, 11, 12, 13, 14, 15, 16, 17]], ['Sou', [18, 19, 20, 21, 22, 23, 24, 25, 26]], ['Honors', [27, 28, 29, 30, 31, 32, 33]]],
+    unseen: visibleRemaining(0, H.players[0].hand),
+    wall: H.wall.length,
+    typeTile,
+    tile: tileEl,
+    exposures: (s) => H.players[s].melds.map(meldEl),
+    discards: (s) => H.players[s].discards,
+    seatLine: (s) => {
+      const p = H.players[s], w = g.seatWind(s);
+      return `${p.riichi ? '<span class="riichi-tag">Riichi</span>' : ''}${WIND_NAMES[w]}${w === 0 ? ' · dealer' : ''} · ${fmt(g.scores[s])}`;
+    },
+  };
+}
+
+// One line in focus mode's log for each thing that happens at the table.
+let lastCaller = null;
+function logEvent(type, d, g) {
+  const names = seats.map((s) => s.name);
+  const am = g.mode === 'american';
+  const tn = (id) => (am ? amTileLongName(amType(id)) : tileLongName(typeOf(id)));
+  const tt = (t) => (am ? amTileLongName(t) : tileLongName(t));
+  const say = (x) => { FOCUS.note(x); };
+  switch (type) {
+    case 'handStart': FOCUS.reset(); ui.peek = null; ui.order = null; lastCaller = null; say(am ? g.handName() : roundName(g.round)); break;
+    case 'charleston': say(`Everyone passed tiles to the ${{ 1: 'right', 2: 'across', 3: 'left' }[d.dir].replace('across', 'player across')}.`); break;
+    case 'courtesy': say(`You passed ${d.counts[0] === 1 ? '1 tile' : `${d.counts[0]} tiles`} across in the courtesy pass.`); break;
+    case 'discard':
+      // "Rin called 5 Bam from Kuma (pung), discarded Flower" reads as one move
+      // a peek at the discard hints lasts until your discard
+      if (d.seat === 0) ui.peek = null;
+      if (lastCaller === d.seat) FOCUS.amend(`, discarded ${tn(d.tile)}`);
+      else say(`${names[d.seat]} discarded ${tn(d.tile)}${d.riichi ? ' and declared riichi' : ''}`);
+      lastCaller = null;
+      break;
+    case 'call': {
+      lastCaller = d.seat;
+      const what = am ? { 3: 'pung', 4: 'kong', 5: 'quint', 6: 'sextet' }[d.exposure.n] : { pon: 'pon', chi: 'chi', minkan: 'kan' }[d.type];
+      const t = am ? d.exposure.t : typeOf(d.meld.called ?? d.meld.tiles[0]);
+      say(`${names[d.seat]} called ${what} on ${tt(t)} from ${names[d.from]}`);
+      break;
+    }
+    case 'swap': say(`${names[d.seat]} swapped for a joker in ${d.owner === d.seat ? 'their own' : `${names[d.owner]}’s`} exposure`); break;
+    case 'kan': say(`${names[d.seat]} declared a kan`); break;
+    case 'handEnd': say(d.kind === 'mahjong' ? `${names[d.wins[0].seat]} made Mahjong!` : d.kind === 'ron' || d.kind === 'tsumo' ? `${d.wins.map((w) => names[w.seat]).join(' and ')} won by ${d.kind}.` : 'The hand ended in a draw.'); break;
+  }
+}
+
+// ---------------------------------------------------------------- game flow
+
+export async function startGame(save) {
+  const opp = save ? save.opponents : myOpps().slice();
+  const personas = opp.map(personaById);
+  const stake = W.stakeById(save ? save.stake || 'free' : settings.stake);
+  const american = save ? save.state.mode === 'american' : isAm();
+  const length = save ? save.state.length : settings.length;
+  const endless = length === 'endless';
+  // endless: the coins you bring become your starting points; the opponents start on 0
+  const bring = save ? save.bring || 0 : endless ? W.clampBring(wallet, stake, settings.bring ?? stake.buyIn) : 0;
+  if (!save) {
+    if (endless ? !W.canEndless(wallet, stake) || !W.payIn(wallet, bring) : !W.payBuyIn(wallet, stake)) { renderMenu(); return; }
+    saveWallet();
+  }
+  const startScores = endless && !save ? [(bring / stake.rate) * PER_POINT(american), 0, 0, 0] : null;
+  const av = myAvatar();
+  // seat 0 is "You" in the game's own messages; tag is the name on your card at the table
+  setSeats([{ name: 'You', tag: myName(), emoji: av.emoji, color: av.color, persona: null, style: 'You' }].concat(
+    // the same opponent in two seats: number the repeats so the table can tell them apart
+    personas.map((p, i) => {
+      const dup = personas.filter((q) => q.id === p.id).length > 1;
+      const nth = personas.slice(0, i + 1).filter((q) => q.id === p.id).length;
+      return { name: dup ? `${p.name} ${nth}` : p.name, emoji: p.emoji, color: p.color, persona: p.id, style: p.style };
+    }),
+  ));
+  const seed = (Math.random() * 2 ** 31) | 0;
+  const resume = save ? save.state : null;
+  if (american) {
+    const agents = [AM.human, ...personas.map(AM.botAgent)];
+    setGame(new AmericanGame({ agents, length, seed, hooks: { event: onEvent }, resume, cardId: settings.amCard, startScores }));
+  } else {
+    const agents = [human, ...personas.map(botAgent)];
+    setGame(new Game({ agents, length, seed, hooks: { event: onEvent }, resume, startScores }));
+  }
+  game.opponents = opp;
+  game.stake = stake;
+  game.tournament = !endless && (save ? !!save.tournament : !!settings.tournament);
+  game.bring = bring;
+  game.recorder = createRecorder(save && save.replays ? save.replays : []);
+  Object.assign(ui, { turn: null, react: null, selected: null, riichiMode: false, reveal: false, pass: null, vote: null, courtesy: null, swapPick: false, fresh: null, amPin: null, lastDiscard: null });
+  FOCUS.reset();
+  document.body.classList.toggle('american', american);
+  show('game');
+  const g = game;
+  try {
+    await g.run();
+  } catch (e) {
+    if (e && e.message === 'quit') return;
+    console.error(e);
+    alert('Something went wrong: ' + e.message);
+  }
+}
+
+class Quit extends Error { constructor() { super('quit'); } }
+
+async function onEvent(type, d, g) {
+  if (g !== game) throw new Quit(); // the player left this game
+  await waitUnpaused();
+  if (g !== game) throw new Quit();
+  g.recorder.event(type, d, g);
+  logEvent(type, d, g);
+  if (g.mode === 'american') {
+    if (type === 'handStart') writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id, tournament: g.tournament, bring: g.bring, replays: g.recorder.replays });
+    if (type === 'gameEnd') await finishGame(d, g);
+    else await AM.onEvent(type, d, g);
+    if (g !== game) throw new Quit();
+    return;
+  }
+  switch (type) {
+    case 'handStart':
+      ui.reveal = false;
+      ui.lastDiscard = null;
+      writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id, tournament: g.tournament, bring: g.bring, replays: g.recorder.replays });
+      render();
+      await callout(`${roundName(g.round)}${g.honba ? ` · ${g.honba} honba` : ''}`, null, 1000);
+      break;
+    case 'draw':
+      ui.lastDiscard = null; // the discard can no longer be called
+      render();
+      break;
+    case 'discard':
+      ui.lastDiscard = d.seat;
+      render(true);
+      if (d.riichi) await callout('Riichi', d.seat, 750);
+      break;
+    case 'call':
+      ui.lastDiscard = null;
+      render();
+      await callout({ pon: 'Pon', chi: 'Chi', minkan: 'Kan' }[d.type], d.seat, 650);
+      break;
+    case 'kan':
+      render();
+      await callout('Kan', d.seat, 650);
+      break;
+    case 'riichi':
+    case 'dora':
+      render();
+      break;
+    case 'handEnd':
+      ui.reveal = true;
+      render();
+      if (d.kind === 'ron' || d.kind === 'tsumo') {
+        for (const w of d.wins) await callout(d.kind === 'ron' ? 'Ron' : 'Tsumo', w.seat, 800);
+      } else await sleep(600);
+      await handSheet(d, g);
+      break;
+    case 'gameEnd':
+      await finishGame(d, g);
+      break;
+  }
+  if (g !== game) throw new Quit();
+}
+
+async function finishGame(d, g) {
+  try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
+  const me = d.final.find((f) => f.seat === 0);
+  // tournaments pay by place, plus a bonus for each point above par (js/wallet.js)
+  const money = g.endless ? W.settleEndless(wallet, g.stake, g.bring, g.scores[0] / PER_POINT(g.mode === 'american'))
+    : g.tournament
+    ? W.settleTournament(wallet, g.stake, d.final, 0, g.mode === 'american' ? me.points : (me.score - RULES.returnPoints) / 1000)
+    : W.settleGame(wallet, g.stake, me.points);
+  saveWallet();
+  const rec = makeRecord(g, seats, g.recorder.replays);
+  rec.money = money;
+  addGame(rec);
+  // a finished game is worth keeping: ask the browser not to clear this site's data
+  keepData();
+  await endSheet(d, g, money);
+}
+
+async function callout(text, seat, ms) {
+  const c = $('#callout');
+  c.className = seat === null || seat === undefined ? '' : `at-${seat}`;
+  c.textContent = text;
+  c.hidden = false;
+  c.style.animation = 'none';
+  void c.offsetWidth;
+  c.style.animation = '';
+  await sleep(ms);
+  c.hidden = true;
+}
+
+// Back to the menu; the game (and its buy-in) stays, and restarts from the start of this hand.
+function leaveTable() {
+  if (!$('#sheet').hidden) return;
+  setGame(null); renderMenu(); show('menu');
+}
+$('#exitBtn').onclick = () => leaveTable();
+
+// pause menu
+$('#pauseBtn').onclick = () => {
+  if (!$('#sheet').hidden) return;
+  const unpause = holdBots();
+  openSheet((card, done0) => {
+    const done = () => { done0(); unpause(); };
+    sheetHead(card, 'Paused', { close: done });
+    card.appendChild(el('p', 'sub', `This is ${game.mode === 'american' ? game.handName() : roundName(game.round)}. If you leave the table, your game and buy-in are kept, and play picks up again from the start of this hand.`));
+    const btns = el('div', 'sheet-btns');
+    btns.appendChild(btn('Leave table', 'danger', () => { done(); leaveTable(); }));
+    card.appendChild(btns);
+    settingToggles(card, game.mode === 'american' ? 'american' : 'riichi');
+  });
+};

@@ -227,8 +227,8 @@
    ]
   },
   "lantern-riichi": {
-   "version": "378055641fa3",
-   "bytes": 511806,
+   "version": "3ee25bdc415d",
+   "bytes": 519864,
    "files": [
     "lantern-riichi/",
     "lantern-riichi/css/style.css",
@@ -258,6 +258,20 @@
     "lantern-riichi/js/targets.js",
     "lantern-riichi/js/tileart.js",
     "lantern-riichi/js/tiles.js",
+    "lantern-riichi/js/ui/cards.js",
+    "lantern-riichi/js/ui/data.js",
+    "lantern-riichi/js/ui/dom.js",
+    "lantern-riichi/js/ui/history-page.js",
+    "lantern-riichi/js/ui/looks.js",
+    "lantern-riichi/js/ui/menu.js",
+    "lantern-riichi/js/ui/play.js",
+    "lantern-riichi/js/ui/results.js",
+    "lantern-riichi/js/ui/settings-sheet.js",
+    "lantern-riichi/js/ui/sheets.js",
+    "lantern-riichi/js/ui/state.js",
+    "lantern-riichi/js/ui/table.js",
+    "lantern-riichi/js/ui/tile-els.js",
+    "lantern-riichi/js/ui/wallet-sheets.js",
     "lantern-riichi/js/ui.js",
     "lantern-riichi/js/wallet.js",
     "lantern-riichi/js/yaku-guide.js"

@@ -1,6 +1,6 @@
 // The American mahjong table in the page: agents for you and the bots, the table and hand,
 // the hint strip, the card sheet, result sheets, history rows and the rules text.
-// ui.js owns the screens and passes in what this needs (see createAmericanTable's argument).
+// ui/play.js creates it and passes in what this needs (see createAmericanTable's argument).
 
 import { amType, amCounts, amSort, isJoker, JOKER } from './tiles.js';
 import { arrangeHand, arranging } from '../hand-order.js';

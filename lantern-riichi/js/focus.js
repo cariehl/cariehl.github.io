@@ -2,7 +2,7 @@
 // tabs. Hands: how close you are to each hand on the card (American) or, for riichi, one of
 // focus-riichi.js's layouts (Split, Waits or Matrix, picked in Settings). Tiles: how many of every tile you haven't seen yet. Table: each opponent's
 // exposures and discards, and a log of what just happened.
-// ui.js and american/table.js supply the mode-specific parts through `d`.
+// ui/play.js and american/table.js supply the mode-specific parts through `d`.
 
 import { createRiichiLayouts, LAYOUTS } from './focus-riichi.js';
 import { dangerReport } from './bots.js';

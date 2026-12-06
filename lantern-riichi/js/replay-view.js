@@ -1,5 +1,5 @@
 // The replay page: step through a saved hand move by move with every hand face up.
-// ui.js passes in the helpers it shares (see createReplayView's argument).
+// ui/history-page.js passes in the helpers it shares (see createReplayView's argument).
 
 import { replayStates } from './replay.js';
 

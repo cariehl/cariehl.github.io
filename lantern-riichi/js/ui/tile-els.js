@@ -1,0 +1,73 @@
+// Tiles and melds as page elements, and rows of them for result sheets and history.
+
+import { amTileLongName, amTileName, amType } from '../american/tiles.js';
+import { faceUrl } from '../tileart.js';
+import { isRed, tileLongName, tileName, typeOf } from '../tiles.js';
+import { el } from './dom.js';
+
+// Dora tile types of the hand on the table, for the gold shading.
+let doraTypes = new Set();
+export function setDoraTypes(s) { doraTypes = s; }
+
+// Ids 136+ are American flowers and jokers; `am` also turns off red fives and dora shading.
+export const tType = (id) => (id >= 136 ? amType(id) : typeOf(id));
+export function tileEl(id, { back = false, side = false, cls = '', dora = true, am = false } = {}) {
+  const face = !back && id !== null && id !== undefined;
+  const red = face && !am && isRed(id);
+  const isDora = face && !am && dora && doraTypes.has(typeOf(id));
+  const e = el('div', 'tile' + (back ? ' back' : '') + (side ? ' side' : '') + (red ? ' red' : '') + (isDora ? ' dora' : '') + (cls ? ' ' + cls : ''));
+  if (face) {
+    const t = tType(id);
+    const f = el('i');
+    f.style.backgroundImage = faceUrl(t, red);
+    e.appendChild(f);
+    e.dataset.id = id;
+    e.title = am ? amTileLongName(t) : tileLongName(t) + (red ? ' (red)' : '');
+    const sfx = am ? 'cdb' : 'mps';
+    const lbl = el('b', 'lbl s' + (t < 27 ? Math.floor(t / 9) : 3), t < 27 ? `${t % 9 + 1}<i class="sfx">${sfx[Math.floor(t / 9)]}</i>` : am ? amTileName(t) : tileName(t));
+    e.appendChild(lbl);
+  }
+  return e;
+}
+export const typeTile = (t, opts) => tileEl(t * 4 + 1, opts);
+
+// rel: 0 = taken from me (closed), 1 = from the player to the right, 2 = across, 3 = left
+export function meldEl(m) {
+  const box = el('div', 'meld');
+  const tiles = m.tiles.slice().sort((a, b) => a - b);
+  if (m.kind === 'ankan') {
+    tiles.forEach((id, i) => box.appendChild(tileEl(id, { back: i === 0 || i === 3 })));
+    return box;
+  }
+  let rest = tiles.filter((id) => id !== m.called && id !== m.added);
+  const called = m.called ?? tiles[0];
+  const sidePos = m.rel === 3 ? 0 : m.rel === 2 ? 1 : 2; // left, middle, right
+  const order = rest.slice();
+  if (m.kind === 'minkan') order.splice(m.rel === 2 ? 1 : sidePos === 2 ? 3 : 0, 0, called);
+  else order.splice(Math.min(sidePos, order.length), 0, called);
+  for (const id of order) {
+    if (id === called) {
+      if (m.kind === 'kakan') {
+        const st = el('div', 'stack');
+        st.appendChild(tileEl(m.added, { side: true }));
+        st.appendChild(tileEl(called, { side: true }));
+        box.appendChild(st);
+      } else box.appendChild(tileEl(id, { side: true }));
+    } else box.appendChild(tileEl(id));
+  }
+  return box;
+}
+
+export function handRow(hand, melds, winTile) {
+  const row = el('div', 'res-hand');
+  for (const id of hand.slice().sort((a, b) => a - b)) row.appendChild(tileEl(id));
+  if (winTile !== undefined && winTile !== null) { row.appendChild(el('span', 'gap')); row.appendChild(tileEl(winTile, { cls: 'hl' })); }
+  for (const m of melds || []) row.appendChild(meldEl(m));
+  return row;
+}
+
+export function tilesRow(ids, opts) {
+  const r = el('div', 'tiles');
+  for (const id of ids) r.appendChild(tileEl(id, opts));
+  return r;
+}

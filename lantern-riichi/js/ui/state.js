@@ -1,0 +1,102 @@
+// What the interface keeps between moments: settings and the wallet (saved in localStorage),
+// the game in play and its seats, the `ui` object of in-progress choices, and the pause gate
+// that holds the bots while a sheet is open.
+
+import * as W from '../wallet.js';
+import { AM_RULES } from '../american/game.js';
+import { AM_PERSONAS, PERSONAS } from '../bots.js';
+
+// ---------------------------------------------------------------- settings & saves
+
+const SETTINGS_KEY = 'lantern-riichi.settings.v1';
+export const SAVE_KEY = 'lantern-riichi.save.v1';
+export const settings = Object.assign(
+  { mode: 'riichi', amCard: 'lantern-2026', opponents: ['mashi', 'fuku', 'kame'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', riichiAutoDiscard: true, focus: false, autoSort: true, hintBtn: true, sortBtn: true, focusBtn: true, focusTab: 'hands', focusLayout: 'split', focusSort: 'likely', hudTab: 'table', discardHint: 'focus', tournament: false },
+  readJSON(SETTINGS_KEY) || {},
+);
+export function readJSON(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }
+export function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } }
+// older saves kept corner labels as their own switch
+if (settings.tileLabels && settings.tileStyle !== 'clear') settings.tileStyle = 'labels';
+delete settings.tileLabels;
+// focus mode always has the hand at the bottom now
+delete settings.focusLow;
+// Discard hints was a checkbox (on = always) before it had Never / Focus mode / Always
+if (settings.discardHint === true) settings.discardHint = 'always';
+if (!['never', 'focus', 'always'].includes(settings.discardHint)) settings.discardHint = 'focus';
+// the List, Table and Dashboard focus layouts were replaced by Split and Waits
+if (!['split', 'waits', 'matrix'].includes(settings.focusLayout)) settings.focusLayout = 'split';
+// opponents are three seats now; older picks could leave fewer than three chosen
+// riichi and American each keep their own three, from their own cast
+for (const [key, cast, defs] of [['opponents', PERSONAS, ['mashi', 'fuku', 'kame']], ['amOpponents', AM_PERSONAS, ['dottie', 'hazel', 'pearl']]]) {
+  const ids = new Set(cast.map((p) => p.id));
+  const list = (Array.isArray(settings[key]) ? settings[key] : []).filter((id) => ids.has(id));
+  for (const d of defs) if (list.length < 3) list.push(d);
+  settings[key] = list.slice(0, 3);
+}
+// Discarding has no Auto any more: a phone or tablet starts on two taps, a computer on one
+if (!['one', 'two', 'button'].includes(settings.tapMode)) settings.tapMode = matchMedia('(pointer: coarse)').matches ? 'two' : 'one';
+// American tile strength is now the discard hint in American games
+delete settings.amStrength;
+// ◎ is a plain on/off switch for focus mode again; discard hints have their own button
+delete settings.focusPress;
+export function saveSettings() { writeJSON(SETTINGS_KEY, settings); }
+// Fast is what Normal used to be; each step slower is about 1.7× longer.
+const SPEED = { slow: 1500, normal: 900, fast: 520 };
+export const botDelay = () => SPEED[settings.speed] || SPEED.normal;
+
+const WALLET_KEY = 'lantern-riichi.wallet.v1';
+export const wallet = Object.assign(W.newWallet(), readJSON(WALLET_KEY) || {});
+export function saveWallet() { writeJSON(WALLET_KEY, wallet); }
+
+// Your icon, in the background colour you picked (or the icon's own).
+export function myAvatar() {
+  const c = W.cosmeticById(wallet.equipped.avatar) || W.cosmeticById('av-smile');
+  return { ...c, color: settings.avatarColor || c.color };
+}
+export const myName = () => settings.playerName || 'You';
+
+// ---------------------------------------------------------------- the game in play
+
+// Other modules read `game` and `seats` as live bindings; only setGame and setSeats change them.
+export let game = null;
+export let seats = null; // [{ name, emoji, color, persona, style }]
+export const ui = { turn: null, react: null, selected: null, hover: null, riichiMode: false, reveal: false, kanPick: false, peek: null, order: null };
+export function setGame(g) { game = g; }
+export function setSeats(s) { seats = s; }
+
+export const isAm = () => settings.mode === 'american';
+// the opponents for the chosen game type, and that type's cast
+export const oppKey = () => (isAm() ? 'amOpponents' : 'opponents');
+export const myOpps = () => settings[oppKey()];
+export const cast = () => (isAm() ? AM_PERSONAS : PERSONAS);
+
+// Endless games (js/wallet.js): a point is 1,000 table points in riichi, AM_RULES.pointsPer in American.
+export const PER_POINT = (american) => (american ? AM_RULES.pointsPer : 1000);
+export const cashValue = (g) => W.cashOutValue(g.stake, g.scores[0] / PER_POINT(g.mode === 'american'));
+
+// How a tap discards (the Discarding setting): 'one' tap, 'two' taps (lift, then tap again),
+// or 'button' (lift, then press Discard).
+export function discardStyle() {
+  return ['one', 'two', 'button'].includes(settings.tapMode) ? settings.tapMode : 'two';
+}
+
+// Corner labels and Clear tiles read in letters, so the seat winds do too.
+export const latinWinds = () => settings.tileStyle === 'labels' || settings.tileStyle === 'clear';
+
+// the pause menu holds the bots until it closes
+let pauseGate = null;
+export const waitUnpaused = () => pauseGate?.promise;
+// hold the bots while a sheet (the card, the help) is open over the table; returns the release
+export function pauseFor() {
+  if (pauseGate) return null;
+  let release;
+  pauseGate = { promise: new Promise((r) => { release = r; }) };
+  return () => { pauseGate = null; release(); };
+}
+// hold the bots unconditionally (the pause menu); returns the release
+export function holdBots() {
+  let release;
+  pauseGate = { promise: new Promise((r) => { release = r; }) };
+  return () => { pauseGate = null; release(); };
+}
