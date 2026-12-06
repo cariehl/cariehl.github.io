@@ -33,7 +33,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .icon-btn:hover { background: rgba(255, 255, 255, 0.06); }
 
 /* ---------------------------------------------------------------- menu */
-#menu { display: flex; justify-content: center; padding: max(14px, env(safe-area-inset-top)) 16px 24px; background: radial-gradient(ellipse at 50% -10%, rgba(232, 163, 61, 0.22), transparent 60%), var(--bg); }
+/* the menu is pinned to the screen and scrolls inside itself only when its content is taller than the screen.
+   As a 100dvh-tall page it could end up a pixel or so taller than the window on phones with fractional pixel
+   ratios, and Chrome on Android then let the whole page scroll (and its address bar slide away) for no reason. */
+#menu { position: fixed; inset: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; justify-content: center; padding: max(14px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); background: radial-gradient(ellipse at 50% -10%, rgba(232, 163, 61, 0.22), transparent 60%), var(--bg); }
 .menu-card { width: 100%; max-width: 640px; }
 .lanterns { display: flex; justify-content: center; gap: 28px; font-size: 28px; height: 44px; filter: drop-shadow(0 0 14px rgba(232, 120, 40, 0.7)); }
 /* each lantern bobs and sways on its own slow cycle, so they never move in step */
