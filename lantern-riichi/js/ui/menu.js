@@ -94,7 +94,7 @@ function seatSheet(seat) {
     for (const p of cast()) {
       const b = el('button', 'persona' + (myOpps()[seat] === p.id ? ' on' : ''));
       const elsewhere = myOpps().filter((x, i) => i !== seat && x === p.id).length;
-      b.innerHTML = `<span class="av" style="--c:${p.color}">${p.emoji}</span><b>${p.name}</b><span class="style">${p.style}${elsewhere ? ' (also in another seat)' : ''}</span><p>${blurbOf(p)}</p>`;
+      b.innerHTML = `<span class="av" style="--c:${p.color}">${p.emoji}</span><b>${p.name}</b><span class="style">${p.style}</span>${elsewhere ? '<span class="seat-note">Also sitting in another seat</span>' : ''}<p>${blurbOf(p)}</p>`;
       b.onclick = () => { myOpps()[seat] = p.id; saveSettings(); close(); };
       grid.appendChild(b);
     }

@@ -76,17 +76,101 @@ function jokerFace() {
 }
 
 // Hong Kong bonus tiles (types 36-43): flowers (plum, orchid, chrysanthemum, bamboo) and
-// seasons (spring, summer, autumn, winter), each with its seat number 1-4 in the corner.
+// seasons (spring, summer, autumn, winter). Each has its own painting, its seat number 1-4 in
+// the top-left corner and its character small in the top-right.
 const BONUS_CHARS = '梅蘭菊竹春夏秋冬';
+const BARK = '#5b3a24', GOLD = '#e3a21a', CREAM = '#fbf7ee', LEAF = '#2e8b57', SKY = '#3a78c2';
+const f1 = (n) => n.toFixed(1);
+// a five-petal blossom
+function blossom(cx, cy, r, petal, eye = GOLD) {
+  let s = '';
+  for (let k = 0; k < 5; k++) {
+    const a = (k * 72 - 90) * Math.PI / 180;
+    s += `<circle cx="${f1(cx + Math.cos(a) * r * 0.58)}" cy="${f1(cy + Math.sin(a) * r * 0.58)}" r="${f1(r * 0.5)}" fill="${petal}"/>`;
+  }
+  return s + `<circle cx="${cx}" cy="${cy}" r="${f1(r * 0.3)}" fill="${CREAM}"/><circle cx="${cx}" cy="${cy}" r="${f1(r * 0.17)}" fill="${eye}"/>`;
+}
+// a pointed leaf from (x, y), length len, pointing at angle deg (0 = right), width w
+function leaf(x, y, len, deg, w, col) {
+  return `<path d="M0 0 Q${f1(len * 0.45)} ${-w} ${len} 0 Q${f1(len * 0.45)} ${w} 0 0z" fill="${col}" transform="translate(${x} ${y}) rotate(${deg})"/>`;
+}
+const BONUS_ART = [
+  // plum: a dark branch in blossom
+  () => `<path d="M6 76 Q14 60 24 54 Q34 48 38 34 Q42 26 49 23" fill="none" stroke="${BARK}" stroke-width="4.2" stroke-linecap="round"/>` +
+    `<path d="M24 54 Q34 58 46 52" fill="none" stroke="${BARK}" stroke-width="2.6" stroke-linecap="round"/><path d="M36 38 Q28 32 26 24" fill="none" stroke="${BARK}" stroke-width="2.2" stroke-linecap="round"/>` +
+    blossom(40, 34, 10, '#d9486b') + blossom(46, 54, 8.5, '#d9486b') + blossom(21, 58, 8, '#e9789a') + blossom(26, 24, 6.5, '#e9789a') +
+    `<circle cx="50" cy="22" r="3" fill="#d9486b"/><circle cx="12" cy="68" r="2.6" fill="#d9486b"/>`,
+  // orchid: arching blades with two purple flowers
+  () => {
+    const pet = (cx, cy, s) => [[-90, 1], [-18, 0.85], [-162, 0.85], [40, 0.7], [140, 0.7]].map(([d, m]) =>
+      `<ellipse cx="0" cy="${f1(-s * 0.55 * m)}" rx="${f1(s * 0.3)}" ry="${f1(s * 0.55 * m)}" fill="${m === 1 ? '#a24bb5' : '#8a3a9c'}" transform="translate(${cx} ${cy}) rotate(${d + 90})"/>`).join('') +
+      `<ellipse cx="${cx}" cy="${f1(cy + s * 0.25)}" rx="${f1(s * 0.24)}" ry="${f1(s * 0.3)}" fill="#e3d24a"/><circle cx="${cx}" cy="${cy}" r="${f1(s * 0.12)}" fill="${RED}"/>`;
+    return `<path d="M30 78 Q20 50 4 40" fill="none" stroke="${LEAF}" stroke-width="3" stroke-linecap="round"/>` +
+      `<path d="M30 78 Q38 46 56 34" fill="none" stroke="${GREEN}" stroke-width="3" stroke-linecap="round"/>` +
+      `<path d="M30 78 Q28 56 14 58" fill="none" stroke="${GREEN}" stroke-width="2.6" stroke-linecap="round"/>` +
+      `<path d="M30 78 Q34 62 50 66" fill="none" stroke="${LEAF}" stroke-width="2.6" stroke-linecap="round"/>` +
+      `<path d="M31 76 Q32 52 36 38" fill="none" stroke="${LEAF}" stroke-width="1.6"/>` +
+      pet(36, 36, 16) + pet(20, 50, 11);
+  },
+  // chrysanthemum: a full golden bloom
+  () => {
+    let s = leaf(30, 68, 18, 200, 6, LEAF) + leaf(30, 62, 18, -20, 6, GREEN) +
+      `<path d="M30 78 L30 50" stroke="${GREEN}" stroke-width="3"/>`;
+    for (let k = 0; k < 18; k++) s += `<ellipse cx="30" cy="${f1(36 - 13)}" rx="3.4" ry="12" fill="#d9831a" transform="rotate(${k * 20} 30 36)"/>`;
+    for (let k = 0; k < 14; k++) s += `<ellipse cx="30" cy="${f1(36 - 8.5)}" rx="3" ry="8.5" fill="${GOLD}" transform="rotate(${k * 25.7 + 10} 30 36)"/>`;
+    for (let k = 0; k < 9; k++) s += `<ellipse cx="30" cy="${f1(36 - 4.5)}" rx="2.4" ry="4.8" fill="#f4c94a" transform="rotate(${k * 40} 30 36)"/>`;
+    return s + `<circle cx="30" cy="36" r="3.4" fill="#b8641a"/>`;
+  },
+  // bamboo: two stalks with a spray of leaves
+  () => {
+    const stalk = (x, y0, y1, w, col) => {
+      let s = `<rect x="${x - w / 2}" y="${y0}" width="${w}" height="${y1 - y0}" rx="1.5" fill="${col}"/>`;
+      for (let y = y0 + 14; y < y1 - 4; y += 15) s += `<rect x="${x - w / 2 - 1}" y="${y}" width="${w + 2}" height="2.4" rx="1" fill="#145a37"/>`;
+      return s + `<line x1="${x - w * 0.2}" y1="${y0 + 3}" x2="${x - w * 0.2}" y2="${y1 - 3}" stroke="${CREAM}" stroke-width="1" opacity=".4"/>`;
+    };
+    return stalk(22, 22, 79, 7, GREEN) + stalk(39, 34, 79, 5.5, LEAF) +
+      leaf(22, 36, 24, -40, 4.5, LEAF) + leaf(22, 36, 22, -70, 4, GREEN) + leaf(22, 36, 20, -110, 4, LEAF) +
+      leaf(39, 49, 20, -20, 4, GREEN) + leaf(39, 49, 18, 10, 3.6, LEAF) + leaf(22, 51, 18, 200, 4, GREEN) + leaf(22, 51, 16, 170, 3.4, LEAF);
+  },
+  // spring: a sprout opening in the warm earth, a butterfly above
+  () => `<path d="M2 80 Q30 62 58 80z" fill="#8a5a34"/><path d="M8 80 Q30 68 52 80z" fill="#a46c3f"/>` +
+    `<path d="M30 72 Q28 56 32 44" fill="none" stroke="${GREEN}" stroke-width="3.4" stroke-linecap="round"/>` +
+    leaf(31, 48, 22, -160, 8, '#4caf50') + leaf(31, 46, 24, -15, 9, LEAF) +
+    `<path d="M31 46 Q33 38 30 32" fill="none" stroke="${GREEN}" stroke-width="2.4" stroke-linecap="round"/>` +
+    leaf(30, 33, 9, -80, 3.8, '#6cc04a') +
+    `<g transform="translate(40 29) rotate(-12)"><ellipse cx="-5" cy="-3" rx="6" ry="4.6" fill="#e9789a" transform="rotate(-25 -5 -3)"/><ellipse cx="5" cy="-3" rx="6" ry="4.6" fill="#e9789a" transform="rotate(25 5 -3)"/>` +
+    `<ellipse cx="-4" cy="4" rx="3.6" ry="3" fill="#d9486b"/><ellipse cx="4" cy="4" rx="3.6" ry="3" fill="#d9486b"/><rect x="-1" y="-6" width="2" height="13" rx="1" fill="${INK}"/></g>`,
+  // summer: a blazing sun over the sea
+  () => {
+    let s = '';
+    for (let k = 0; k < 12; k++) s += `<path d="M30 ${36 - 23} l3.4 8 h-6.8z" fill="${k % 2 ? GOLD : '#e06a1b'}" transform="rotate(${k * 30} 30 36)"/>`;
+    return s + `<circle cx="30" cy="36" r="14" fill="#e06a1b"/><circle cx="30" cy="36" r="10.5" fill="${GOLD}"/>` +
+      `<path d="M2 68 q7 -6 14 0 t14 0 t14 0 t14 0" fill="none" stroke="${SKY}" stroke-width="3.2" stroke-linecap="round"/>` +
+      `<path d="M2 76 q7 -6 14 0 t14 0 t14 0 t14 0" fill="none" stroke="${BLUE}" stroke-width="3.2" stroke-linecap="round"/>`;
+  },
+  // autumn: a falling maple leaf
+  () => {
+    const pts = [[0, -27], [5, -14], [12, -18], [10, -6], [23, -12], [19, -2], [26, 2], [14, 7], [17, 14], [3, 11], [1, 22], [-1, 22], [-3, 11], [-17, 14], [-14, 7], [-26, 2], [-19, -2], [-23, -12], [-10, -6], [-12, -18], [-5, -14]];
+    const d = 'M' + pts.map(([x, y]) => `${x} ${y}`).join(' L') + 'z';
+    return `<g transform="translate(30 40) rotate(-14)"><path d="${d}" fill="#d2491c" stroke="#a3300f" stroke-width="1.4" stroke-linejoin="round"/>` +
+      `<path d="M0 30 L0 -20 M0 2 L18 -8 M0 2 L-18 -8 M0 9 L12 12 M0 9 L-12 12" stroke="#f0a04a" stroke-width="1.4" fill="none" stroke-linecap="round"/>` +
+      `<path d="M0 22 L1 32" stroke="#a3300f" stroke-width="2" stroke-linecap="round"/></g>` +
+      `<g transform="translate(48 70) rotate(30) scale(.36)"><path d="${d}" fill="${GOLD}"/></g>`;
+  },
+  // winter: a snowflake
+  () => {
+    let arm = `<path d="M0 0 V-24 M0 -10 l-6 -6 M0 -10 l6 -6 M0 -18 l-4.5 -4.5 M0 -18 l4.5 -4.5" stroke="${SKY}" stroke-width="3" stroke-linecap="round" fill="none"/>`;
+    let s = '<g transform="translate(30 42)">';
+    for (let k = 0; k < 6; k++) s += `<g transform="rotate(${k * 60})">${arm}</g>`;
+    s += `<polygon points="0,-5 4.3,-2.5 4.3,2.5 0,5 -4.3,2.5 -4.3,-2.5" fill="${BLUE}"/></g>`;
+    return s + [[8, 72], [52, 74], [10, 30], [50, 66], [18, 78]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="${SKY}"/>`).join('');
+  },
+];
 function bonusFace(t) {
-  const k = t - 36, season = k >= 4, n = (k % 4) + 1;
-  const col = season ? BLUE : GREEN;
-  const motif = season
-    ? `<circle cx="44" cy="17" r="7" fill="none" stroke="${RED}" stroke-width="2"/><circle cx="44" cy="17" r="2.6" fill="${RED}"/>`
-    : flowerArt(44, 17, 11);
-  return motif +
-    `<text x="5" y="24" font-size="20" font-family="system-ui,sans-serif" font-weight="800" fill="${RED}">${n}</text>` +
-    `<text x="30" y="66" font-size="36" text-anchor="middle" font-family="${FONT}" font-weight="700" fill="${col}" stroke="${col}" stroke-width="${STROKE}" stroke-linejoin="round">${BONUS_CHARS[k]}</text>`;
+  const k = t - 36, n = (k % 4) + 1, col = k >= 4 ? BLUE : GREEN;
+  return BONUS_ART[k]() +
+    `<text x="3" y="20" font-size="21" font-family="system-ui,sans-serif" font-weight="900" fill="${RED}" stroke="${CREAM}" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${n}</text>` +
+    `<text x="57" y="15" font-size="13" text-anchor="end" font-family="${FONT}" font-weight="700" fill="${col}" stroke="${CREAM}" stroke-width="2.4" paint-order="stroke" stroke-linejoin="round">${BONUS_CHARS[k]}</text>`;
 }
 
 function face(t, red) {
@@ -121,8 +205,8 @@ const NUM_FONT = `system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif`;
 function clearFace(t, red) {
   let suit = '', mark = '', markColor = INK, size = 41;
   if (t >= 36) {
-    const k = t - 36, col = k >= 4 ? BLUE : GREEN;
-    suit = `<text x="3" y="36" font-size="34" font-family="${FONT}" font-weight="700" fill="${col}" stroke="${col}" stroke-width="${STROKE}" stroke-linejoin="round">${BONUS_CHARS[k]}</text>`;
+    const k = t - 36;
+    suit = `<g transform="scale(.68)">${BONUS_ART[k]()}</g>`;
     mark = String((k % 4) + 1); markColor = RED;
   } else if (t === 34) {
     suit = flowerArt(20, 20, 17);
