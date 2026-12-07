@@ -5,12 +5,17 @@
 // agent with two (possibly async) methods:
 //   decideTurn(game, seat, opts)               -> { type: 'discard', tile, riichi? } | { type: 'tsumo' }
 //                                                 | { type: 'ankan', t } | { type: 'kakan', t } | { type: 'kyuushu' }
-//   decideReaction(game, seat, tile, from, opts) -> { type: 'ron' | 'pon' | 'minkan' | 'pass' } | { type: 'chi', combo }
+//   decideReaction(game, seat, tile, from, opts) -> { type: 'ron' | 'pon' | 'minkan' | 'pass' } | { type: 'chi' | 'pon', combo }
+//   (opts.chi and opts.pons list a separate choice for each way a red five can go in or stay out;
+//   opts.pon is the first pon choice, used when an answer names no combo)
 // hooks.event(type, data, game) is awaited after everything that happens, so a UI can animate.
 
-import { typeOf, counts, isYaochu, isWind, isDragon, YAOCHU, WIND_NAMES } from './tiles.js';
+import { typeOf, isRed, counts, isYaochu, isWind, isDragon, YAOCHU, WIND_NAMES } from './tiles.js';
 import { shanten, waitsOf } from './shanten.js';
 import { scoreWin, payment } from './score.js';
+
+// Same tile ids, in any order.
+const sameIds = (a, b) => !!a && !!b && a.length === b.length && a.every((id) => b.includes(id));
 
 export const RULES = {
   startPoints: 25000,
@@ -328,9 +333,20 @@ export class Game {
     c[t]--;
     if (chankan || ankan || q.riichi || !H.wall.length) return opts;
     const ids = (type, n) => q.hand.filter((id) => typeOf(id) === type).slice(0, n);
+    // Ways to take n tiles of a type from the hand that differ in whether the red five goes
+    // into the meld: with a red five and a plain one in hand, both are offered.
+    const picks = (type, n) => {
+      const all = q.hand.filter((id) => typeOf(id) === type);
+      const red = all.filter(isRed), plain = all.filter((id) => !isRed(id));
+      const out = [];
+      if (red.length && plain.length >= n - 1) out.push([...red.slice(0, 1), ...plain.slice(0, n - 1)].sort((a, b) => a - b));
+      if (plain.length >= n) out.push(plain.slice(0, n));
+      return out;
+    };
+    opts.pons = [];
     if (c[t] >= 2) {
-      const combo = ids(t, 2);
-      if (this.hasLegalDiscard(q.hand, combo, new Set([t]))) opts.pon = combo;
+      for (const combo of picks(t, 2)) if (this.hasLegalDiscard(q.hand, combo, new Set([t]))) opts.pons.push(combo);
+      opts.pon = opts.pons[0] || null;
     }
     if (c[t] >= 3 && H.kans < 4) opts.minkan = ids(t, 3);
     if (o === (from + 1) % 4 && t < 27) {
@@ -339,11 +355,13 @@ export class Game {
       for (const [a, b] of pats) {
         if (n + a < 0 || n + b > 8) continue;
         if (!c[t + a] || !c[t + b]) continue;
-        const combo = [ids(t + a, 1)[0], ids(t + b, 1)[0]];
         const forbid = new Set([t]);
         if (a === 1 && n + 3 <= 8) forbid.add(t + 3);
         if (b === -1 && n - 3 >= 0) forbid.add(t - 3);
-        if (this.hasLegalDiscard(q.hand, combo, forbid)) opts.chi.push(combo);
+        for (const x of picks(t + a, 1)) for (const y of picks(t + b, 1)) {
+          const combo = [x[0], y[0]];
+          if (this.hasLegalDiscard(q.hand, combo, forbid)) opts.chi.push(combo);
+        }
       }
     }
     return opts;
@@ -380,10 +398,10 @@ export class Game {
       const rank = { minkan: 2, pon: 2, chi: 1 }[a.type] || 0;
       if (!rank) return;
       let c2 = null;
-      if (a.type === 'pon' && opts.pon) c2 = { seat, type: 'pon', combo: opts.pon };
+      if (a.type === 'pon' && opts.pon) c2 = { seat, type: 'pon', combo: opts.pons.find((cb) => sameIds(cb, a.combo)) || opts.pon };
       if (a.type === 'minkan' && opts.minkan) c2 = { seat, type: 'minkan', combo: opts.minkan };
       if (a.type === 'chi' && opts.chi.length) {
-        const pick = opts.chi.find((cb) => a.combo && cb.map(typeOf).join() === a.combo.map(typeOf).join()) || opts.chi[0];
+        const pick = opts.chi.find((cb) => sameIds(cb, a.combo)) || opts.chi.find((cb) => a.combo && cb.map(typeOf).join() === a.combo.map(typeOf).join()) || opts.chi[0];
         c2 = { seat, type: 'chi', combo: pick };
       }
       if (c2 && (!call || rank > ({ minkan: 2, pon: 2, chi: 1 }[call.type]))) call = { ...c2, from };

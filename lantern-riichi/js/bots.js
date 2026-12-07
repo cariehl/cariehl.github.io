@@ -389,7 +389,12 @@ export function botReaction(game, seat, tile, from, opts, persona) {
   const yh = yakuhaiTypes(game, seat);
   const tries = [];
   if (opts.pon) tries.push({ type: 'pon', combo: opts.pon });
-  for (const combo of opts.chi) tries.push({ type: 'chi', combo });
+  // a red five in or out of the meld plays the same, so one try per chi shape
+  const shapes = new Set();
+  for (const combo of opts.chi) {
+    const k = combo.map(typeOf).join();
+    if (!shapes.has(k)) { shapes.add(k); tries.push({ type: 'chi', combo }); }
+  }
   let bestCall = null;
   for (const tr of tries) {
     const hand = p.hand.slice();

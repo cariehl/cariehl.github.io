@@ -289,16 +289,30 @@ function fillActions(box) {
     }
   } else if (ui.react) {
     const { opts, tile } = ui.react;
-    const t = typeOf(tile);
     if (opts.ron) box.appendChild(btn(N.ron, 'ron', () => ui.react.resolve({ type: 'ron' })));
     if (opts.minkan) box.appendChild(btn(N.kan, '', () => ui.react.resolve({ type: 'minkan' })));
-    if (opts.pon) box.appendChild(btn(N.pon, '', () => ui.react.resolve({ type: 'pon' })));
+    // With a red five and a plain five in hand, each way of calling gets its own button
+    // showing the meld's tiles, so you choose which five goes in and which stays in hand.
+    const pons = opts.pons || (opts.pon ? [opts.pon] : []);
+    if (pons.length === 1) box.appendChild(btn(N.pon, '', () => ui.react.resolve({ type: 'pon', combo: pons[0] })));
+    else for (const combo of pons) box.appendChild(meldBtn([...combo, tile], () => ui.react.resolve({ type: 'pon', combo }), N.pon));
+    // Hong Kong has no red fives, so its chow buttons show tile types as before.
+    const t = typeOf(tile);
     for (const combo of opts.chi) {
-      const types = [...combo.map(typeOf), t].sort((a, b) => a - b);
-      box.appendChild(chiLikeBtn(types, () => ui.react.resolve({ type: 'chi', combo }), N.chi));
+      box.appendChild(cn ? chiLikeBtn([...combo.map(typeOf), t].sort((a, b) => a - b), () => ui.react.resolve({ type: 'chi', combo }), N.chi)
+        : meldBtn([...combo, tile], () => ui.react.resolve({ type: 'chi', combo }), N.chi));
     }
     box.appendChild(btn('Skip', 'pass', () => ui.react.resolve({ type: 'pass' })));
   }
+}
+
+// A call button showing the actual tiles (red fives included) in order.
+function meldBtn(ids, fn, label) {
+  const b = el('button', 'btn chi-opt');
+  b.appendChild(el('span', '', label + '&nbsp;'));
+  for (const id of ids.slice().sort((a, b) => a - b)) b.appendChild(tileEl(id));
+  b.onclick = fn;
+  return b;
 }
 
 function chiLikeBtn(types, fn, label = '') {
