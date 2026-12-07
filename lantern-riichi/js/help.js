@@ -134,7 +134,7 @@ export function createHelp(d) {
       ['<span class="help-ico">⚙</span>', 'Pauses the game and opens the settings. You can also leave the table from here.'],
       [`<span class="help-ico">${EXIT_ICON}</span>`, 'Leaves the table. Your game is saved, and play picks up again from the start of this hand.'],
       [`<span class="help-ico">${HINT_ICON}</span>`, HINT_BTN_TEXT],
-      [`<span class="help-ico">${SORT_ICON}</span>`, SORT_TEXT],
+      [`<span class="help-ico">${SORT_ICON}</span>`, SORT_TEXT()],
       ['<span class="help-ico">◎</span>', FOCUS_TEXT],
     ])}
     <p>${BTN_SETTINGS_TEXT}</p>
@@ -245,7 +245,7 @@ export function createHelp(d) {
       [`<span class="help-ico">${EXIT_ICON}</span>`, 'Leaves the table. Your game is saved, and play picks up again from the start of this hand.'],
       ['<span class="help-ico help-word">Card</span>', 'Shows every hand on the card and how many tiles you are from each one.'],
       [`<span class="help-ico">${HINT_ICON}</span>`, HINT_BTN_TEXT],
-      [`<span class="help-ico">${SORT_ICON}</span>`, SORT_TEXT],
+      [`<span class="help-ico">${SORT_ICON}</span>`, SORT_TEXT()],
       ['<span class="help-ico">◎</span>', FOCUS_TEXT],
     ])}
     <p>${BTN_SETTINGS_TEXT}</p>
@@ -376,7 +376,9 @@ export function createHelp(d) {
   const SORT_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="1.5" y="12.5" width="6" height="9" rx="1.2"/><rect x="16.5" y="12.5" width="6" height="9" rx="1.2"/><rect x="9" y="1.5" width="6" height="7.5" rx="1.2" fill="currentColor" fill-opacity="0.25"/><path d="M12 11v10"/><path d="M9.2 18.2L12 21l2.8-2.8"/></svg>';
   const HINT_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>';
   const HINT_BTN_TEXT = 'Shows discard hints on your tiles until you discard. Tap it again to hide them. It hides itself when the hints are already on.';
-  const SORT_TEXT = 'Sorts your hand. Drag a tile to put it where you like, and sorting turns off until you press this again.';
+  const SORT_TEXT = () => d.settings.dragSort === false
+    ? 'Sorts your hand. Dragging tiles is turned off in Settings, under Drag to sort.'
+    : 'Sorts your hand. Drag a tile to put it where you like, and sorting turns off until you press this again.';
   const FOCUS_TEXT = 'Turns focus mode on, and a second tap turns it off.';
   const BTN_SETTINGS_TEXT = 'At the table these three buttons sit together beside your hand, and in focus mode they move to the end of the row of tabs. You can hide any of them in Settings, under General. Focus mode can also be turned on there.';
   const tapText = () => ({

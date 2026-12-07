@@ -67,6 +67,7 @@ export function settingToggles(card, only = null) {
   if (only === 'chinese') return;
   tog('focus', 'Focus mode', 'Swaps the table for a big hand and a panel of numbers. The ◎ button at the table turns it on and off too.');
   tog('focusBtn', 'Show focus mode button', 'Shows the ◎ button at the table.');
+  tog('dragSort', 'Drag to sort', 'Lets you drag a tile to a new place in your hand. Sorting turns off until you press Sort again. Turn this off if you’d rather never move a tile by accident.');
   tog('sortBtn', 'Show sort button', 'Shows the Sort button at the table. Sorting stays as you last left it.');
   const HINT_NUMS = {
     riichi: ['In riichi, the number on each tile is how many ready hands you can still reach if you discard it, or how many tiles would help when none are in reach. The best discards are green.',

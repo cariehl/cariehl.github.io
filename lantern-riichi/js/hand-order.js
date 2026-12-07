@@ -27,15 +27,16 @@ export function arrangeHand(sorted, drawn, settings, ui) {
 // that moves more than a few pixels becomes a drag: the tile follows the finger and the others
 // make room. On drop, onDrop(order, movedId) gets the new order of tile ids. A drag never
 // counts as a tap: the click that follows it is swallowed.
-// While a drag is on, the hand isn't redrawn (see arranging()).
+// While a drag is on, the hand isn't redrawn (see arranging()). When enabled() says no (the
+// Drag to sort setting is off), a press is left alone and stays a plain tap.
 let active = false;
 export const arranging = () => active;
 
-export function dragToArrange(hand, onDrop) {
+export function dragToArrange(hand, onDrop, enabled = () => true) {
   let drag = null;
   const tiles = () => [...hand.querySelectorAll('.tile[data-id]')];
   hand.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || drag) return;
+    if (e.button !== 0 || drag || !enabled()) return;
     const t = e.target.closest('.tile[data-id]');
     if (!t || !hand.contains(t)) return;
     const gap = hand.querySelector('.tile.gap');

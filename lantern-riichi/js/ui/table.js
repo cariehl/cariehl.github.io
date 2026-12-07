@@ -26,7 +26,8 @@ $('#center').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key
 $('#opps').addEventListener('click', () => showOpps(false));
 $('#cardFab').onclick = () => AM.cardSheet();
 
-// Sort (on by default) keeps your hand sorted; dragging a tile to a new place turns it off.
+// Sort (on by default) keeps your hand sorted; dragging a tile to a new place turns it off,
+// unless the Drag to sort setting is off.
 $('#sortBtn').onclick = () => { settings.autoSort = settings.autoSort === false; ui.order = null; saveSettings(); syncSortBtn(); if (game) render(); };
 dragToArrange($('#hand'), (order) => {
   if (!game || !game.h) return;
@@ -35,7 +36,7 @@ dragToArrange($('#hand'), (order) => {
   saveSettings();
   syncSortBtn();
   render();
-});
+}, () => settings.dragSort !== false);
 // Discard hints: a tap shows them on your tiles until your next discard, and another tap hides them.
 $('#hintBtn').onclick = () => {
   if (!game || !game.h) return;
