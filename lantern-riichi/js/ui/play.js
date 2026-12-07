@@ -10,7 +10,7 @@ import { createAmericanTable } from '../american/table.js';
 import { amTileLongName, amType } from '../american/tiles.js';
 import { botReaction, botTurn, personaById } from '../bots.js';
 import { createFocus } from '../focus.js';
-import { Game, RULES, roundName } from '../game.js';
+import { Game, roundName } from '../game.js';
 import { addGame, makeRecord } from '../history.js';
 import { createRecorder } from '../replay.js';
 import { WIND_NAMES, tileLongName, typeOf } from '../tiles.js';
@@ -192,7 +192,6 @@ export async function startGame(save) {
   }
   game.opponents = opp;
   game.stake = stake;
-  game.tournament = !endless && (save ? !!save.tournament : !!settings.tournament);
   game.bring = bring;
   game.recorder = createRecorder(save && save.replays ? save.replays : []);
   Object.assign(ui, { held: null, seen: null, turn: null, react: null, selected: null, riichiMode: false, reveal: false, pass: null, vote: null, courtesy: null, swapPick: false, fresh: null, amPin: null, lastDiscard: null });
@@ -237,7 +236,7 @@ async function onEvent(type, d, g) {
 
 async function playEvent(type, d, g) {
   if (g.mode === 'american') {
-    if (type === 'handStart') writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id, tournament: g.tournament, bring: g.bring, replays: g.recorder.replays });
+    if (type === 'handStart') writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id, bring: g.bring, replays: g.recorder.replays });
     if (type === 'gameEnd') await finishGame(d, g);
     else await AM.onEvent(type, d, g);
     if (g !== game) throw new Quit();
@@ -247,7 +246,7 @@ async function playEvent(type, d, g) {
     case 'handStart':
       ui.reveal = false;
       ui.lastDiscard = null;
-      writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id, tournament: g.tournament, bring: g.bring, replays: g.recorder.replays });
+      writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id, bring: g.bring, replays: g.recorder.replays });
       render();
       await callout(`${g.mode !== 'chinese' && g.isAllLast ? 'All Last' : roundName(g.round)}${g.honba ? ` · ${g.honba} honba` : ''}`, null, 1000);
       break;
@@ -295,10 +294,7 @@ async function playEvent(type, d, g) {
 async function finishGame(d, g) {
   try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
   const me = d.final.find((f) => f.seat === 0);
-  // tournaments pay by place, plus a bonus for each point above par (js/wallet.js)
   const money = g.endless ? W.settleEndless(wallet, g.stake, g.bring, g.scores[0] / PER_POINT(g.mode))
-    : g.tournament
-    ? W.settleTournament(wallet, g.stake, d.final, 0, g.mode === 'american' || g.mode === 'chinese' ? me.points : (me.score - RULES.returnPoints) / 1000)
     : W.settleGame(wallet, g.stake, me.points);
   saveWallet();
   const rec = makeRecord(g, seats, g.recorder.replays);

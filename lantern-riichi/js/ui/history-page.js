@@ -237,10 +237,9 @@ function buildDetail(box, g) {
   box.appendChild(del);
 }
 
-function lengthName(mode, length, tournament = false) {
-  const t = tournament ? ' · tournament' : '';
-  if (mode === 'chinese') return `Chinese · ${length === 'endless' ? 'endless' : length === 'east' ? 'East round' : 'half game'}${t}`;
+function lengthName(mode, length) {
+  if (mode === 'chinese') return `Chinese · ${length === 'endless' ? 'endless' : length === 'east' ? 'East round' : 'half game'}`;
   if (length === 'endless') return mode === 'american' ? 'American · endless' : 'Endless';
-  if (mode === 'american') return `American · ${length === 'east' ? 'short' : 'long'} game${t}`;
-  return (length === 'east' ? 'East round' : 'Half game') + t;
+  if (mode === 'american') return `American · ${length === 'east' ? 'short' : 'long'} game`;
+  return (length === 'east' ? 'East round' : 'Half game');
 }

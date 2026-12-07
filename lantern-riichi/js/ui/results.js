@@ -157,11 +157,8 @@ export function endSheet(res, g, money) {
     card.appendChild(standingsTable(res.final, seats, g.mode === 'american' || g.mode === 'chinese'));
     if (money && money.buyIn) {
       const m = el('div', 'money');
-      let paid = money.tournament
-        ? `<div><small>Prize</small><b>${coins(money.payout)}</b>${money.bonus ? `<span class="bonus">including a ${coins(money.bonus)} bonus</span>` : ''}</div>`
-        : `<div><small>Payout</small><b>${coins(money.payout)}</b></div>`;
-      if (money.endless) paid = `<div><small>Cashed out</small><b>${coins(money.payout)}</b></div>`;
-      m.innerHTML = `<div><small>${money.endless ? 'Brought' : money.tournament ? 'Entry' : 'Buy-in'}</small><b>${coins(money.buyIn)}</b></div>${paid}<div><small>Profit</small><b class="${money.profit > 0 ? 'pos' : money.profit < 0 ? 'neg' : ''}">${signed(money.profit)}</b></div><div><small>Wallet</small><b>${coins(wallet.coins)}</b></div>`;
+      const paid = money.endless ? `<div><small>Cashed out</small><b>${coins(money.payout)}</b></div>` : `<div><small>Payout</small><b>${coins(money.payout)}</b></div>`;
+      m.innerHTML = `<div><small>${money.endless ? 'Brought' : 'Buy-in'}</small><b>${coins(money.buyIn)}</b></div>${paid}<div><small>Profit</small><b class="${money.profit > 0 ? 'pos' : money.profit < 0 ? 'neg' : ''}">${signed(money.profit)}</b></div><div><small>Wallet</small><b>${coins(wallet.coins)}</b></div>`;
       card.appendChild(m);
       if (money.repaid) card.appendChild(el('p', 'sub', `${coins(money.repaid)} went to the bank. You still owe ${coins(wallet.debt)}.`));
       else if (wallet.debt) card.appendChild(el('p', 'sub', `You owe the bank ${coins(wallet.debt)}.`));
@@ -177,7 +174,6 @@ export function endSheet(res, g, money) {
       settings.length = g.length;
       settings.mode = modeName(g.mode);
       settings.stake = g.stake.id;
-      settings.tournament = !!g.tournament;
       if (g.endless) settings.bring = g.bring;
       saveSettings();
       if (g.endless ? W.canEndless(wallet, g.stake) : W.canAfford(wallet, g.stake)) startGame(null);
@@ -187,13 +183,12 @@ export function endSheet(res, g, money) {
   });
 }
 
-// "This was a tournament half game." for the end-of-game sheet.
+// "This was a half game." for the end-of-game sheet.
 function gameDescription(g) {
   const cn = g.mode === 'chinese' ? 'Chinese ' : '';
   const kind = g.length === 'endless' ? (g.mode === 'american' ? 'endless American game' : `endless ${cn}game`)
     : g.mode === 'american' ? `${g.length === 'east' ? 'short' : 'long'} American game` : g.length === 'east' ? `${cn}East-round game` : `${cn}half game`;
-  const what = (g.tournament ? 'tournament ' : '') + kind;
-  return `This was ${/^[aeiouAEIOU]/.test(what) ? 'an' : 'a'} ${what}.`;
+  return `This was ${/^[aeiouAEIOU]/.test(kind) ? 'an' : 'a'} ${kind}.`;
 }
 
 // "A, B and C"

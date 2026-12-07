@@ -79,7 +79,6 @@ export function makeRecord(game, seats, replays = null) {
     id: `${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`,
     date: new Date().toISOString(),
     length: game.length,
-    ...(game.tournament ? { tournament: true } : {}),
     ...(game.mode === 'american' ? { mode: 'american', cardId: game.cardId } : game.mode === 'chinese' ? { mode: 'chinese' } : {}),
     seats,
     firstDealer: r.firstDealer,

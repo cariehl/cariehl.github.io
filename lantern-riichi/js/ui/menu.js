@@ -3,10 +3,9 @@
 
 import * as W from '../wallet.js';
 import { personaById } from '../bots.js';
-import { RULES } from '../game.js';
 import { addGame, makeRecord } from '../history.js';
 import { cardsSheet } from './cards.js';
-import { $, btn, coins, el, fmt, show } from './dom.js';
+import { $, coins, el, fmt, show } from './dom.js';
 import { openHistory } from './history-page.js';
 import { startGame } from './play.js';
 import { settingsSheet } from './settings-sheet.js';
@@ -34,8 +33,6 @@ export function renderMenu() {
     row.appendChild(b);
   }
   for (const b of document.querySelectorAll('#lengthSeg button')) b.classList.toggle('on', b.dataset.v === settings.length);
-  $('#tourneyChk').checked = !!settings.tournament;
-  $('#tourneyRow').hidden = endless; // tournaments have a fixed length
   $('#continueBtn').hidden = !readJSON(SAVE_KEY);
   const stakeBox = $('#stakeSeg');
   stakeBox.innerHTML = '';
@@ -50,7 +47,6 @@ export function renderMenu() {
   const stake = W.stakeById(settings.stake);
   $('#stakeNote').textContent = endless ? `Every point is worth ${coins(stake.rate)}, and you need to bring at least ${coins(W.endlessMin(stake))}.`
     : !stake.buyIn ? 'No coins are at stake in a friendly game.'
-      : settings.tournament ? `It costs ${coins(stake.buyIn)} to enter, and the winner gets ${coins(W.tournamentPrizes(stake)[0])}.`
         : `It costs ${coins(stake.buyIn)} to sit down, and every point is worth ${coins(stake.rate)}.`;
   // endless: how many coins to bring, in whole points, up to everything in your wallet
   const canSit = endless ? W.canEndless(wallet, stake) : W.canAfford(wallet, stake);
@@ -109,31 +105,10 @@ function randomOpponents() {
   renderMenu();
 }
 
-// What tournament mode pays, from the numbers the wallet settles with.
-function tournamentInfo() {
-  const T = W.TOURNAMENT;
-  const par = fmt(RULES.returnPoints);
-  const rows = W.STAKES.filter((st) => st.buyIn).map((st) => `<tr><td>${st.name.replace(' stakes', '')}</td>${W.tournamentPrizes(st).map((v) => `<td class="num">${fmt(v)}</td>`).join('')}<td class="num">${fmt(st.rate * T.bonusRate)}</td></tr>`).join('');
-  return openSheet((card, done) => {
-    sheetHead(card, 'Tournament', { close: () => done() });
-    card.appendChild(el('div', 'info-body', `
-      <p>In a tournament, what matters is where you finish, not how many points you end up with. Everyone pays the table's usual buy-in, and all four buy-ins go into one pot.</p>
-      <p>Players who tie split the prizes for the places they share.</p>
-      <p>If you finish in 1st place, you get a bonus for every 1,000 points over ${par} in riichi, or for every point in American and Chinese.</p>
-      <h3 class="shop-h">What each table pays</h3>
-      <table class="info-table"><thead><tr><th>Table</th><th>1st</th><th>2nd</th><th>3rd</th><th>4th</th><th>Bonus</th></tr></thead><tbody>${rows}</tbody></table>`));
-    const btns = el('div', 'sheet-btns');
-    btns.appendChild(btn('Got it', '', () => done()));
-    card.appendChild(btns);
-  });
-}
-
 $('#oppRandom').onclick = () => randomOpponents();
-$('#tourneyInfo').onclick = (e) => { e.preventDefault(); e.stopPropagation(); tournamentInfo(); };
 for (const b of document.querySelectorAll('#modeSeg button')) b.onclick = () => { settings.mode = b.dataset.v; saveSettings(); renderMenu(); };
 $('#cardBtn').onclick = () => cardsSheet();
 for (const b of document.querySelectorAll('#lengthSeg button')) b.onclick = () => { settings.length = b.dataset.v; saveSettings(); renderMenu(); };
-$('#tourneyChk').onchange = (e) => { settings.tournament = e.target.checked; saveSettings(); renderMenu(); };
 $('#bringRange').oninput = (e) => { settings.bring = +e.target.value; renderMenu(); };
 $('#bringRange').onchange = () => saveSettings();
 // typing an amount: the slider follows as you type; on leaving the box it snaps to whole points in range

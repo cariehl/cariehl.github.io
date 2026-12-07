@@ -12,7 +12,7 @@ import { CN_RULES } from '../chinese/game.js';
 const SETTINGS_KEY = 'lantern-riichi.settings.v1';
 export const SAVE_KEY = 'lantern-riichi.save.v1';
 export const settings = Object.assign(
-  { mode: 'riichi', amCard: 'lantern-2026', opponents: ['mashi', 'fuku', 'kame'], cnOpponents: ['ping', 'bao', 'koi'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', riichiAutoDiscard: true, focus: false, autoSort: true, dragSort: true, hintBtn: true, sortBtn: true, focusBtn: true, focusLayout: 'split', focusSort: 'likely', hudTab: 'table', discardHint: 'focus', tournament: false },
+  { mode: 'riichi', amCard: 'lantern-2026', opponents: ['mashi', 'fuku', 'kame'], cnOpponents: ['ping', 'bao', 'koi'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', riichiAutoDiscard: true, focus: false, autoSort: true, dragSort: true, hintBtn: true, sortBtn: true, focusBtn: true, focusLayout: 'split', focusSort: 'likely', hudTab: 'table', discardHint: 'focus' },
   readJSON(SETTINGS_KEY) || {},
 );
 export function readJSON(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }
@@ -22,6 +22,8 @@ if (settings.tileLabels && settings.tileStyle !== 'clear') settings.tileStyle = 
 delete settings.tileLabels;
 // focus mode always has the hand at the bottom now
 delete settings.focusLow;
+// Tournament mode was removed: the basic game already pays by result, Endless is the cash game
+delete settings.tournament;
 // Discard hints was a checkbox (on = always) before it had Never / Focus mode / Always
 if (settings.discardHint === true) settings.discardHint = 'always';
 if (!['never', 'focus', 'always'].includes(settings.discardHint)) settings.discardHint = 'focus';

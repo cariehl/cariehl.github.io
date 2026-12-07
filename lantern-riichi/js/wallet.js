@@ -91,35 +91,6 @@ function credit(w, stake, payout, extra = {}) {
   return { stake: stake.id, buyIn: stake.buyIn, payout, profit, repaid, ...extra };
 }
 
-// Tournament games pay by place, so every 1st pays about the same. The four buy-ins are the
-// prize pool, split the way tournament uma ranks the table (WRC and EMA: +15 / +5 / -5 / -15,
-// i.e. +1, +1/3, -1/3 and -1 buy-ins net): 2, 4/3, 2/3 and 0 buy-ins. Players tied on score
-// share their places' prizes, as tied players share uma. A big game adds a bonus on top, paid
-// by the house: bonusRate x the table's per-point rate for each point above par (riichi: per
-// 1,000 above 30,000; American: the final points), so a yakuman 1st pays more than a cheap one.
-export const TOURNAMENT = { prizes: [2, 4 / 3, 2 / 3, 0], bonusRate: 0.5 };
-
-// final: [{ seat, score }] for all four; margin: your points above par (see above).
-export function tournamentPrize(stake, final, seat, margin) {
-  const me = final.find((f) => f.seat === seat);
-  const sorted = final.map((f) => f.score).sort((a, b) => b - a);
-  const first = sorted.indexOf(me.score);
-  const tied = sorted.filter((s) => s === me.score).length;
-  let share = 0;
-  for (let i = first; i < first + tied; i++) share += TOURNAMENT.prizes[i];
-  const prize = Math.round((stake.buyIn * share) / tied);
-  const bonus = Math.round(Math.max(0, margin) * stake.rate * TOURNAMENT.bonusRate);
-  return { prize, bonus, place: first + 1, tied: tied > 1 };
-}
-
-// The prize for each place at this table, for the menu.
-export const tournamentPrizes = (stake) => TOURNAMENT.prizes.map((p) => Math.round(stake.buyIn * p));
-
-export function settleTournament(w, stake, final, seat, margin) {
-  const { prize, bonus } = tournamentPrize(stake, final, seat, margin);
-  return credit(w, stake, prize + bonus, { tournament: true, prize, bonus });
-}
-
 // Endless games (length 'endless'): you bring any amount of coins, at least ENDLESS_MIN_POINTS
 // points' worth, and play at the table's rate per point until you cash out or run out. Cashing
 // out pays your points back at the same rate (rounded down).
