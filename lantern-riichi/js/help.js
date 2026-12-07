@@ -1,6 +1,7 @@
-// The help panel: the ? button at the table and Game Rules & Info on the menu. Three tabs,
-// Rules, Yaku (Hands in American, Faan in Chinese) and Interface, written for the game type in play (or picked
-// on the menu). The Yaku tab's list and example hands live in yaku-guide.js.
+// The help panel, titled Game Rules & Info: the ? button at the table and the (i) beside the
+// menu's Game Type heading open it. A row of game types picks Riichi, American or Chinese, and
+// under it three sections, Rules, Yaku (Hands in American, Faan in Chinese) and Interface. It
+// opens on the game type in play (or picked on the menu). The Yaku tab's list and example hands live in yaku-guide.js.
 // ui.js (the entry point) passes `d`: page helpers, the rule and wallet numbers, and the bots.
 
 import { YAKU_GROUPS, groupTypes } from './yaku-guide.js';
@@ -404,36 +405,61 @@ export function createHelp(d) {
     american: [['rules', 'Rules', amRules], ['yaku', 'Hands', amHands], ['ui', 'Interface', amInterface]],
     chinese: [['rules', 'Rules', cnRules], ['yaku', 'Faan', cnFaan], ['ui', 'Interface', cnInterface]],
   };
-  const TITLES = { riichi: 'Riichi mahjong', american: 'American mahjong', chinese: 'Chinese mahjong' };
+  const MODES = [['riichi', 'Riichi'], ['american', 'American'], ['chinese', 'Chinese']];
 
-  function open(tab = lastTab) {
-    const mode = TABS[d.mode()] ? d.mode() : 'riichi';
+  // The panel shows one game type at a time. It opens on the game type in play (or picked on
+  // the menu), and the game-type row at the top switches between all three without changing
+  // what the menu has picked. The row under it switches between that game type's sections.
+  function open(tab = lastTab, start = d.mode()) {
+    let mode = TABS[start] ? start : 'riichi';
     const release = d.pauseFor();
     return d.openSheet((card, done) => {
       card.classList.add('help-card');
       const close = () => { card.classList.remove('help-card'); if (release) release(); done(); };
-      d.sheetHead(card, TITLES[mode], { close });
-      const tabs = el('div', 'help-tabs');
+      const head = d.sheetHead(card, 'Game Rules & Info', { close });
+      const modes = el('div', 'seg help-modes');
+      modes.setAttribute('role', 'tablist');
+      modes.setAttribute('aria-label', 'Game type');
+      const tabs = el('div', 'seg help-tabs');
       tabs.setAttribute('role', 'tablist');
       const body = el('div', 'help-body');
       const show = (k) => {
-        lastTab = k;
-        const [, , build] = TABS[mode].find((x) => x[0] === k) || TABS[mode][0];
-        for (const b of tabs.children) b.classList.toggle('on', b.dataset.k === k);
+        const [key, , build] = TABS[mode].find((x) => x[0] === k) || TABS[mode][0];
+        lastTab = key;
+        for (const b of tabs.children) { b.classList.toggle('on', b.dataset.k === key); b.setAttribute('aria-selected', b.dataset.k === key); }
         body.innerHTML = build();
         tilesIn(body);
         card.scrollTop = 0;
       };
-      for (const [k, label] of TABS[mode]) {
-        const b = el('button', '', label);
-        b.dataset.k = k;
+      // the section names differ by game type (Yaku, Hands, Faan), so the row is rebuilt
+      const pick = (m) => {
+        mode = m;
+        for (const b of modes.children) { b.classList.toggle('on', b.dataset.v === m); b.setAttribute('aria-selected', b.dataset.v === m); }
+        tabs.innerHTML = '';
+        for (const [k, label] of TABS[mode]) {
+          const b = el('button', '', label);
+          b.dataset.k = k;
+          b.setAttribute('role', 'tab');
+          b.onclick = () => show(k);
+          tabs.appendChild(b);
+        }
+        show(lastTab);
+      };
+      for (const [m, label] of MODES) {
+        const b = el('button');
+        b.dataset.v = m;
         b.setAttribute('role', 'tab');
-        b.onclick = () => show(k);
-        tabs.appendChild(b);
+        const flag = d.flag && d.flag(m);
+        if (flag) b.appendChild(flag);
+        b.appendChild(document.createTextNode(label));
+        b.onclick = () => pick(m);
+        modes.appendChild(b);
       }
-      card.querySelector('.sh-head').appendChild(tabs);
+      head.appendChild(modes);
+      head.appendChild(tabs);
       card.appendChild(body);
-      show(tab);
+      lastTab = tab;
+      pick(mode);
     });
   }
 

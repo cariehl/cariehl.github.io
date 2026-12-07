@@ -40,9 +40,11 @@ const HELP = createHelp({
   tapMode: () => discardStyle(),
   // at the table, the game in play; on the menu, the game type picked there
   mode: () => (game && !$('#game').hidden ? game.mode : settings.mode),
+  // the same flags the menu's Game Type buttons show
+  flag: (m) => { const f = document.querySelector(`#modeSeg button[data-v="${m}"] .flag`); return f ? f.cloneNode(true) : null; },
 });
 $('#helpBtn').onclick = () => { if ($('#sheet').hidden) HELP.open(); };
-$('#rulesBtn').onclick = () => HELP.open('rules');
+$('#rulesBtn').onclick = () => HELP.open('rules', settings.mode);
 
 // ---------------------------------------------------------------- boot
 

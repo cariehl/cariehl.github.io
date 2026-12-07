@@ -85,7 +85,10 @@ function seatSheet(seat) {
   return openSheet((card, done) => {
     const close = () => { done(); renderMenu(); };
     sheetHead(card, ['Seat on your right', 'Seat across from you', 'Seat on your left'][seat], { close });
-    card.appendChild(el('p', 'sub', 'Pick who sits here. Each character has their own personality and playstyle. The same character can sit in multiple seats.'));
+    const intro = el('div', 'seat-intro');
+    intro.appendChild(seatMap(seat));
+    intro.appendChild(el('p', 'sub', 'Pick who sits here. Each character has their own personality and playstyle. The same character can sit in multiple seats.'));
+    card.appendChild(intro);
     const grid = el('div', 'persona-grid');
     // Sid, the test-only bot, is never offered here; he shows only if a test seated him
     const list = cast().concat(myOpps()[seat] === SECRET_PERSONA.id ? [SECRET_PERSONA] : []);
@@ -98,6 +101,24 @@ function seatSheet(seat) {
     }
     card.appendChild(grid);
   });
+}
+
+// A small top-down view of the table: you at the bottom, the seat being picked lit up.
+// Seats run in turn order, so seat 0 is on your right, 1 across and 2 on your left.
+function seatMap(seat) {
+  const map = el('div', 'seat-map');
+  map.setAttribute('role', 'img');
+  map.setAttribute('aria-label', ['The seat on your right', 'The seat across from you', 'The seat on your left'][seat] + ' is highlighted.');
+  map.appendChild(el('div', 'sm-table'));
+  const me = myAvatar();
+  const spots = [['you', me, true]].concat([0, 1, 2].map((i) => [['right', 'top', 'left'][i], personaById(myOpps()[i]), i === seat]));
+  for (const [pos, p, lit] of spots) {
+    const s = el('span', `av sm-seat sm-${pos}` + (pos === 'you' ? ' me' : lit ? ' lit' : ''));
+    if (p) { s.style.setProperty('--c', p.color); s.textContent = p.emoji; } else s.textContent = '+';
+    map.appendChild(s);
+  }
+  map.appendChild(el('span', 'sm-label', 'You'));
+  return map;
 }
 
 // Three different opponents at random.
