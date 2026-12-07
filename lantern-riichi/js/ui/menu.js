@@ -5,8 +5,9 @@ import * as W from '../wallet.js';
 import { SECRET_PERSONA, personaById } from '../bots.js';
 import { addGame, makeRecord } from '../history.js';
 import { cardById } from '../american/card.js';
+import { RULES } from '../game.js';
 import { cardsSheet } from './cards.js';
-import { $, coins, el, fmt, show } from './dom.js';
+import { $, coins, el, fmt, show, signed } from './dom.js';
 import { openHistory } from './history-page.js';
 import { startGame } from './play.js';
 import { settingsSheet } from './settings-sheet.js';
@@ -48,9 +49,6 @@ export function renderMenu() {
     stakeBox.appendChild(b);
   }
   const stake = W.stakeById(settings.stake);
-  $('#stakeNote').textContent = endless ? `Every point is worth ${coins(stake.rate)}, and you need to bring at least ${coins(W.endlessMin(stake))}.`
-    : !stake.buyIn ? 'No coins are at stake in a friendly game.'
-        : `It costs ${coins(stake.buyIn)} to sit down, and every point is worth ${coins(stake.rate)}.`;
   // endless: how many coins to bring, in whole points, up to everything in your wallet
   const canSit = endless ? W.canEndless(wallet, stake) : W.canAfford(wallet, stake);
   $('#bringRow').hidden = !endless || !canSit;
@@ -134,6 +132,56 @@ function randomOpponents() {
 $('#oppRandom').onclick = () => randomOpponents();
 for (const b of document.querySelectorAll('#modeSeg button')) b.onclick = () => { settings.mode = b.dataset.v; saveSettings(); renderMenu(); };
 $('#cardBtn').onclick = () => cardsSheet();
+$('#stakeInfoBtn').onclick = () => stakesSheet();
+
+// The Table Stakes ⓘ panel: a short intro, the stakes table for standard or Endless games
+// (whichever Game Length is picked), how your result is counted, and a one-line example in the
+// picked game type and stake. Colours tie the parts together: buy-in or coins brought in gold,
+// uma or points in teal, coins per uma in violet, and what you get back in green.
+function stakesSheet() {
+  openSheet((card, done) => {
+    sheetHead(card, 'Table Stakes', { close: done });
+    card.appendChild(stakesInfo());
+  });
+}
+
+export function stakesInfo(mode = settings.mode, endless = settings.length === 'endless', stakeId = settings.stake) {
+  const m = modeName(mode);
+  const per = PER_POINT(m);
+  const picked = W.stakeById(stakeId);
+  const st = picked.rate ? picked : W.stakeById('low'); // the example needs coins at stake
+  const inC = (t) => `<span class="stk-in">${t}</span>`, pt = (t) => `<span class="stk-pt">${t}</span>`;
+  const rate = (t) => `<span class="stk-rate">${t}</span>`, out = (t) => `<span class="stk-out">${t}</span>`;
+  const name = (x) => x.name.replace(' stakes', '');
+  const uma = m === 'riichi' && !endless; // riichi games are settled in uma; the rest by score
+  const unit = uma ? 'uma' : `${fmt(per)} points`;
+  const table = (head, rows) => `<table class="stk-table"><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  const stakeRows = W.STAKES.filter((x) => !endless || x.rate).map((x) => `<tr class="${x.id === picked.id ? 'on' : ''}"><td>${name(x)}</td>`
+    + `<td>${endless ? inC(coins(W.endlessMin(x))) : x.buyIn ? inC(coins(x.buyIn)) : 'Free'}</td><td>${x.rate ? rate(coins(x.rate)) : '–'}</td></tr>`);
+  const stakes = table(['Stakes', endless ? 'Bring at least' : 'Buy-in', `Each ${unit}`], stakeRows);
+  let html;
+  if (endless) {
+    const bring = 50 * st.rate, end = 62;
+    html = `<p>An Endless game has no buy-in. Instead you ${inC('bring coins')}, and they become your starting points. You can cash out after any hand, and your points turn back into coins at the same rate.</p>
+      ${stakes}
+      <p>For example, if you bring ${inC(coins(bring))} to a ${name(st)} table, you start on ${pt(fmt(50 * per))} points. If you cash out on ${pt(fmt(end * per))}, you leave with ${out(coins(end * st.rate))}. If you run out of points, you leave with nothing.</p>`;
+  } else if (uma) {
+    const places = RULES.uma.map((u, i) => u + (i ? 0 : RULES.oka)); // 1st also gets the oka
+    const won = 3 + places[1], pay = st.buyIn + won * st.rate;
+    html = `<p>When you sit down at a table, you pay a ${inC('buy-in')}. How well you do decides whether you walk away with a profit or a loss, but you can never lose more than your buy-in.</p>
+      ${stakes}
+      <p>Your ${pt('<i>uma</i>')} comes from your score and your placement. You earn 1 uma for every 1,000 points above ${fmt(RULES.returnPoints)}, or lose 1 for every 1,000 below it. Then you get a bonus for your place.</p>
+      ${table(['Place', 'Bonus uma'], places.map((u, i) => `<tr><td>${['1st', '2nd', '3rd', '4th'][i]}</td><td>${pt(signed(u))}</td></tr>`))}
+      <p>For example, if you finish 2nd with ${fmt(RULES.returnPoints + 3000)} points at a ${name(st)} table, you earn 3 + ${places[1]} = ${pt(`${won} uma`)}. You walk away with ${inC(coins(st.buyIn))} + ${won} × ${rate(coins(st.rate))} = ${out(coins(pay))}.</p>`;
+  } else {
+    const end = 8 * per, pay = st.buyIn + 8 * st.rate;
+    html = `<p>When you sit down at a table, you pay a ${inC('buy-in')}. How well you do decides whether you walk away with a profit or a loss, but you can never lose more than your buy-in.</p>
+      ${stakes}
+      <p>Everyone starts on 0 points. Every ${fmt(per)} points you finish above 0 wins you coins, and every ${fmt(per)} below 0 costs you coins.</p>
+      <p>For example, if you finish on ${pt(signed(end))} at a ${name(st)} table, you walk away with ${inC(coins(st.buyIn))} + 8 × ${rate(coins(st.rate))} = ${out(coins(pay))}.</p>`;
+  }
+  return el('div', 'stk-info', html);
+}
 for (const b of document.querySelectorAll('#lengthSeg button')) b.onclick = () => { settings.length = b.dataset.v; saveSettings(); renderMenu(); };
 $('#bringRange').oninput = (e) => { settings.bring = +e.target.value; renderMenu(); };
 $('#bringRange').onchange = () => saveSettings();

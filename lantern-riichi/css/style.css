@@ -93,7 +93,6 @@ h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; letter-sp
 .info-btn { position: relative; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--accent); background: transparent; color: var(--accent); font: italic 700 12px/1 Georgia, serif; text-transform: none; letter-spacing: 0; padding: 0; display: inline-grid; place-items: center; cursor: pointer; flex: none; }
 .info-btn::before { content: ''; position: absolute; inset: -12px; } /* a finger-sized tap area */
 .info-btn:hover { background: rgba(232, 163, 61, 0.15); }
-.stake-note { text-align: center; color: var(--muted); font-size: 12.5px; margin: -3px 0 7px; font-variant-numeric: tabular-nums; }
 .info-body p { margin: 0 0 10px; font-size: 14px; line-height: 1.45; }
 .info-body .shop-h { margin: 14px 0 6px; }
 .menu-card .wallet { margin-top: 14px; }
@@ -1159,3 +1158,19 @@ body.chinese .bar-dora { visibility: hidden; }
 .hand-log .yk { display: flex; align-items: center; gap: 8px; margin-top: 3px; }
 .rp-res small .sbadge { margin-right: 4px; }
 .rp-pts { color: var(--gold); font-weight: 700; margin-right: 8px; }
+
+/* Table Stakes ⓘ panel: the stakes table, how uma or points work, and one example in matching colours */
+.stk-info { font-size: 14.5px; line-height: 1.45; padding: 0 2px 4px; }
+.stk-info p { margin: 8px 0; }
+.stk-info h3 { font-size: 14.5px; margin: 14px 0 4px; color: var(--accent); }
+.stk-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin: 6px 0 4px; }
+.stk-table th { font-size: 12px; font-weight: 600; color: var(--muted); text-align: right; padding: 4px 8px; }
+.stk-table td { text-align: right; padding: 6px 8px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.stk-table th:first-child, .stk-table td:first-child { text-align: left; }
+.stk-table tr.on td { background: rgba(232, 163, 61, 0.13); }
+.stk-table tr.on td:first-child { box-shadow: inset 3px 0 0 var(--accent); font-weight: 700; }
+.stk-in { color: var(--accent); font-weight: 700; }
+.stk-pt { color: #5fd3c6; font-weight: 700; }
+.stk-rate { color: #c79bff; font-weight: 700; }
+.stk-out { color: var(--good); font-weight: 700; }
+.stk-in, .stk-pt, .stk-rate, .stk-out { white-space: nowrap; }
