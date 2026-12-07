@@ -20,8 +20,10 @@ export function openSheet(build) {
 
 // The one header every menu panel uses: back arrow on the left (when there is somewhere to
 // go back to), a title that stays put while the panel scrolls, and ✕ on the right.
-export function sheetHead(card, title, { back = null, close = null } = {}) {
-  const h = el('div', 'sh-head');
+// info (optional): HTML or an element for a panel that the ⓘ button next to ✕ opens and
+// closes. It drops down under the head, and a tap anywhere else closes it.
+export function sheetHead(card, title, { back = null, close = null, info = null } = {}) {
+  const h = el('div', 'sh-head' + (info ? ' with-info' : ''));
   const b = el('button', 'icon-btn sh-back', '←');
   b.setAttribute('aria-label', 'Back');
   if (back) b.onclick = back; else b.style.visibility = 'hidden';
@@ -30,7 +32,28 @@ export function sheetHead(card, title, { back = null, close = null } = {}) {
   const x = el('button', 'icon-btn sh-close', '✕');
   x.setAttribute('aria-label', 'Close');
   if (close) x.onclick = close; else x.style.visibility = 'hidden';
-  h.appendChild(x);
+  if (info) {
+    const right = el('div', 'sh-right');
+    const i = el('button', 'icon-btn sh-info', 'i');
+    i.setAttribute('aria-label', 'How to read this');
+    i.setAttribute('aria-expanded', 'false');
+    const panel = el('div', 'sh-panel');
+    panel.hidden = true;
+    panel.setAttribute('role', 'dialog');
+    if (typeof info === 'string') panel.innerHTML = info; else panel.appendChild(info);
+    const toggle = (open) => { panel.hidden = !open; i.setAttribute('aria-expanded', String(open)); i.classList.toggle('on', open); };
+    i.onclick = () => toggle(panel.hidden);
+    // the sheet's card is reused by the next sheet, so the listener goes once this head is gone
+    const outside = (e) => {
+      if (!h.isConnected) { card.removeEventListener('click', outside); return; }
+      if (!panel.hidden && !panel.contains(e.target) && !i.contains(e.target)) toggle(false);
+    };
+    card.addEventListener('click', outside);
+    right.appendChild(i);
+    right.appendChild(x);
+    h.appendChild(right);
+    h.appendChild(panel);
+  } else h.appendChild(x);
   card.appendChild(h);
   sheetDismiss = back || close;
   return h;

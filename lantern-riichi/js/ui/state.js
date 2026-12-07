@@ -12,7 +12,7 @@ import { CN_RULES } from '../chinese/game.js';
 const SETTINGS_KEY = 'lantern-riichi.settings.v1';
 export const SAVE_KEY = 'lantern-riichi.save.v1';
 export const settings = Object.assign(
-  { mode: 'riichi', amCard: 'lantern-2026', opponents: ['mashi', 'fuku', 'kame'], cnOpponents: ['ping', 'bao', 'koi'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', riichiAutoDiscard: true, focus: false, autoSort: true, dragSort: true, hintBtn: true, sortBtn: true, focusBtn: true, focusLayout: 'split', focusSort: 'likely', hudTab: 'table', discardHint: 'focus' },
+  { mode: 'riichi', amCard: 'lantern-2026', cardPreviews: true, opponents: ['mashi', 'fuku', 'kame'], cnOpponents: ['ping', 'bao', 'koi'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', riichiAutoDiscard: true, focus: false, autoSort: true, dragSort: true, hintBtn: true, sortBtn: true, focusBtn: true, focusLayout: 'split', focusSort: 'likely', hudTab: 'table', discardHint: 'focus' },
   readJSON(SETTINGS_KEY) || {},
 );
 export function readJSON(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }

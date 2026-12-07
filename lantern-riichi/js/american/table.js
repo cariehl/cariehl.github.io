@@ -19,7 +19,7 @@ const STAGE_NAME = { first: 'First Charleston', second: 'Second Charleston', cou
 const exps = (p) => p.exposures.map((e) => ({ t: e.t, n: e.n }));
 
 export function createAmericanTable(d) {
-  const { $, el, btn, sleep, fmt, signed, tileEl, openSheet, sheetHead, callout, settings, ui } = d;
+  const { $, el, btn, sleep, fmt, signed, tileEl, openSheet, sheetHead, callout, settings, saveSettings, ui } = d;
   const amTile = (id, opts = {}) => tileEl(id, { ...opts, am: true });
   const typeId = (t) => (t === 34 ? 136 : t === 35 ? 144 : t * 4 + 1);
   const typeTile = (t, opts) => amTile(typeId(t), opts);
@@ -484,7 +484,7 @@ export function createAmericanTable(d) {
     row.appendChild(targetRow(tg, best ? c : null, best ? ex : [], 'tg-row fx-tiles'));
     const mine = sum.hands[hand.text];
     const meta = el('span', 'fx-meta');
-    meta.innerHTML = `${pinned ? '<span class="pin">📌</span>' : ''}<b>${hand.section}</b> <span class="v">${hand.concealed ? 'C' : 'X'} ${hand.value}</span>${mine && mine.wins ? ` <span class="made-tag">✓${mine.wins}</span>` : ''}${hand.note ? `<small>${hand.note}</small>` : ''}${best ? '' : '<small class="neg">Your exposures don’t fit this hand.</small>'}`;
+    meta.innerHTML = `${pinned ? '<span class="pin">📌</span>' : ''}<b>${hand.section}</b> <span class="v">${xc(hand)} ${hand.value}</span>${mine && mine.wins ? ` <span class="made-tag">✓${mine.wins}</span>` : ''}${hand.note ? `<small>${hand.note}</small>` : ''}${best ? '' : '<small class="neg">Your exposures don’t fit this hand.</small>'}`;
     row.appendChild(meta);
     if (best) row.onclick = () => { ui.amPin = pinned ? null : hand.index; render(); };
     return row;
@@ -550,10 +550,18 @@ export function createAmericanTable(d) {
     if (g && g.h && d.pauseFor) pause = d.pauseFor();
     return openSheet((box, done) => {
       const close = () => { done(); if (pause) pause(); };
-      sheetHead(box, card.name, { back: back && (() => { done(); back(); }), close });
+      sheetHead(box, card.name, { back: back && (() => { done(); back(); }), close, info: cardInfo() });
       const sum = summary(getRecord(), cc);
       box.appendChild(progressEl(sum));
-      box.appendChild(el('p', 'sub', 'Colours mark suits, not particular ones: two groups in the same colour share a suit, different colours are different suits. 0 is the Soap (White dragon); D is the dragon of that group’s suit (Craks Red, Bams Green, Dots Soap). X: you may expose sets. C: concealed. Jokers fill sets of three or more, never pairs or singles.'));
+      // the tile previews can be hidden, to read the card as a plain list
+      const tgl = el('label', 'toggle card-tgl', '<span>Show tile previews</span>');
+      const cb = el('input');
+      cb.type = 'checkbox';
+      cb.checked = settings.cardPreviews !== false;
+      box.classList.toggle('no-previews', !cb.checked);
+      cb.onchange = () => { settings.cardPreviews = cb.checked; saveSettings(); box.classList.toggle('no-previews', !cb.checked); };
+      tgl.appendChild(cb);
+      box.appendChild(tgl);
       let c = null, ex = [];
       let best = new Map();
       if (g && g.h) {
@@ -571,22 +579,41 @@ export function createAmericanTable(d) {
         const b = best.get(hand.index);
         const mine = sum.hands[hand.text];
         if (mine && mine.wins) row.classList.add('made');
-        top.appendChild(el('span', 'card-val', `${mine && mine.wins ? `<span class="made-tag" title="You’ve made this hand ${mine.wins === 1 ? 'once' : `${mine.wins} times`}${mine.jokerless ? `, ${mine.jokerless === mine.wins ? (mine.wins === 1 ? 'without jokers' : 'all without jokers') : `${mine.jokerless} without jokers`}` : ''}. Your best score with it is ${mine.best}.">✓ ${mine.wins}×</span> ` : ''}` + `${b ? `<em class="${b.m <= 3 ? 'pos' : ''}">${b.m} away</em> · ` : g && g.h ? '<em class="neg">blocked</em> · ' : ''}${hand.concealed ? 'C' : 'X'} ${hand.value}`));
+        top.appendChild(el('span', 'card-val', `${b ? `<em class="${b.m <= 3 ? 'pos' : ''}">${b.m} away</em> · ` : g && g.h ? '<em class="neg">blocked</em> · ' : ''}${xc(hand)} ${hand.value}`));
         row.appendChild(top);
         if (hand.note) row.appendChild(el('small', '', hand.note));
         const tg = b ? b.tg : cc.targets.find((x) => x.hand === hand);
         row.appendChild(targetRow(tg, b ? c : null, b ? ex : [], 'tg-row card-tiles'));
+        if (mine && mine.wins) row.appendChild(el('p', 'made-note', `You have made this hand ${mine.wins} ${mine.wins === 1 ? 'time' : 'times'}.`));
         box.appendChild(row);
       }
     });
+  }
+
+  // X or C, in the colours the card's ⓘ panel explains them in.
+  const xc = (hand) => (hand.concealed ? '<span class="mk-c">C</span>' : '<span class="mk-x">X</span>');
+
+  // How to read a card: the ⓘ panel in the card's title bar. One example hand, drawn the way
+  // the card draws hands, and each part of it explained in the same colour.
+  function cardInfo() {
+    const part = (cls, t) => `<span class="card-text ci-part"><span class="${cls}">${t}</span></span>`;
+    return `<div class="ci-hand">${handText({ text: 'FF 2026a 222b DDDc' }).outerHTML}<span class="card-val">${xc({ concealed: false })} 25</span></div>
+      <ul class="ci-list">
+        <li>Each color is a distinct suit. In this example, ${part('sa', 'red')}, ${part('sb', 'green')}, and ${part('sc', 'blue')} must be three unique suits.</li>
+        <li>${part('sn', 'FF')} is two flowers. <b>N E W S</b> are winds.</li>
+        <li>${part('sa', '0')} represents the Soap, the White dragon.</li>
+        <li>${part('sc', 'DDD')} is three dragons of the same suit: Red for Craks, Green for Bams, Soap for Dots.</li>
+        <li>Jokers can fill pungs, kongs and quints, but not runs, pairs or singles. ${part('sb', '222')} and ${part('sc', 'DDD')} can contain a joker, but ${part('sb', '123')} and ${part('sa', '2026')} cannot.</li>
+        <li>${xc({ concealed: false })} 25 means you may call discards to expose sets, and the hand pays 25. A hand marked ${xc({ concealed: true })} must stay concealed until your last tile.</li>
+      </ul>`;
   }
 
   // Made hands out of the whole card, with a bar per section.
   function progressEl(sum) {
     const box = el('div', 'card-progress');
     box.appendChild(el('p', 'sub', sum.made
-      ? `You’ve made <b>${sum.made} of ${sum.total}</b> hands on this card (${sum.wins} win${sum.wins === 1 ? '' : 's'} in ${sum.played} hand${sum.played === 1 ? '' : 's'} played). Made hands are in gold.`
-      : `You haven’t made a hand on this card yet${sum.played ? ` (${sum.played} hands played)` : ''}. Hands you make turn gold here.`));
+      ? `You’ve made <b>${sum.made} of ${sum.total}</b> hands on this card (${sum.wins} win${sum.wins === 1 ? '' : 's'} in ${sum.played} hand${sum.played === 1 ? '' : 's'} played). Hands you have made are highlighted below.`
+      : `You haven’t made a hand on this card yet${sum.played ? ` (${sum.played} hands played)` : ''}. Hands you make will be highlighted here.`));
     const grid = el('div', 'sec-grid');
     for (const s of sum.sections) {
       const it = el('div', 'sec' + (s.made === s.total ? ' full' : ''));

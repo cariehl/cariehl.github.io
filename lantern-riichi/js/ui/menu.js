@@ -4,6 +4,7 @@
 import * as W from '../wallet.js';
 import { SECRET_PERSONA, personaById } from '../bots.js';
 import { addGame, makeRecord } from '../history.js';
+import { cardById } from '../american/card.js';
 import { cardsSheet } from './cards.js';
 import { $, coins, el, fmt, show } from './dom.js';
 import { openHistory } from './history-page.js';
@@ -20,7 +21,9 @@ export function renderMenu() {
   for (const b of document.querySelectorAll('#modeSeg button')) b.classList.toggle('on', b.dataset.v === settings.mode);
   const lens = (am ? [['Short game', '4 hands'], ['Long game', '8 hands']] : [['East round', '4+ hands'], ['Half game', 'East + South']]).concat([['Endless', 'No hand limit']]);
   document.querySelectorAll('#lengthSeg button').forEach((b, i) => { $('.len-name', b).textContent = lens[i][0]; $('.len-sub', b).textContent = lens[i][1]; });
-  $('#cardBtn').hidden = !am;
+  // American: the selected card, under Game Type, with a button to change it
+  $('#cardCur').hidden = $('#cardHead').hidden = !am;
+  if (am) $('#cardName').textContent = cardById(settings.amCard).name;
   // one chip per seat; tapping a seat picks who sits there (the same bot may fill several)
   const row = $('#oppRow');
   row.innerHTML = '';

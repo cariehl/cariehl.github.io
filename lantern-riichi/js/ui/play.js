@@ -73,7 +73,7 @@ function botAgent(persona, cn = false) {
 
 // The American table (js/american/table.js), given what it needs from this page.
 export const AM = createAmericanTable({
-  $, el, btn, sleep, fmt, signed, tileEl, openSheet, sheetHead, callout, settings, ui,
+  $, el, btn, sleep, fmt, signed, tileEl, openSheet, sheetHead, callout, settings, saveSettings, ui,
   game: () => game,
   seats: () => seats,
   speed: botDelay,
