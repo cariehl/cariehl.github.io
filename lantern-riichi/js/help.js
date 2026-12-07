@@ -382,7 +382,7 @@ export function createHelp(d) {
     ? 'Sorts your hand. Dragging tiles is turned off in Settings, under Drag to sort.'
     : 'Sorts your hand. Drag a tile to put it where you like, and sorting turns off until you press this again.';
   const FOCUS_TEXT = 'Turns focus mode on, and a second tap turns it off.';
-  const BTN_SETTINGS_TEXT = 'At the table these three buttons sit together beside your hand, and in focus mode they move to the end of the row of tabs. You can hide any of them in Settings, under General. Focus mode can also be turned on there.';
+  const BTN_SETTINGS_TEXT = 'At the table these three buttons sit together beside your hand, and in focus mode they move to the end of the row of tabs. You can hide any of them in Settings, under General. Hiding the ◎ button also turns focus mode off.';
   const tapText = () => ({
     one: 'Tap a tile to discard it.',
     two: 'Tap a tile to lift it, then tap it again to discard it.',

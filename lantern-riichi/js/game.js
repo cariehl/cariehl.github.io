@@ -87,7 +87,10 @@ export class Game {
 
   seatWind(seat) { return (seat - this.dealer + 4) % 4; }
   get roundWind() { return Math.floor(this.round / 4) % 4; }
-  get isAllLast() { return this.round >= this.lastRound; }
+  // All Last (オーラス): the final scheduled hand, South 4 in a half-round game or East 4 in an
+  // East-only one, dealer repeats included. If nobody has reached returnPoints by then, play goes
+  // on into the next wind, and its fourth hand is the last again (the game ends after it).
+  get isAllLast() { return !this.endless && (this.round === this.lastRound || this.round === this.lastRound + 4); }
 
   async run() {
     while (!this.over) await this.playHand();

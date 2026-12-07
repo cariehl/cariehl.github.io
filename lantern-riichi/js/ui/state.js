@@ -41,6 +41,9 @@ if (!['one', 'two', 'button'].includes(settings.tapMode)) settings.tapMode = mat
 delete settings.amStrength;
 // ◎ is a plain on/off switch for focus mode again; discard hints have their own button
 delete settings.focusPress;
+// Focus mode is no longer a switch in Settings: only the ◎ button turns it on and off, so
+// with that button hidden focus mode stays off rather than leaving you in it with no way out
+if (settings.focusBtn === false) settings.focus = false;
 export function saveSettings() { writeJSON(SETTINGS_KEY, settings); }
 // Fast is what Normal used to be; each step slower is about 1.7× longer.
 const SPEED = { slow: 1500, normal: 900, fast: 520 };

@@ -126,7 +126,7 @@ function logEvent(type, d, g) {
   const tt = (t) => (am ? amTileLongName(t) : tileLongName(t));
   const say = (x) => { FOCUS.note(x); };
   switch (type) {
-    case 'handStart': FOCUS.reset(); ui.peek = null; ui.order = null; lastCaller = null; say(am ? g.handName() : roundName(g.round)); break;
+    case 'handStart': FOCUS.reset(); ui.peek = null; ui.order = null; lastCaller = null; say(am ? g.handName() : !cn && g.isAllLast ? `${roundName(g.round)}, All Last` : roundName(g.round)); break;
     case 'charleston': say(`Everyone passed tiles to the ${{ 1: 'right', 2: 'across', 3: 'left' }[d.dir].replace('across', 'player across')}.`); break;
     case 'courtesy': say(`You passed ${d.counts[0] === 1 ? '1 tile' : `${d.counts[0]} tiles`} across in the courtesy pass.`); break;
     case 'discard':
@@ -249,7 +249,7 @@ async function playEvent(type, d, g) {
       ui.lastDiscard = null;
       writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id, tournament: g.tournament, bring: g.bring, replays: g.recorder.replays });
       render();
-      await callout(`${roundName(g.round)}${g.honba ? ` · ${g.honba} honba` : ''}`, null, 1000);
+      await callout(`${g.mode !== 'chinese' && g.isAllLast ? 'All Last' : roundName(g.round)}${g.honba ? ` · ${g.honba} honba` : ''}`, null, 1000);
       break;
     case 'flower':
       render();

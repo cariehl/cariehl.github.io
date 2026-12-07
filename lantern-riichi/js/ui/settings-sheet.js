@@ -22,12 +22,13 @@ export function settingToggles(card, only = null) {
   };
   // A hint is a sentence or a list of short paragraphs.
   const hintHTML = (h) => [].concat(h).map((p) => `<small>${p}</small>`).join('');
-  const tog = (key, label, hint) => {
+  // then: runs after the switch changes, before the settings are saved
+  const tog = (key, label, hint, then) => {
     const row = el('label', 'toggle', `<span>${label}${hintHTML(hint)}</span>`);
     const input = el('input');
     input.type = 'checkbox';
     input.checked = !!settings[key];
-    input.onchange = () => { settings[key] = input.checked; onChange(); };
+    input.onchange = () => { settings[key] = input.checked; if (then) then(input.checked); onChange(); };
     row.appendChild(input);
     card.appendChild(row);
   };
@@ -65,8 +66,8 @@ export function settingToggles(card, only = null) {
   })[v], [['one', 'One tap'], ['two', 'Two taps'], ['button', 'Discard button']]);
   // focus mode and discard hints aren't built for Chinese games yet, so its pause menu leaves them out
   if (only === 'chinese') return;
-  tog('focus', 'Focus mode', 'Swaps the table for a big hand and a panel of numbers. The ◎ button at the table turns it on and off too.');
-  tog('focusBtn', 'Show focus mode button', 'Shows the ◎ button at the table.');
+  // the ◎ button is the only way in and out of focus mode, so hiding it also turns focus mode off
+  tog('focusBtn', 'Show focus mode button', 'Shows the ◎ button at the table, which turns focus mode on and off. Focus mode swaps the table for a big hand and a panel of numbers.', (on) => { if (!on) settings.focus = false; });
   tog('dragSort', 'Drag to sort', 'Lets you drag a tile to a new place in your hand. Sorting turns off until you press Sort again. Turn this off if you’d rather never move a tile by accident.');
   tog('sortBtn', 'Show sort button', 'Shows the Sort button at the table. Sorting stays as you last left it.');
   const HINT_NUMS = {
