@@ -161,13 +161,13 @@ export async function startGame(save) {
   const american = mode === 'american', chinese = mode === 'chinese';
   const length = save ? save.state.length : settings.length;
   const endless = length === 'endless';
-  // endless: the coins you bring become your starting points; the opponents start on 0
+  // endless: the coins you bring become your starting points, and each opponent starts with the same
   const bring = save ? save.bring || 0 : endless ? W.clampBring(wallet, stake, settings.bring ?? stake.buyIn) : 0;
   if (!save) {
     if (endless ? !W.canEndless(wallet, stake) || !W.payIn(wallet, bring) : !W.payBuyIn(wallet, stake)) { renderMenu(); return; }
     saveWallet();
   }
-  const startScores = endless && !save ? [(bring / stake.rate) * PER_POINT(mode), 0, 0, 0] : null;
+  const startScores = endless && !save ? W.endlessStartScores(stake, bring, PER_POINT(mode)) : null;
   const av = myAvatar();
   // seat 0 is "You" in the game's own messages; tag is the name on your card at the table
   setSeats([{ name: 'You', tag: myName(), emoji: av.emoji, color: av.color, persona: null, style: 'You' }].concat(

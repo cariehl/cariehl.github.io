@@ -47,7 +47,7 @@ const meldRecord = (m) => ({ kind: m.kind, tiles: m.tiles.slice(), called: m.cal
 export class Game {
   // length 'endless': hands go on, wind after wind, until seat 0 has no points left or the
   // player cashes out (set cashOut, and the game ends after the current hand). Everyone starts
-  // on startScores (the opponents usually on 0, free to go below it); no uma, no busting.
+  // on startScores (the opponents start where you do and may go below 0); no uma, no busting.
   constructor({ agents, length = 'south', seed = Date.now(), hooks = {}, resume = null, startScores = null }) {
     this.agents = agents;
     this.hooks = hooks;

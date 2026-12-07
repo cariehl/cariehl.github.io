@@ -137,6 +137,9 @@ export function payIn(w, amount) {
   w.coins -= amount;
   return true;
 }
+// Every seat starts an endless game with the points the player brought (perPoint table points
+// each). Only the player's coins are at stake: the bots' stacks are just their starting points.
+export const endlessStartScores = (stake, brought, perPoint) => Array(4).fill((brought / stake.rate) * perPoint);
 export const cashOutValue = (stake, points) => Math.max(0, Math.floor(points * stake.rate));
 export function settleEndless(w, stake, brought, points) {
   return credit(w, { ...stake, buyIn: brought }, cashOutValue(stake, points), { endless: true });
