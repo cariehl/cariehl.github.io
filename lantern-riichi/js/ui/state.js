@@ -4,7 +4,7 @@
 
 import * as W from '../wallet.js';
 import { AM_RULES } from '../american/game.js';
-import { AM_PERSONAS, CN_PERSONAS, PERSONAS } from '../bots.js';
+import { AM_PERSONAS, CN_PERSONAS, PERSONAS, SECRET_PERSONA } from '../bots.js';
 import { CN_RULES } from '../chinese/game.js';
 
 // ---------------------------------------------------------------- settings & saves
@@ -32,7 +32,7 @@ if (!['split', 'waits', 'matrix'].includes(settings.focusLayout)) settings.focus
 // opponents are three seats now; older picks could leave fewer than three chosen
 // riichi, American and Hong Kong each keep their own three, from their own cast
 for (const [key, cast, defs] of [['opponents', PERSONAS, ['mashi', 'fuku', 'kame']], ['amOpponents', AM_PERSONAS, ['dottie', 'hazel', 'pearl']], ['cnOpponents', CN_PERSONAS, ['ping', 'bao', 'koi']]]) {
-  const ids = new Set(cast.map((p) => p.id));
+  const ids = new Set(cast.map((p) => p.id).concat(SECRET_PERSONA.id)); // Sid, the test-only bot (js/bots.js), may be seated by a test
   const list = (Array.isArray(settings[key]) ? settings[key] : []).filter((id) => ids.has(id));
   for (const d of defs) if (list.length < 3) list.push(d);
   settings[key] = list.slice(0, 3);

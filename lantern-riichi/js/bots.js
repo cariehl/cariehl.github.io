@@ -84,8 +84,19 @@ export const CN_PERSONAS = CN_CAST.map(({ base, ...c }) => {
   return { ...b, ...c, base, blurb: CN_BLURBS[c.id], cnBlurb: CN_BLURBS[c.id] };
 });
 
+// A test-only opponent, the same in every game type. Sid plays like the balanced player but
+// never declares a win (no ron, tsumo or Mahjong), so a test can leave every win to seat 0.
+// Players can't pick him: no menu, random pick or help page lists him. A test seats him by
+// writing 'sid' into the saved opponents (settings.opponents / amOpponents / cnOpponents).
+const SID_BLURB = 'Sid is a testing helper. He plays a normal game, but he never declares a win, even when he is holding a winning hand.';
+export const SECRET_PERSONA = {
+  id: 'sid', name: 'Sid', emoji: '🦥', color: '#7d8a80', style: 'Never wins', secret: true,
+  blurb: SID_BLURB, amBlurb: SID_BLURB, cnBlurb: SID_BLURB,
+  p: { ...PERSONAS[5].p, noWin: true },
+};
+
 // Any persona, riichi, American or Hong Kong, by id; unknown ids fall back to the balanced player.
-export const personaById = (id) => PERSONAS.find((x) => x.id === id) || AM_PERSONAS.find((x) => x.id === id) || CN_PERSONAS.find((x) => x.id === id) || PERSONAS[5];
+export const personaById = (id) => PERSONAS.find((x) => x.id === id) || AM_PERSONAS.find((x) => x.id === id) || CN_PERSONAS.find((x) => x.id === id) || (id === SECRET_PERSONA.id ? SECRET_PERSONA : PERSONAS[5]);
 export const isAmPersona = (id) => AM_PERSONAS.some((x) => x.id === id);
 
 const YAKUHAI_DRAGONS = [31, 32, 33];
@@ -335,7 +346,7 @@ function hasDamaYaku(game, seat, handIds) {
 
 export function botTurn(game, seat, opts, persona) {
   const p = game.h.players[seat];
-  if (opts.canTsumo) return { type: 'tsumo' };
+  if (opts.canTsumo && !persona.p.noWin) return { type: 'tsumo' };
   if (opts.kyuushu) {
     const c = counts(p.hand);
     const kinds = [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33].filter((t) => c[t]).length;
@@ -378,7 +389,7 @@ export function botTurn(game, seat, opts, persona) {
 }
 
 export function botReaction(game, seat, tile, from, opts, persona) {
-  if (opts.ron) return { type: 'ron' };
+  if (opts.ron && !persona.p.noWin) return { type: 'ron' };
   if (persona.p.closed || persona.p.call <= 0) return { type: 'pass' };
   const H = game.h, p = H.players[seat];
   const t = typeOf(tile);

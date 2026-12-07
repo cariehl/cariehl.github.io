@@ -2,7 +2,7 @@
 // a saved game.
 
 import * as W from '../wallet.js';
-import { personaById } from '../bots.js';
+import { SECRET_PERSONA, personaById } from '../bots.js';
 import { addGame, makeRecord } from '../history.js';
 import { cardsSheet } from './cards.js';
 import { $, coins, el, fmt, show } from './dom.js';
@@ -87,7 +87,9 @@ function seatSheet(seat) {
     sheetHead(card, ['Seat on your right', 'Seat across from you', 'Seat on your left'][seat], { close });
     card.appendChild(el('p', 'sub', 'Pick who sits here. Each character has their own personality and playstyle. The same character can sit in multiple seats.'));
     const grid = el('div', 'persona-grid');
-    for (const p of cast()) {
+    // Sid, the test-only bot, is never offered here; he shows only if a test seated him
+    const list = cast().concat(myOpps()[seat] === SECRET_PERSONA.id ? [SECRET_PERSONA] : []);
+    for (const p of list) {
       const b = el('button', 'persona' + (myOpps()[seat] === p.id ? ' on' : ''));
       const elsewhere = myOpps().filter((x, i) => i !== seat && x === p.id).length;
       b.innerHTML = `<span class="av" style="--c:${p.color}">${p.emoji}</span><b>${p.name}</b><span class="style">${p.style}</span>${elsewhere ? '<span class="seat-note">Also sitting in another seat</span>' : ''}<p>${blurbOf(p)}</p>`;

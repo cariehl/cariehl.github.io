@@ -221,7 +221,7 @@ export function chooseDiscard(game, seat, persona, ids, drawn) {
 
 export function cnBotTurn(game, seat, opts, persona) {
   const p = game.h.players[seat];
-  if (opts.canTsumo) return { type: 'tsumo' };
+  if (opts.canTsumo && !persona.p.noWin) return { type: 'tsumo' };
   const { maxThreat } = dangerMap(game, seat, remaining(game, seat));
   for (const t of opts.ankan) {
     const c = counts(p.hand);
@@ -235,7 +235,7 @@ export function cnBotTurn(game, seat, opts, persona) {
 }
 
 export function cnBotReaction(game, seat, tile, from, opts, persona) {
-  if (opts.ron) return { type: 'ron' };
+  if (opts.ron && !persona.p.noWin) return { type: 'ron' };
   if (persona.p.closed || persona.p.call <= 0) return { type: 'pass' };
   const H = game.h, p = H.players[seat];
   const t = typeOf(tile);

@@ -118,7 +118,7 @@ function pickDiscardType(game, seat, ctx, c, risk) {
 const idOfType = (hand, t, prefer) => (prefer !== null && prefer !== undefined && amType(prefer) === t ? prefer : hand.find((id) => amType(id) === t));
 
 export function amBotTurn(game, seat, opts, persona) {
-  if (opts.canWin) return { type: 'mahjong' };
+  if (opts.canWin && !persona.p.noWin) return { type: 'mahjong' };
   const p = game.h.players[seat];
   const ex = exposuresOf(p);
   const ctx = context(game, seat, persona, ex);
@@ -138,7 +138,7 @@ export function amBotTurn(game, seat, opts, persona) {
 }
 
 export function amBotReaction(game, seat, tile, from, opts, persona) {
-  if (opts.mahjong) return { type: 'mahjong' };
+  if (opts.mahjong && !persona.p.noWin) return { type: 'mahjong' };
   const pp = persona.p;
   if (pp.closed || pp.call <= 0 || !opts.calls.length) return { type: 'pass' };
   const p = game.h.players[seat];
