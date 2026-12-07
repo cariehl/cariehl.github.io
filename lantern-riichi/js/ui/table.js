@@ -329,12 +329,19 @@ function fillWaits(box) {
   if (!settings.showWaits || !game || !game.h) return;
   const H = game.h, p = H.players[0];
   let hand = p.hand.slice();
-  let label = 'Waiting on';
-  if (hand.length % 3 === 2) {
+  let label = 'Waiting on', preview = false;
+  // in riichi the drawn tile goes straight back out, so the waits stay up while it's drawn,
+  // unless it wins (then the turn looks as it always does, with Tsumo to press)
+  const ld = H.lastDraw;
+  const riichiDraw = p.riichi && game.mode !== 'chinese' && hand.length % 3 === 2 && ld && ld.seat === 0 && hand.includes(ld.tile);
+  if (riichiDraw && !(ui.turn ? ui.turn.opts.canTsumo : waitsOf(counts(hand.filter((id) => id !== ld.tile)), p.melds.length).includes(typeOf(ld.tile)))) {
+    hand.splice(hand.indexOf(ld.tile), 1);
+  } else if (hand.length % 3 === 2) {
     const pick = ui.selected ?? ui.hover;
     if (pick === null || !ui.turn || !hand.includes(pick)) return;
     hand.splice(hand.indexOf(pick), 1);
     label = 'Discard this tile to wait on';
+    preview = true;
   }
   const c = counts(hand);
   if (game.mode === 'chinese') return cnFillWaits(box, hand, label, p);
@@ -350,7 +357,7 @@ function fillWaits(box) {
     it.appendChild(el('span', 'n', `×${rem[w]}`));
     box.appendChild(it);
   }
-  const furiten = p.discards.some((d) => waits.includes(typeOf(d.id))) || (hand.length === p.hand.length && (p.furitenTemp || p.furitenRiichi));
+  const furiten = p.discards.some((d) => waits.includes(typeOf(d.id))) || (!preview && (p.furitenTemp || p.furitenRiichi));
   if (furiten) box.appendChild(el('span', 'furiten', 'You’re in furiten, so you can’t win on a discard.'));
   const noRon = waits.filter((w) => !y.ron.has(w)).length;
   if (noRon && !y.riichi) {
