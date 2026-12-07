@@ -42,16 +42,12 @@ export function renderMenu() {
   stakeBox.classList.toggle('endless', endless);
   for (const st of W.STAKES) {
     if (endless && !st.rate) continue;
-    const b = el('button', st.id === settings.stake ? 'on' : '', `${st.name.replace(' stakes', '')}<small>${endless ? `${coins(st.rate)} / point` : st.buyIn ? coins(st.buyIn) : 'Free'}</small>`);
+    const b = el('button', st.id === settings.stake ? 'on' : '', `${st.name.replace(' stakes', '')}<small>${st.rate ? `🪙${fmt(st.rate)}/pt` : 'Free'}</small>`);
     if (endless ? !W.canEndless(wallet, st) : !W.canAfford(wallet, st)) b.classList.add('short');
     b.onclick = () => { settings.stake = st.id; saveSettings(); renderMenu(); };
     stakeBox.appendChild(b);
   }
   const stake = W.stakeById(settings.stake);
-  $('#stakeNote').textContent = endless ? `Every point is worth ${coins(stake.rate)}, and you need to bring at least ${coins(W.endlessMin(stake))}.`
-    : !stake.buyIn ? 'No coins are at stake in a friendly game.'
-      : settings.tournament ? `It costs ${coins(stake.buyIn)} to enter, and the winner gets ${coins(W.tournamentPrizes(stake)[0])}.`
-        : `It costs ${coins(stake.buyIn)} to sit down, and every point is worth ${coins(stake.rate)}.`;
   // endless: how many coins to bring, in whole points, up to everything in your wallet
   const canSit = endless ? W.canEndless(wallet, stake) : W.canAfford(wallet, stake);
   $('#bringRow').hidden = !endless || !canSit;
