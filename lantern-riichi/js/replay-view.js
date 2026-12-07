@@ -2,6 +2,7 @@
 // ui/history-page.js passes in the helpers it shares (see createReplayView's argument).
 
 import { replayStates } from './replay.js';
+import { scoreBadge } from './score-badge.js';
 
 const WIND = ['E', 'S', 'W', 'N'];
 const DIR = ['', 'right', 'across', 'left'];
@@ -247,7 +248,7 @@ export function createReplayView(d) {
       sub = `${w.limit && w.items.some((x) => x.limit) ? 'Limit hand' : `${w.faan} faan`}: ${w.items.map((y) => y.name).join(', ')}`;
     } else if (h.kind === 'ron' || h.kind === 'tsumo') {
       title = h.wins.map((w) => (h.kind === 'tsumo' ? `${n[w.seat]} wins by tsumo` : `${n[w.seat]} wins by ron from ${n[w.from]}`)).join(' · ');
-      sub = h.wins.map((w) => `${w.yakuman ? w.limit : `${w.han} han ${w.fu} fu`}: ${w.yaku.map((y) => y.name).join(', ')}`).join(' · ');
+      sub = h.wins.map((w) => `${h.wins.length > 1 ? `${n[w.seat]} ` : ''}${scoreBadge(w)} ${w.points ? `<span class="rp-pts">${w.points.toLocaleString('en-US')}</span>` : ''}`).join(' ');
     } else if (h.kind === 'wall') title = 'Wall game. Nobody made Mahjong.';
     else if (h.kind === 'draw' && cn()) title = 'Wall game. Nobody made Mahjong.';
     else if (h.kind === 'draw') title = `Exhaustive draw. ${h.tenpai.length ? `Ready: ${h.tenpai.map((s) => n[s]).join(', ')}.` : 'Nobody was ready.'}`;

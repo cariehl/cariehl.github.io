@@ -6,6 +6,7 @@ import { REPLAY_GAMES, clearHistory, deleteGame, loadHistory, losesReplays, mode
 import { createReplayView } from '../replay-view.js';
 import { tileLongName, typeOf } from '../tiles.js';
 import { cnTileLongName, cnType } from '../chinese/tiles.js';
+import { scoreBadge } from '../score-badge.js';
 import { $, btn, el, fmt, show, signed } from './dom.js';
 import { AM } from './play.js';
 import { ask } from './sheets.js';
@@ -103,8 +104,7 @@ function renderHistory() {
       if (s.best.flowers && s.best.flowers.length) row.appendChild(flowersEl(s.best.flowers));
       b.appendChild(row);
     } else {
-      b.appendChild(el('div', 'hb-head', `<span><b>${s.best.yakuman ? s.best.limit : `${s.best.han} han ${s.best.fu} fu${s.best.limit ? ' · ' + s.best.limit : ''}`}</b></span><span><b class="gold">${fmt(s.best.points)}</b> ${date}</span>`));
-      b.appendChild(el('div', 'meta', s.best.yaku.map((y) => y.name).join(', ')));
+      b.appendChild(el('div', 'hb-head', `<span>${scoreBadge(s.best)}</span><span><b class="gold">${fmt(s.best.points)}</b> ${date}</span>`));
       b.appendChild(handRow(s.best.hand, s.best.melds, s.best.tile));
     }
     body.appendChild(b);
@@ -222,7 +222,7 @@ function buildDetail(box, g) {
     const myDelta = h.deltas[0];
     li.appendChild(el('div', 'hl-head', `<span><b>${roundName(h.round)}${h.honba ? `-${h.honba}` : ''}</b> ${title}</span><span class="${myDelta > 0 ? 'pos' : myDelta < 0 ? 'neg' : 'meta'}">${signed(myDelta)}</span>`));
     for (const w of h.wins || []) {
-      li.appendChild(el('div', 'yk', `${right ? `<b>${fmt(w.points)}</b> · ` : ''}${w.yakuman ? w.limit : `${w.han} han ${w.fu} fu${w.limit ? ' ' + w.limit : ''}`}: ${w.yaku.map((y) => (typeof y.han === 'number' && y.han > 1 ? `${y.name} ${y.han}` : y.name)).join(', ')}`));
+      li.appendChild(el('div', 'yk', `${right ? `<b>${fmt(w.points)}</b>` : ''}${scoreBadge(w)}`));
       li.appendChild(handRow(w.hand, w.melds, w.tile));
     }
     replayBtn(li, i);

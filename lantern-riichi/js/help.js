@@ -179,7 +179,9 @@ export function createHelp(d) {
       ['<span class="rx-pinned">★</span>', 'The hand you pinned. Press ★ on a target hand to keep it in view, and the numbers then count toward it.'],
       ['<span class="rx-call">P</span> <span class="rx-call">C</span>', 'You could call pon or chi on that tile toward the hand.'],
       ['<b class="neg">No yaku</b>', 'Winning that way wouldn’t score, so you’d need riichi or a tsumo win.'],
-    ])}`;
+    ])}
+    <h3>Hand values</h3>
+    <p>A winning hand’s value is shown as a badge like <span class="sbadge">3 han 40 fu</span> in focus mode, your game history and replays. From 5 han the fu no longer matter, so the badge shows the han and the hand’s limit, like <span class="sbadge lim"><span class="sb-v">6 han</span><span class="sb-l">Haneman</span></span>. Tap a badge, or point at it with a mouse, to see the yaku and dora that make up the hand.</p>`;
   }
 
   // ------------------------------------------------------------ American

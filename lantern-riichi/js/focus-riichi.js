@@ -13,6 +13,7 @@ import { dangerReport } from './bots.js';
 
 const SUITS = ['Man', 'Pin', 'Sou'];
 const HONOR_NAMES = ['East', 'South', 'West', 'North', 'White', 'Green', 'Red'];
+import { scoreBadge } from './score-badge.js';
 import { findTargets, sortTargets, helpers, targetsKept, waitSets, allNeedRiichi, MAX_SHANTEN } from './targets.js';
 
 export const LAYOUTS = [['split', 'Split'], ['waits', 'Waits'], ['matrix', 'Matrix']];
@@ -428,7 +429,8 @@ export function createRiichiLayouts(d) {
     row.prepend(prev);
     row.appendChild(next);
   }
-  const valueLine = (w, tsumo = false) => (w.pts ? `<b>${fmtPts(w.pts)}</b><small>${w.han} han ${w.fu} fu${w.limit ? ' · ' + w.limit : ''}${tsumo ? ' · tsumo' : ''}</small>${w.needsRiichi ? '<small class="rx-rq">requires riichi</small>' : ''}` : '<b class="neg">No yaku</b>');
+  // A wait's points, with a score badge that lists its yaku when tapped.
+  const valueLine = (w, tsumo = false) => (w.pts ? `<b>${fmtPts(w.pts)}</b>${scoreBadge(w)}${tsumo ? '<small>tsumo only</small>' : ''}${w.needsRiichi ? '<small class="rx-rq">requires riichi</small>' : ''}` : '<b class="neg">No yaku</b>');
   // Pon / Chi chips on a tile you could call toward a target, with the open hand's best value
   const callChips = (h, compact = false) => ['pon', 'chi'].filter((k) => k in h && h[k] > 0)
     .map((k) => `<span class="rx-call" title="If you call ${k} on this tile, the open hand is worth up to ${fmtPts(h[k])}.">${compact ? k[0].toUpperCase() : (k === 'pon' ? 'Pon ' : 'Chi ') + short(h[k])}</span>`).join('');
@@ -446,22 +448,23 @@ export function createRiichiLayouts(d) {
       else tags.push('<span class="rx-tag ok" title="This hand can win without declaring riichi (dama).">Dama OK</span>');
     }
     if (tg.furiten) tags.push(furitenTag(FURITEN[tg.furiten]));
-    if (best.limit) tags.push(`<span class="rx-tag lim">${best.limit}</span>`);
     tags.push(`<span class="rx-tag dim">${tg.waits.length} wait${tg.waits.length === 1 ? '' : 's'}</span>`);
     const nc = Object.keys(tg.calls || {}).length;
     if (nc) tags.push(`<span class="rx-tag dim" title="How many tiles you could call pon or chi on to build toward this hand.">${nc} callable</span>`);
     return tags.join('');
   }
-  // Every yaku the target scores, with its han on the best wait; ones only some waits get are marked.
-  function targetYaku(tg) {
-    const best = tg.waits.reduce((x, w) => (w.pts > x.pts ? w : x), tg.waits[0]);
+  // Every yaku the target scores, with its han on the best wait, as [name, han, onlySomeWaits].
+  function targetYaku(tg, best) {
     const scoring = tg.waits.filter((w) => w.pts);
-    if (!scoring.length) return '';
     const by = new Map();
-    for (const w of scoring) for (const [n, h] of w.yakuHan || []) { const o = by.get(n) || { n, h: 0, k: 0 }; o.h = Math.max(o.h, h); o.k++; by.set(n, o); }
+    for (const w of scoring) for (const [n, h] of w.yakuHan || []) {
+      const o = by.get(n) || { n, h, k: 0 };
+      if (typeof h === 'number' && typeof o.h === 'number') o.h = Math.max(o.h, h);
+      o.k++; by.set(n, o);
+    }
     const order = (best.yakuHan || []).map(([n]) => n);
     const list = [...by.values()].sort((a, b) => (order.indexOf(a.n) + 1 || 99) - (order.indexOf(b.n) + 1 || 99));
-    return list.map((y) => `<span class="rx-yk${y.k < scoring.length ? ' some' : ''}${/^(Dora|Red Five|Ura Dora)$/.test(y.n) ? ' dora' : ''}"${y.k < scoring.length ? ' title="This yaku only counts on some of the waits."' : ''}>${y.n}<b>${typeof y.h === 'number' ? y.h : '★'}</b></span>`).join('');
+    return list.map((y) => [y.n, y.h, y.k < scoring.length]);
   }
 
   // ------------------------------------------------------------ split
@@ -483,7 +486,7 @@ export function createRiichiLayouts(d) {
       return card;
     }
     const best = tg.waits.reduce((x, w) => (w.pts > x.pts ? w : x), tg.waits[0]);
-    const head = cardHead('Target hand', i, list.length, T.loading, best.pts ? `<span class="rx-hf">${best.han} han ${best.fu} fu</span>` : '<span class="rx-hf neg">No yaku</span>');
+    const head = cardHead('Target hand', i, list.length, T.loading, best.pts ? scoreBadge({ ...best, yakuHan: targetYaku(tg, best) }, { cls: 'rx-hf' }) : '<span class="rx-hf neg">No yaku</span>');
     afterCut(head.querySelector('h4'), cut, 'after');
     const pinBtn = el('button', 'rx-pin' + (pin ? ' on' : ''), pin ? '★ Pinned' : '☆ Pin');
     pinBtn.onclick = () => { view.pin = pin ? null : tg.key; d.render(); };
@@ -497,8 +500,6 @@ export function createRiichiLayouts(d) {
     if (!pin) arrows(row, list.length, i, (k) => { view.idx = k; d.render(); });
     card.appendChild(row);
     card.appendChild(el('div', 'rx-tags', targetTags(tg, best)));
-    const yk = targetYaku(tg);
-    if (yk) card.appendChild(el('div', 'rx-yaku', yk));
     if (tg.needs.length || tg.cuts.length) {
       const path = el('div', 'rx-path');
       if (tg.needs.length) { path.appendChild(el('span', '', 'Draw')); for (const t of tg.needs) path.appendChild(small(t, 18, 'rx-new')); }
@@ -571,7 +572,7 @@ export function createRiichiLayouts(d) {
     mid.appendChild(waitTiles(g.ts, g.ts.length > 3 ? 30 : 38, 'rx-win'));
     mid.appendChild(el('div', 'rx-wnum', `<b>${g.left}</b><small>left to win on</small>`));
     const range = g.worst.pts !== g.best.pts ? `<span class="rng">from ${short(g.worst.pts)}</span>` : '';
-    mid.appendChild(el('div', 'rx-wval', `${valueLine(g.best, g.furiten === 'all')}${range}<span class="wy">${g.best.yaku.join(', ')}</span>`));
+    mid.appendChild(el('div', 'rx-wval', `${valueLine(g.best, g.furiten === 'all')}${range}`));
     row.appendChild(mid);
     arrows(row, gs.length, i, (k) => { view.idx = k; d.render(); });
     card.appendChild(row);
