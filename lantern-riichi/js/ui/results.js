@@ -136,17 +136,22 @@ export function handSheet(rec, g) {
     if (rec.kind !== 'ron' && rec.kind !== 'tsumo' && rec.indicators) card.appendChild(indicatorsEl(rec));
     card.appendChild(deltasEl(rec.deltas, rec.scores));
     const btns = el('div', 'sheet-btns');
-    addCashOut(btns, rec, done);
+    addCashOut(card, btns, rec, done);
     btns.appendChild(btn(rec.last ? 'See results' : 'Next hand', 'big', () => done()));
     card.appendChild(btns);
   });
 }
 
-// Endless games: a Cash out button beside Next hand. The game ends once this sheet closes.
-export function addCashOut(btns, rec, done) {
+// Endless games: a line with what your points are worth, above the buttons, and a Cash out button
+// beside Next hand that shows the profit against what you brought. The game ends once this sheet closes.
+export function addCashOut(card, btns, rec, done) {
   const g = game;
   if (!g || !g.endless || rec.last) return;
-  btns.appendChild(btn(`Cash out ${coins(cashValue(g))}`, 'ghost', () => { g.cashOut = true; done(); }));
+  const value = cashValue(g);
+  card.appendChild(el('p', 'sub cash-have', `You have ${coins(value)}.`));
+  const profit = value - (g.bring || 0);
+  const tone = profit > 0 ? 'pos' : profit < 0 ? 'neg' : '';
+  btns.appendChild(btn(`Cash out <span class="${tone}">🪙 ${signed(profit)}</span>`, 'ghost', () => { g.cashOut = true; done(); }));
 }
 
 export function endSheet(res, g, money) {

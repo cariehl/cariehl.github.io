@@ -648,7 +648,7 @@ export function createAmericanTable(d) {
       }
       card.appendChild(d.deltasEl(rec.deltas, rec.scores));
       const btns = el('div', 'sheet-btns');
-      d.addCashOut(btns, rec, done); // endless games
+      d.addCashOut(card, btns, rec, done); // endless games
       btns.appendChild(btn(rec.last ? 'See results' : 'Next hand', 'big', () => done()));
       card.appendChild(btns);
     });

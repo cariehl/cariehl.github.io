@@ -84,7 +84,7 @@ export const AM = createAmericanTable({
   hintShown: () => FOCUS.hintShown(),
   updateMatches: () => updateMatches(),
   deltasEl: (dl, sc) => deltasEl(dl, sc),
-  addCashOut: (btns, rec, done) => addCashOut(btns, rec, done),
+  addCashOut: (card, btns, rec, done) => addCashOut(card, btns, rec, done),
   helperPersona: () => personaById('kuma'),
   pauseFor: () => pauseFor(),
 });
