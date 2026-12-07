@@ -11,7 +11,7 @@ import { AM_PERSONAS, PERSONAS } from '../bots.js';
 const SETTINGS_KEY = 'lantern-riichi.settings.v1';
 export const SAVE_KEY = 'lantern-riichi.save.v1';
 export const settings = Object.assign(
-  { mode: 'riichi', amCard: 'lantern-2026', opponents: ['mashi', 'fuku', 'kame'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', riichiAutoDiscard: true, focus: false, autoSort: true, hintBtn: true, sortBtn: true, focusBtn: true, focusTab: 'hands', focusLayout: 'split', focusSort: 'likely', hudTab: 'table', discardHint: 'focus', tournament: false },
+  { mode: 'riichi', amCard: 'lantern-2026', opponents: ['mashi', 'fuku', 'kame'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', riichiAutoDiscard: true, focus: false, autoSort: true, hintBtn: true, sortBtn: true, focusBtn: true, focusLayout: 'split', focusSort: 'likely', hudTab: 'table', discardHint: 'focus', tournament: false },
   readJSON(SETTINGS_KEY) || {},
 );
 export function readJSON(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }
@@ -61,6 +61,10 @@ export const myName = () => settings.playerName || 'You';
 // Other modules read `game` and `seats` as live bindings; only setGame and setSeats change them.
 export let game = null;
 export let seats = null; // [{ name, emoji, color, persona, style }]
+// While a round summary is up, the table keeps showing the scores and riichi sticks from
+// before the hand was paid out (ui.held); they change once the summary is closed.
+export const shownScores = (g) => (ui.held ? ui.held.scores : g.scores);
+export const shownSticks = (g) => (ui.held ? ui.held.sticks : g.sticks);
 export const ui = { turn: null, react: null, selected: null, hover: null, riichiMode: false, reveal: false, kanPick: false, peek: null, order: null };
 export function setGame(g) { game = g; }
 export function setSeats(s) { seats = s; }

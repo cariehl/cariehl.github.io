@@ -1,7 +1,8 @@
-// Focus mode: the table's rivers and seats make way for a big hand row and a panel with three
-// tabs. Hands: how close you are to each hand on the card (American) or, for riichi, one of
-// focus-riichi.js's layouts (Split, Waits or Matrix, picked in Settings). Tiles: how many of every tile you haven't seen yet. Table: each opponent's
-// exposures and discards, and a log of what just happened.
+// Focus mode: the table's rivers and seats make way for a big hand row and a panel about your
+// hand: how close you are to each hand on the card (American) or, for riichi, one of
+// focus-riichi.js's layouts (Split, Waits or Matrix), picked in the panel's tab row or in Settings.
+// Wide screens (the HUD) also get a side panel with the unseen tiles and the table: each
+// opponent's exposures and discards, and a log of what just happened.
 // ui/play.js and american/table.js supply the mode-specific parts through `d`.
 
 import { createRiichiLayouts, LAYOUTS } from './focus-riichi.js';
@@ -9,8 +10,6 @@ import { dangerReport } from './bots.js';
 import { morph } from './morph.js';
 
 export { LAYOUTS };
-
-const TABS = [['hands', 'Hands'], ['tiles', 'Tiles'], ['table', 'Table']];
 
 export function createFocus(d) {
   const { $, el, settings, ui } = d;
@@ -49,11 +48,12 @@ export function createFocus(d) {
     if (!on) return hint();
     const layout = LAYOUTS.some(([k]) => k === settings.focusLayout) ? settings.focusLayout : 'split';
     if (hud) { renderHud(g, layout); return hint(); }
-    const tab = TABS.some(([k]) => k === settings.focusTab) ? settings.focusTab : 'hands';
-    tabsRow($('.fx-tabs', box), TABS.map(([k, label]) => [k, label === 'Hands' && g.mode !== 'american' ? 'Hand' : label]), tab, (k) => { settings.focusTab = k; });
+    // Phones show only the hand panel; in riichi its tab row picks the layout (American has
+    // just the one view, so the row stays empty and hides).
+    tabsRow($('.fx-tabs', box), g.mode === 'american' ? [] : LAYOUTS, layout, (k) => { settings.focusLayout = k; });
     renderLast($('.fx-last', box), g);
     // a riichi layout stays as it is while its new numbers load (up to RL's HOLD ms)
-    if (!(tab === 'hands' && g.mode !== 'american' && RL.holding())) fill($('.fx-body', box), tab, g, layout);
+    if (g.mode === 'american' || !RL.holding()) fill($('.fx-body', box), 'hands', g, layout);
     hint();
   }
 
@@ -173,21 +173,21 @@ export function createFocus(d) {
   // Riichi: places, scores and the gap to you, and how close each opponent looks to winning
   // (the bots' own read: riichi, calls, discards), as a share of 100.
   function standings(box, seats) {
-    const g = d.game(), H = g.h;
+    const g = d.game(), H = g.h, scores = ui.held ? ui.held.scores : g.scores;
     const { threats } = dangerReport(g, 0);
     const t = el('table', 'fx-stand');
     t.innerHTML = '<thead><tr><th></th><th>Player</th><th class="num">Score</th><th class="num">Gap</th><th class="num">Calls</th><th>Threat</th></tr></thead>';
     const tb = el('tbody');
-    const order = [0, 1, 2, 3].sort((a, b) => g.scores[b] - g.scores[a] || a - b);
+    const order = [0, 1, 2, 3].sort((a, b) => scores[b] - scores[a] || a - b);
     order.forEach((s, i) => {
       const p = H.players[s], st = seats[s];
-      const gap = g.scores[s] - g.scores[0];
+      const gap = scores[s] - scores[0];
       const calls = p.melds.filter((m) => m.kind !== 'ankan').length;
       const x = Math.min(99, Math.round((threats[s] || 0) * 100));
       const col = x >= 60 ? 'var(--bad)' : x >= 30 ? 'var(--accent)' : 'var(--good)';
       const tr = el('tr', (s === 0 ? 'me' : '') + (x >= 60 ? ' hot' : ''));
       tr.innerHTML = `<td class="pl">${i + 1}</td><td><span class="av" style="--c:${st.color}">${st.emoji}</span> ${st.name}${p.riichi ? ' <span class="riichi-tag">Riichi</span>' : ''}${g.seatWind(s) === 0 ? ' <small class="muted">dealer</small>' : ''}</td>`
-        + `<td class="num">${g.scores[s].toLocaleString('en-US')}</td><td class="num muted">${s === 0 ? '' : (gap > 0 ? '+' : '') + gap.toLocaleString('en-US')}</td><td class="num">${s === 0 ? '' : calls}</td>`
+        + `<td class="num">${scores[s].toLocaleString('en-US')}</td><td class="num muted">${s === 0 ? '' : (gap > 0 ? '+' : '') + gap.toLocaleString('en-US')}</td><td class="num">${s === 0 ? '' : calls}</td>`
         + `<td class="th">${s === 0 ? '' : x ? `<span class="fx-thw"><span class="fx-tbar"><i style="width:${x}%;background:${col}"></i></span>${x}</span>` : '<span class="muted">–</span>'}</td>`;
       tb.appendChild(tr);
     });

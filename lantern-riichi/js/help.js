@@ -155,13 +155,13 @@ export function createHelp(d) {
     <p>You can choose when the hints show in Settings, under Show discard hint. Set it to Focus mode and they show whenever focus mode is on, or set it to Always to keep them on at the table too.</p>
 
     <h3>Focus mode</h3>
-    <p>Focus mode swaps the table for a large view of your hand and a panel of numbers about it. The panel has three tabs.</p>
+    <p>Focus mode swaps the table for a large view of your hand and a panel of numbers about it. The tabs at the top of the panel lay those numbers out as Split, Waits or Matrix, and Settings remembers your choice under Focus layout.</p>
+    <p>On a wide screen the table stays in the middle, and a second panel beside it has two more tabs.</p>
     ${rows([
-      ['<b>Hand</b>', 'The numbers behind your hand, laid out as Split, Waits or Matrix. You choose the layout in Settings, under Focus layout.'],
       ['<b>Tiles</b>', 'How many of each tile you haven’t seen yet, in your hand, the discards or anyone’s calls.'],
       ['<b>Table</b>', 'Each player’s score, how close each opponent looks to winning, their calls and discards, and what just happened.'],
     ], null, 'defs')}
-    <p>These are the parts of the Hand tab.</p>
+    <p>These are the parts of the hand panel.</p>
     ${rows([
       ['<b>Shanten</b>', 'How many tiles you are from a ready hand. 0 means you’re ready, waiting for one tile to win. It’s also shown for each kind of hand: the standard shape, Seven Pairs and Thirteen Orphans.'],
       ['<b>Tiles that help</b>', 'Every tile that would bring you closer, with how many are left.'],
@@ -256,9 +256,9 @@ export function createHelp(d) {
     <p>With discard hints on, each of your tiles shows its strength, a number from 0 to 99 for how much the hands on your card want it. Hands you’re close to count the most. Your most useful tile is 99, and a 0 means no hand on your card can use it, so low numbers are the safest to let go.</p>
     <p>You can choose when the hints show in Settings, under Show discard hint. Set it to Focus mode and they show whenever focus mode is on, or set it to Always to keep them on at the table too.</p>
     <h3>Focus mode</h3>
-    <p>Focus mode swaps the table for a large view of your hand and a panel with three tabs.</p>
+    <p>Focus mode swaps the table for a large view of your hand and a list of every hand on the card that’s still possible, closest first, with how many tiles away you are. Tap a hand to pin it to the top.</p>
+    <p>On a wide screen the table stays in the middle, and a second panel beside it has two more tabs.</p>
     ${rows([
-      ['<b>Hands</b>', 'Every hand on the card that’s still possible, closest first, with how many tiles away you are. Tap a hand to pin it to the top.'],
       ['<b>Tiles</b>', 'How many of each tile you haven’t seen yet.'],
       ['<b>Table</b>', 'Each opponent’s exposures and discards, and what just happened.'],
     ], null, 'defs')}

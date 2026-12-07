@@ -10,7 +10,7 @@ import { WIND_KANJI, WIND_NAMES, counts, doraOf, typeOf } from '../tiles.js';
 import { $, btn, el, esc, fmt } from './dom.js';
 import { placeDora, setFocus, syncSortBtn, syncTableBtns } from './looks.js';
 import { AM, FOCUS } from './play.js';
-import { discardStyle, game, latinWinds, saveSettings, seats, settings, ui } from './state.js';
+import { discardStyle, game, latinWinds, saveSettings, seats, settings, shownScores, shownSticks, ui } from './state.js';
 import { meldEl, setDoraTypes, tType, tileEl, typeTile } from './tile-els.js';
 
 // Opponents' cards are hidden at the table; tapping its centre shows them for 10 seconds.
@@ -52,11 +52,11 @@ export function render(fresh = false) {
   // Each part is built afresh and morphed onto the page (js/morph.js): only what changed is touched.
   setText($('.bar-dora small'), 'Dora');
   setText($('#roundName'), roundName(g.round));
-  setText($('#roundSub'), `${g.honba} honba · ${g.sticks} riichi`);
+  setText($('#roundSub'), `${g.honba} honba · ${shownSticks(g)} riichi`);
   setText($('#wallLeft'), H.wall.length);
   setText($('#centerRound'), roundName(g.round));
   setText($('#centerWall'), `${H.wall.length} left`);
-  setText($('#centerCount'), `${g.honba} honba · ${g.sticks} riichi`);
+  setText($('#centerCount'), `${g.honba} honba · ${shownSticks(g)} riichi`);
   setDoraTypes(new Set(H.doraInd.slice(0, H.doraShown).map((id) => doraOf(typeOf(id)))));
   for (const row of [$('#doraRow'), $('#tableDoraRow')]) {
     morph(row, (dr) => { for (let i = 0; i < 5; i++) dr.appendChild(i < H.doraShown ? tileEl(H.doraInd[i], { dora: false }) : tileEl(null, { back: true })); });
@@ -76,7 +76,7 @@ export function render(fresh = false) {
     morph($('.melds', layer), (melds) => { for (const m of p.melds.slice().reverse()) melds.appendChild(meldEl(m)); });
     const info = $('.seatinfo', layer);
     const wind = g.seatWind(s);
-    morphHTML(info, `<span class="wind${wind === 0 ? ' dealer' : ''}${latinWinds() ? ' am' : ''}">${latinWinds() ? 'ESWN'[wind] : WIND_KANJI[wind]}</span><b>${fmt(g.scores[s])}</b>`);
+    morphHTML(info, `<span class="wind${wind === 0 ? ' dealer' : ''}${latinWinds() ? ' am' : ''}">${latinWinds() ? 'ESWN'[wind] : WIND_KANJI[wind]}</span><b>${fmt(shownScores(g)[s])}</b>`);
     info.classList.toggle('turn', turnSeat === s);
     const plate = $(`.plate[data-rel="${s}"]`);
     if (plate) {

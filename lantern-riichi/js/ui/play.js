@@ -17,7 +17,7 @@ import { renderMenu } from './menu.js';
 import { addCashOut, deltasEl, endSheet, handSheet } from './results.js';
 import { settingToggles } from './settings-sheet.js';
 import { openSheet, sheetHead } from './sheets.js';
-import { PER_POINT, SAVE_KEY, botDelay, discardStyle, game, holdBots, isAm, myAvatar, myName, myOpps, pauseFor, saveSettings, saveWallet, seats, setGame, setSeats, settings, ui, waitUnpaused, wallet, writeJSON } from './state.js';
+import { PER_POINT, SAVE_KEY, botDelay, discardStyle, game, holdBots, isAm, myAvatar, myName, myOpps, pauseFor, saveSettings, saveWallet, seats, setGame, setSeats, settings, shownScores, ui, waitUnpaused, wallet, writeJSON } from './state.js';
 import { render, updateMatches, visibleRemaining } from './table.js';
 import { meldEl, tileEl, typeTile } from './tile-els.js';
 
@@ -106,7 +106,7 @@ function riichiFocusInfo() {
     discards: (s) => H.players[s].discards,
     seatLine: (s) => {
       const p = H.players[s], w = g.seatWind(s);
-      return `${p.riichi ? '<span class="riichi-tag">Riichi</span>' : ''}${WIND_NAMES[w]}${w === 0 ? ' · dealer' : ''} · ${fmt(g.scores[s])}`;
+      return `${p.riichi ? '<span class="riichi-tag">Riichi</span>' : ''}${WIND_NAMES[w]}${w === 0 ? ' · dealer' : ''} · ${fmt(shownScores(g)[s])}`;
     },
   };
 }
@@ -184,7 +184,7 @@ export async function startGame(save) {
   game.tournament = !endless && (save ? !!save.tournament : !!settings.tournament);
   game.bring = bring;
   game.recorder = createRecorder(save && save.replays ? save.replays : []);
-  Object.assign(ui, { turn: null, react: null, selected: null, riichiMode: false, reveal: false, pass: null, vote: null, courtesy: null, swapPick: false, fresh: null, amPin: null, lastDiscard: null });
+  Object.assign(ui, { held: null, seen: null, turn: null, react: null, selected: null, riichiMode: false, reveal: false, pass: null, vote: null, courtesy: null, swapPick: false, fresh: null, amPin: null, lastDiscard: null });
   FOCUS.reset();
   document.body.classList.toggle('american', american);
   show('game');
@@ -206,6 +206,17 @@ async function onEvent(type, d, g) {
   if (g !== game) throw new Quit();
   g.recorder.event(type, d, g);
   logEvent(type, d, g);
+  // keep the table on the scores from before the payout until the round summary is closed
+  if (type === 'handEnd') ui.held = { scores: ui.seen ? ui.seen.scores : g.scores.slice(), sticks: ui.seen ? ui.seen.sticks : g.sticks };
+  else ui.seen = { scores: g.scores.slice(), sticks: g.sticks };
+  try {
+    await playEvent(type, d, g);
+  } finally {
+    if (type === 'handEnd' && ui.held) { ui.held = null; if (g === game) render(); }
+  }
+}
+
+async function playEvent(type, d, g) {
   if (g.mode === 'american') {
     if (type === 'handStart') writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id, tournament: g.tournament, bring: g.bring, replays: g.recorder.replays });
     if (type === 'gameEnd') await finishGame(d, g);

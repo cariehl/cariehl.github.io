@@ -601,6 +601,7 @@ body.focus.american #dock.acting #waits { bottom: auto; }
 #focus { grid-area: focus; min-height: 0; display: flex; flex-direction: column; }
 .fx-head { display: flex; align-items: center; gap: 10px; padding: 4px 8px; border-bottom: 1px solid var(--line); min-height: 44px; }
 .fx-tabs { display: flex; background: rgba(255, 255, 255, 0.05); border-radius: 9px; padding: 2px; }
+.fx-tabs:empty { display: none; }
 .fx-tabs button { background: none; border: 0; border-radius: 7px; padding: 6px 14px; font-weight: 650; color: var(--muted); }
 .fx-tabs button.on { background: var(--ink); color: #14231f; }
 .fx-last { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); text-align: right; }

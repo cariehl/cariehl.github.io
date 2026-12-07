@@ -23,6 +23,8 @@ export function createAmericanTable(d) {
   const amTile = (id, opts = {}) => tileEl(id, { ...opts, am: true });
   const typeId = (t) => (t === 34 ? 136 : t === 35 ? 144 : t * 4 + 1);
   const typeTile = (t, opts) => amTile(typeId(t), opts);
+  // the scores the table shows: held at their pre-payout values while the round summary is up
+  const shown = (g) => (ui.held ? ui.held.scores : g.scores);
 
   // ---------------------------------------------------------------- agents
 
@@ -201,7 +203,7 @@ export function createAmericanTable(d) {
       morph($('.melds', layer), (melds) => { for (const e of p.exposures.slice().reverse()) melds.appendChild(exposureEl(e)); });
       const w = g.seatWind(s);
       const info = $('.seatinfo', layer);
-      morphHTML(info, `<span class="wind am${w === 0 ? ' dealer' : ''}">${WIND_LETTER[w]}</span><b>${signed(g.scores[s])}</b>`);
+      morphHTML(info, `<span class="wind am${w === 0 ? ' dealer' : ''}">${WIND_LETTER[w]}</span><b>${signed(shown(g)[s])}</b>`);
       info.classList.toggle('turn', ts === s);
       const plate = $(`.plate[data-rel="${s}"]`);
       if (plate) {
@@ -523,7 +525,7 @@ export function createAmericanTable(d) {
       discards: (s) => g.h.players[s].discards,
       seatLine: (s) => {
         const p = g.h.players[s], w = g.seatWind(s);
-        return `${WIND_WORD[w]}${w === 0 ? ' · dealer' : ''} · ${signed(g.scores[s])}${p.exposures.length ? ` · ${p.exposures.length} exposed` : ''}`;
+        return `${WIND_WORD[w]}${w === 0 ? ' · dealer' : ''} · ${signed(shown(g)[s])}${p.exposures.length ? ` · ${p.exposures.length} exposed` : ''}`;
       },
     };
   }
