@@ -46,5 +46,7 @@ $('#rulesBtn').onclick = () => HELP.open('rules');
 applyLooks();
 renderMenu();
 show('menu');
+// the menu's entrance animation plays only on this first load; the lanterns fade in last, at 1.2s
+setTimeout(() => $('#menu').classList.add('settled'), 1400);
 // first launch (or the first since names arrived): ask who's playing
 if (!settings.playerName) profileSheet();

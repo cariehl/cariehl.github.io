@@ -76,6 +76,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #menu .lanterns { animation: menu-fade 1.2s ease-out backwards; }
 @keyframes menu-rise { from { opacity: 0; transform: translateY(14px); } }
 @keyframes menu-fade { from { opacity: 0; } }
+/* the entrance plays once per page load: after it, rows shown again (Endless toggles, coming back from a game) just appear */
+#menu.settled .menu-card > *, #menu.settled .lanterns { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .lanterns span, .lanterns i, #menu .menu-card > *, #menu .lanterns { animation: none; }
 }
