@@ -3,6 +3,9 @@
 
 import * as W from '../wallet.js';
 import { AmericanGame } from '../american/game.js';
+import { ChineseGame } from '../chinese/game.js';
+import { cnBotReaction, cnBotTurn } from '../chinese/bots.js';
+import { cnTileLongName, cnType } from '../chinese/tiles.js';
 import { createAmericanTable } from '../american/table.js';
 import { amTileLongName, amType } from '../american/tiles.js';
 import { botReaction, botTurn, personaById } from '../bots.js';
@@ -17,9 +20,10 @@ import { renderMenu } from './menu.js';
 import { addCashOut, deltasEl, endSheet, handSheet } from './results.js';
 import { settingToggles } from './settings-sheet.js';
 import { openSheet, sheetHead } from './sheets.js';
-import { PER_POINT, SAVE_KEY, botDelay, discardStyle, game, holdBots, isAm, myAvatar, myName, myOpps, pauseFor, saveSettings, saveWallet, seats, setGame, setSeats, settings, shownScores, ui, waitUnpaused, wallet, writeJSON } from './state.js';
+import { PER_POINT, SAVE_KEY, botDelay, discardStyle, game, holdBots, isAm, modeName, myAvatar, myName, myOpps, pauseFor, saveSettings, saveWallet, seats, setGame, setSeats, settings, shownScores, ui, waitUnpaused, wallet, writeJSON } from './state.js';
 import { render, updateMatches, visibleRemaining } from './table.js';
-import { meldEl, tileEl, typeTile } from './tile-els.js';
+import { flowersEl, meldEl, setCnTiles, tileEl, typeTile } from './tile-els.js';
+import { applyLooks } from './looks.js';
 
 // ---------------------------------------------------------------- agents
 
@@ -46,16 +50,18 @@ const human = {
 
 // the pause menu holds the bots until it closes
 
-function botAgent(persona) {
+// The riichi bots, or with cn the Hong Kong ones (js/chinese/bots.js), which play the same shape.
+function botAgent(persona, cn = false) {
+  const turn = cn ? cnBotTurn : botTurn, react = cn ? cnBotReaction : botReaction;
   return {
     async decideTurn(g, seat, opts) {
       await sleep(botDelay());
       await waitUnpaused();
-      return botTurn(g, seat, opts, persona);
+      return turn(g, seat, opts, persona);
     },
     // a call (or ron) takes as long as a turn would; passing stays instant
     async decideReaction(g, seat, tile, from, opts) {
-      const a = botReaction(g, seat, tile, from, opts, persona);
+      const a = react(g, seat, tile, from, opts, persona);
       if (a && a.type !== 'pass') {
         await sleep(botDelay());
         await waitUnpaused();
@@ -102,7 +108,7 @@ function riichiFocusInfo() {
     wall: H.wall.length,
     typeTile,
     tile: tileEl,
-    exposures: (s) => H.players[s].melds.map(meldEl),
+    exposures: (s) => H.players[s].melds.map(meldEl).concat(H.players[s].flowers && H.players[s].flowers.length ? [flowersEl(H.players[s].flowers)] : []),
     discards: (s) => H.players[s].discards,
     seatLine: (s) => {
       const p = H.players[s], w = g.seatWind(s);
@@ -115,8 +121,8 @@ function riichiFocusInfo() {
 let lastCaller = null;
 function logEvent(type, d, g) {
   const names = seats.map((s) => s.name);
-  const am = g.mode === 'american';
-  const tn = (id) => (am ? amTileLongName(amType(id)) : tileLongName(typeOf(id)));
+  const am = g.mode === 'american', cn = g.mode === 'chinese';
+  const tn = (id) => (am ? amTileLongName(amType(id)) : id >= 152 ? cnTileLongName(cnType(id)) : tileLongName(typeOf(id)));
   const tt = (t) => (am ? amTileLongName(t) : tileLongName(t));
   const say = (x) => { FOCUS.note(x); };
   switch (type) {
@@ -133,13 +139,14 @@ function logEvent(type, d, g) {
       break;
     case 'call': {
       lastCaller = d.seat;
-      const what = am ? { 3: 'pung', 4: 'kong', 5: 'quint', 6: 'sextet' }[d.exposure.n] : { pon: 'pon', chi: 'chi', minkan: 'kan' }[d.type];
+      const what = am ? { 3: 'pung', 4: 'kong', 5: 'quint', 6: 'sextet' }[d.exposure.n] : (cn ? CN_CALLS : { pon: 'pon', chi: 'chi', minkan: 'kan' })[d.type];
       const t = am ? d.exposure.t : typeOf(d.meld.called ?? d.meld.tiles[0]);
       say(`${names[d.seat]} called ${what} on ${tt(t)} from ${names[d.from]}`);
       break;
     }
     case 'swap': say(`${names[d.seat]} swapped for a joker in ${d.owner === d.seat ? 'their own' : `${names[d.owner]}’s`} exposure`); break;
-    case 'kan': say(`${names[d.seat]} declared a kan`); break;
+    case 'kan': say(`${names[d.seat]} declared a ${cn ? 'kong' : 'kan'}`); break;
+    case 'flower': say(`${names[d.seat]} set aside ${d.tiles.map(tn).join(', ')}`); break;
     case 'handEnd': say(d.kind === 'mahjong' ? `${names[d.wins[0].seat]} made Mahjong!` : d.kind === 'ron' || d.kind === 'tsumo' ? `${d.wins.map((w) => names[w.seat]).join(' and ')} won by ${d.kind}.` : 'The hand ended in a draw.'); break;
   }
 }
@@ -150,7 +157,8 @@ export async function startGame(save) {
   const opp = save ? save.opponents : myOpps().slice();
   const personas = opp.map(personaById);
   const stake = W.stakeById(save ? save.stake || 'free' : settings.stake);
-  const american = save ? save.state.mode === 'american' : isAm();
+  const mode = modeName(save ? save.state.mode : settings.mode);
+  const american = mode === 'american', chinese = mode === 'chinese';
   const length = save ? save.state.length : settings.length;
   const endless = length === 'endless';
   // endless: the coins you bring become your starting points; the opponents start on 0
@@ -159,7 +167,7 @@ export async function startGame(save) {
     if (endless ? !W.canEndless(wallet, stake) || !W.payIn(wallet, bring) : !W.payBuyIn(wallet, stake)) { renderMenu(); return; }
     saveWallet();
   }
-  const startScores = endless && !save ? [(bring / stake.rate) * PER_POINT(american), 0, 0, 0] : null;
+  const startScores = endless && !save ? [(bring / stake.rate) * PER_POINT(mode), 0, 0, 0] : null;
   const av = myAvatar();
   // seat 0 is "You" in the game's own messages; tag is the name on your card at the table
   setSeats([{ name: 'You', tag: myName(), emoji: av.emoji, color: av.color, persona: null, style: 'You' }].concat(
@@ -175,8 +183,11 @@ export async function startGame(save) {
   if (american) {
     const agents = [AM.human, ...personas.map(AM.botAgent)];
     setGame(new AmericanGame({ agents, length, seed, hooks: { event: onEvent }, resume, cardId: settings.amCard, startScores }));
+  } else if (chinese) {
+    const agents = [human, ...personas.map((p) => botAgent(p, true))];
+    setGame(new ChineseGame({ agents, length, seed, hooks: { event: onEvent }, resume, startScores }));
   } else {
-    const agents = [human, ...personas.map(botAgent)];
+    const agents = [human, ...personas.map((p) => botAgent(p))];
     setGame(new Game({ agents, length, seed, hooks: { event: onEvent }, resume, startScores }));
   }
   game.opponents = opp;
@@ -187,6 +198,9 @@ export async function startGame(save) {
   Object.assign(ui, { held: null, seen: null, turn: null, react: null, selected: null, riichiMode: false, reveal: false, pass: null, vote: null, courtesy: null, swapPick: false, fresh: null, amPin: null, lastDiscard: null });
   FOCUS.reset();
   document.body.classList.toggle('american', american);
+  document.body.classList.toggle('chinese', chinese);
+  setCnTiles(chinese);
+  applyLooks();
   show('game');
   const g = game;
   try {
@@ -197,6 +211,11 @@ export async function startGame(save) {
     alert('Something went wrong: ' + e.message);
   }
 }
+
+// Hong Kong calls by their Hong Kong names: in the log, and called out at the table with the
+// Cantonese word (上 for a chow, 碰 pung, 槓 kong).
+const CN_CALLS = { pon: 'pung', chi: 'chow', minkan: 'kong' };
+const CN_CALLOUTS = { pon: 'Pung 碰', chi: 'Chow 上', minkan: 'Kong 槓' };
 
 class Quit extends Error { constructor() { super('quit'); } }
 
@@ -232,6 +251,10 @@ async function playEvent(type, d, g) {
       render();
       await callout(`${roundName(g.round)}${g.honba ? ` · ${g.honba} honba` : ''}`, null, 1000);
       break;
+    case 'flower':
+      render();
+      if (!d.deal) await callout(d.tiles.length > 1 ? 'Flowers 花' : 'Flower 花', d.seat, 550);
+      break;
     case 'draw':
       ui.lastDiscard = null; // the discard can no longer be called
       render();
@@ -244,11 +267,11 @@ async function playEvent(type, d, g) {
     case 'call':
       ui.lastDiscard = null;
       render();
-      await callout({ pon: 'Pon', chi: 'Chi', minkan: 'Kan' }[d.type], d.seat, 650);
+      await callout((g.mode === 'chinese' ? CN_CALLOUTS : { pon: 'Pon', chi: 'Chi', minkan: 'Kan' })[d.type], d.seat, 650);
       break;
     case 'kan':
       render();
-      await callout('Kan', d.seat, 650);
+      await callout(g.mode === 'chinese' ? CN_CALLOUTS.minkan : 'Kan', d.seat, 650);
       break;
     case 'riichi':
     case 'dora':
@@ -258,7 +281,7 @@ async function playEvent(type, d, g) {
       ui.reveal = true;
       render();
       if (d.kind === 'ron' || d.kind === 'tsumo') {
-        for (const w of d.wins) await callout(d.kind === 'ron' ? 'Ron' : 'Tsumo', w.seat, 800);
+        for (const w of d.wins) await callout(g.mode === 'chinese' ? (d.kind === 'ron' ? 'Mahjong 食糊' : 'Self-drawn 自摸') : d.kind === 'ron' ? 'Ron' : 'Tsumo', w.seat, 800);
       } else await sleep(600);
       await handSheet(d, g);
       break;
@@ -273,9 +296,9 @@ async function finishGame(d, g) {
   try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
   const me = d.final.find((f) => f.seat === 0);
   // tournaments pay by place, plus a bonus for each point above par (js/wallet.js)
-  const money = g.endless ? W.settleEndless(wallet, g.stake, g.bring, g.scores[0] / PER_POINT(g.mode === 'american'))
+  const money = g.endless ? W.settleEndless(wallet, g.stake, g.bring, g.scores[0] / PER_POINT(g.mode))
     : g.tournament
-    ? W.settleTournament(wallet, g.stake, d.final, 0, g.mode === 'american' ? me.points : (me.score - RULES.returnPoints) / 1000)
+    ? W.settleTournament(wallet, g.stake, d.final, 0, g.mode === 'american' || g.mode === 'chinese' ? me.points : (me.score - RULES.returnPoints) / 1000)
     : W.settleGame(wallet, g.stake, me.points);
   saveWallet();
   const rec = makeRecord(g, seats, g.recorder.replays);
@@ -316,6 +339,6 @@ $('#pauseBtn').onclick = () => {
     const btns = el('div', 'sheet-btns');
     btns.appendChild(btn('Leave table', 'danger', () => { done(); leaveTable(); }));
     card.appendChild(btns);
-    settingToggles(card, game.mode === 'american' ? 'american' : 'riichi');
+    settingToggles(card, modeName(game.mode));
   });
 };

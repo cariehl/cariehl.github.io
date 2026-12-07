@@ -4,14 +4,15 @@
 
 import * as W from '../wallet.js';
 import { AM_RULES } from '../american/game.js';
-import { AM_PERSONAS, PERSONAS } from '../bots.js';
+import { AM_PERSONAS, CN_PERSONAS, PERSONAS } from '../bots.js';
+import { CN_RULES } from '../chinese/game.js';
 
 // ---------------------------------------------------------------- settings & saves
 
 const SETTINGS_KEY = 'lantern-riichi.settings.v1';
 export const SAVE_KEY = 'lantern-riichi.save.v1';
 export const settings = Object.assign(
-  { mode: 'riichi', amCard: 'lantern-2026', opponents: ['mashi', 'fuku', 'kame'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', riichiAutoDiscard: true, focus: false, autoSort: true, hintBtn: true, sortBtn: true, focusBtn: true, focusLayout: 'split', focusSort: 'likely', hudTab: 'table', discardHint: 'focus', tournament: false },
+  { mode: 'riichi', amCard: 'lantern-2026', opponents: ['mashi', 'fuku', 'kame'], cnOpponents: ['ping', 'bao', 'koi'], length: 'south', stake: 'low', autoWin: false, noCalls: false, showWaits: true, tileStyle: 'classic', redTint: true, doraTint: true, speed: 'normal', riichiAutoDiscard: true, focus: false, autoSort: true, hintBtn: true, sortBtn: true, focusBtn: true, focusLayout: 'split', focusSort: 'likely', hudTab: 'table', discardHint: 'focus', tournament: false },
   readJSON(SETTINGS_KEY) || {},
 );
 export function readJSON(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }
@@ -27,8 +28,8 @@ if (!['never', 'focus', 'always'].includes(settings.discardHint)) settings.disca
 // the List, Table and Dashboard focus layouts were replaced by Split and Waits
 if (!['split', 'waits', 'matrix'].includes(settings.focusLayout)) settings.focusLayout = 'split';
 // opponents are three seats now; older picks could leave fewer than three chosen
-// riichi and American each keep their own three, from their own cast
-for (const [key, cast, defs] of [['opponents', PERSONAS, ['mashi', 'fuku', 'kame']], ['amOpponents', AM_PERSONAS, ['dottie', 'hazel', 'pearl']]]) {
+// riichi, American and Hong Kong each keep their own three, from their own cast
+for (const [key, cast, defs] of [['opponents', PERSONAS, ['mashi', 'fuku', 'kame']], ['amOpponents', AM_PERSONAS, ['dottie', 'hazel', 'pearl']], ['cnOpponents', CN_PERSONAS, ['ping', 'bao', 'koi']]]) {
   const ids = new Set(cast.map((p) => p.id));
   const list = (Array.isArray(settings[key]) ? settings[key] : []).filter((id) => ids.has(id));
   for (const d of defs) if (list.length < 3) list.push(d);
@@ -70,14 +71,22 @@ export function setGame(g) { game = g; }
 export function setSeats(s) { seats = s; }
 
 export const isAm = () => settings.mode === 'american';
+export const isCn = () => settings.mode === 'chinese';
+// A game's mode: 'riichi' (older riichi games and saves have none), 'american' or 'chinese'.
+export const modeName = (m) => (m === 'american' || m === 'chinese' ? m : 'riichi');
 // the opponents for the chosen game type, and that type's cast
-export const oppKey = () => (isAm() ? 'amOpponents' : 'opponents');
+export const OPP_KEY = { riichi: 'opponents', american: 'amOpponents', chinese: 'cnOpponents' };
+export const oppKey = () => OPP_KEY[modeName(settings.mode)];
 export const myOpps = () => settings[oppKey()];
-export const cast = () => (isAm() ? AM_PERSONAS : PERSONAS);
+export const CASTS = { riichi: PERSONAS, american: AM_PERSONAS, chinese: CN_PERSONAS };
+export const cast = () => CASTS[modeName(settings.mode)];
+// each persona's description for a mode: blurb (riichi), amBlurb, cnBlurb
+export const blurbOf = (p, mode = settings.mode) => ({ american: p.amBlurb, chinese: p.cnBlurb })[modeName(mode)] || p.blurb;
 
-// Endless games (js/wallet.js): a point is 1,000 table points in riichi, AM_RULES.pointsPer in American.
-export const PER_POINT = (american) => (american ? AM_RULES.pointsPer : 1000);
-export const cashValue = (g) => W.cashOutValue(g.stake, g.scores[0] / PER_POINT(g.mode === 'american'));
+// Endless games (js/wallet.js): a point is 1,000 table points in riichi, AM_RULES.pointsPer in
+// American and CN_RULES.pointsPer in Hong Kong. Takes the game's mode (true still means American).
+export const PER_POINT = (mode) => (mode === true || mode === 'american' ? AM_RULES.pointsPer : mode === 'chinese' ? CN_RULES.pointsPer : 1000);
+export const cashValue = (g) => W.cashOutValue(g.stake, g.scores[0] / PER_POINT(g.mode));
 
 // How a tap discards (the Discarding setting): 'one' tap, 'two' taps (lift, then tap again),
 // or 'button' (lift, then press Discard).

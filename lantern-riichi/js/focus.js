@@ -32,7 +32,8 @@ export function createFocus(d) {
   function render() {
     const box = $('#focus');
     const g = d.game();
-    const on = !!settings.focus && !!g && !!g.h;
+    const cn = !!g && g.mode === 'chinese'; // no focus mode or discard hints in Hong Kong games yet
+    const on = !!settings.focus && !!g && !!g.h && !cn;
     const hud = on && document.body.classList.contains('hud');
     box.hidden = !on || hud;
     $('#hudL').hidden = $('#hudR').hidden = !hud;
@@ -44,7 +45,7 @@ export function createFocus(d) {
     const hb = $('#hintBtn');
     hb.classList.toggle('on', shown && ui.peek === true);
     hb.setAttribute('aria-pressed', String(shown && ui.peek === true));
-    const hint = () => { if (shown && g && g.mode !== 'american') RL.hints(); };
+    const hint = () => { if (shown && g && g.mode !== 'american' && !cn) RL.hints(); };
     if (!on) return hint();
     const layout = LAYOUTS.some(([k]) => k === settings.focusLayout) ? settings.focusLayout : 'split';
     if (hud) { renderHud(g, layout); return hint(); }
@@ -60,7 +61,7 @@ export function createFocus(d) {
   // Discard hints on your tiles (riichi: the discard numbers; American: tile strength): the setting, or a tap on the hint button showing them until your next discard (ui.peek).
   function hintShown() {
     const g = d.game();
-    if (!g || !g.h) return false;
+    if (!g || !g.h || g.mode === 'chinese') return false;
     if (ui.peek !== null && ui.peek !== undefined) return ui.peek;
     const on = !!settings.focus;
     return settings.discardHint === 'always' || (on && settings.discardHint === 'focus');

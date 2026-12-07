@@ -15,6 +15,7 @@
 //   k s a 4 T…  closed kan                k s k 1 T kan added to a pon
 //   p d n T… ×4 Charleston pass in direction d (1 right, 2 across, 3 left): each seat's count and tiles
 //   w s o i n T… joker swap: seat s swapped into exposure i of seat o, which now holds these n tiles
+//   f s n T… m T… Hong Kong bonus tiles: seat s set n flowers aside and drew m replacements
 
 const OFF = 0xc0;
 export const enc = (id) => String.fromCharCode(OFF + id);
@@ -41,7 +42,7 @@ export function createRecorder(previous = []) {
           idx = g.log.length;
           const H = g.h;
           cur = {
-            mode: am ? 'american' : 'riichi',
+            mode: am ? 'american' : g.mode === 'chinese' ? 'chinese' : 'riichi',
             start: {
               hands: H.players.map((p) => encAll(p.hand)),
               dora: am ? '' : encAll(H.doraInd.slice(0, H.doraShown)),
@@ -78,6 +79,9 @@ export function createRecorder(previous = []) {
           break;
         case 'charleston':
           push(`p${d.dir}${d.passed.map((ids) => `${ids.length}${encAll(ids)}`).join('')}`);
+          break;
+        case 'flower':
+          push(`f${d.seat}${d.tiles.length}${encAll(d.tiles)}${d.replaced.length}${encAll(d.replaced)}`);
           break;
         case 'swap': {
           const tiles = g.h.players[d.owner].exposures[d.idx].tiles;
@@ -120,6 +124,9 @@ export function parseMoves(ev) {
     } else if (c === 'w') {
       const seat = num(), owner = num(), idx = num(), n = num();
       out.push({ type: 'swap', seat, owner, idx, tiles: tiles(n) });
+    } else if (c === 'f') {
+      const seat = num(), flowers = tiles(num()), replaced = tiles(num());
+      out.push({ type: 'flower', seat, flowers, replaced });
     } else throw new Error(`bad replay move "${c}" at ${i - 1}`);
   }
   return out;
@@ -131,7 +138,7 @@ const take = (arr, id) => { const k = arr.indexOf(id); if (k >= 0) arr.splice(k,
 
 // The table before any move, then after each step. A step is one move, except that a dora
 // reveal or a riichi stick joins the move before it. Each state:
-//   { hands, melds, discards, dora, wall, scores, sticks, riichi, drawn, turn, phase, move }
+//   { hands, melds, discards, flowers, dora, wall, scores, sticks, riichi, drawn, turn, phase, move }
 // move is what just happened (null at the start); melds hold riichi melds or American exposures.
 export function replayStates(rep) {
   const am = rep.mode === 'american';
@@ -140,8 +147,9 @@ export function replayStates(rep) {
     hands: s0.hands.map(decAll),
     melds: [[], [], [], []],
     discards: [[], [], [], []],
+    flowers: [[], [], [], []],
     dora: decAll(s0.dora || ''),
-    wall: am ? 152 - 53 : 136 - 14 - 52,
+    wall: am ? 152 - 53 : rep.mode === 'chinese' ? 144 - 53 : 136 - 14 - 52,
     scores: s0.scores.slice(),
     sticks: s0.sticks || 0,
     riichi: [false, false, false, false],
@@ -199,6 +207,14 @@ export function replayStates(rep) {
           const pon = n.melds[m.seat].find((x) => x.kind === 'pon' && typeOf(x.tiles[0]) === typeOf(id));
           if (pon) { pon.kind = 'kakan'; pon.added = id; pon.tiles = pon.tiles.concat(id).sort((a, b) => a - b); }
         }
+        n.turn = m.seat;
+        break;
+      case 'flower':
+        for (const id of m.flowers) take(n.hands[m.seat], id);
+        n.flowers[m.seat].push(...m.flowers);
+        n.hands[m.seat].push(...m.replaced);
+        n.wall -= m.replaced.length;
+        if (m.replaced.length === 1) { n.drawn = [null, null, null, null]; n.drawn[m.seat] = m.replaced[0]; }
         n.turn = m.seat;
         break;
       case 'pass':

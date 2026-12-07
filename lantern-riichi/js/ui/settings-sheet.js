@@ -11,7 +11,7 @@ import { game, saveSettings, settings } from './state.js';
 import { render } from './table.js';
 import { tileEl } from './tile-els.js';
 
-// Settings in sections: General, then the ones for each mode. only: 'riichi' or 'american'
+// Settings in sections: General, then the ones for each mode. only: 'riichi', 'american' or 'chinese'
 // shows General and that mode's section (the pause menu, during a game of that mode).
 export function settingToggles(card, only = null) {
   const onChange = () => { saveSettings(); applyLooks(); if (game) render(); };
@@ -49,12 +49,13 @@ export function settingToggles(card, only = null) {
   const WAITS = {
     riichi: 'Shows which tiles would finish your hand once it’s ready, marks the discards that keep it ready, and warns you when you’re in furiten.',
     american: 'Shows the hand on your card that you’re closest to, above your tiles.',
-    both: 'In riichi, this shows which tiles would finish your hand once it’s ready, marks the discards that keep it ready, and warns you when you’re in furiten. In American, it shows the hand on your card that you’re closest to, above your tiles.',
+    chinese: 'Shows which tiles would finish your hand once it’s ready, marks the discards that keep it ready, and crosses out waits that can’t reach 3 faan.',
+    both: 'In riichi and Chinese, this shows which tiles would finish your hand once it’s ready and marks the discards that keep it ready. It also warns you about furiten in riichi, and about waits short of 3 faan in Chinese. In American, it shows the hand on your card that you’re closest to, above your tiles.',
   };
-  section('General', 'These apply to both riichi and American games.');
+  section('General', 'These apply to every game type.');
   tog('showWaits', 'Show waits', WAITS[only || 'both']);
   tog('autoWin', 'Auto-win', 'Declares ron, tsumo or Mahjong for you whenever you can win.');
-  tog('noCalls', 'No calls', 'You won’t be asked whether to call pon, chi, kan, pung or kong.');
+  tog('noCalls', 'No calls', 'You won’t be asked whether to call pon, chi, kan, chow, pung or kong.');
   styleRow(card);
   sel('speed', 'Bot speed', 'How long the bots take on their turn.', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']]);
   sel('tapMode', 'Discarding', (v) => ({
@@ -62,6 +63,8 @@ export function settingToggles(card, only = null) {
     two: 'Select a tile to lift it, then select it again to discard it.',
     button: 'Select a tile to lift it, then press Discard.',
   })[v], [['one', 'One tap'], ['two', 'Two taps'], ['button', 'Discard button']]);
+  // focus mode and discard hints aren't built for Chinese games yet, so its pause menu leaves them out
+  if (only === 'chinese') return;
   tog('focus', 'Focus mode', 'Swaps the table for a big hand and a panel of numbers. The ◎ button at the table turns it on and off too.');
   tog('focusBtn', 'Show focus mode button', 'Shows the ◎ button at the table.');
   tog('sortBtn', 'Show sort button', 'Shows the Sort button at the table. Sorting stays as you last left it.');
@@ -77,7 +80,7 @@ export function settingToggles(card, only = null) {
   })[v], ...(only ? HINT_NUMS[only] : [...HINT_NUMS.riichi, ...HINT_NUMS.american])], [['never', 'Never'], ['focus', 'Focus mode'], ['always', 'Always']]);
   tog('hintBtn', 'Show discard hint button', 'Shows the lightbulb button that turns on discard hints until you discard. It hides itself whenever the hints are already on.');
 
-  if (only !== 'american') {
+  if (!only || only === 'riichi') {
     section('Riichi');
     tog('redTint', 'Red five shading', 'Tints red fives red so they’re easy to spot.');
     tog('doraTint', 'Dora shading', 'Tints dora tiles gold. A red five that’s also dora gets gold and red stripes.');

@@ -17,8 +17,9 @@ export function applyLooks() {
   document.body.classList.toggle('red-tint', !!settings.redTint);
   document.body.classList.toggle('dora-tint', !!settings.doraTint);
   // on a wide desktop screen focus mode keeps the table and puts its panels either side (the HUD)
-  const hud = !!settings.focus && matchMedia(HUD).matches;
-  document.body.classList.toggle('focus', !!settings.focus && !hud);
+  const focus = focusAllowed() && !!settings.focus;
+  const hud = focus && matchMedia(HUD).matches;
+  document.body.classList.toggle('focus', focus && !hud);
   document.body.classList.toggle('hud', hud);
   setTileStyle(settings.tileStyle);
   syncSortBtn();
@@ -30,12 +31,15 @@ export function applyLooks() {
 // The table buttons: discard hints, Sort and ◎ (focus mode). Each one can be hidden in
 // Settings. The hint button also hides when the hints are on anyway: always, or in focus mode
 // when that's the setting. In American the hint is tile strength.
+// Focus mode and discard hints aren't built for Hong Kong games yet: there, both buttons hide
+// and the table stays as it is.
+export const focusAllowed = () => !(game && game.mode === 'chinese');
 export function syncTableBtns() {
   const focusOn = !!settings.focus;
   const auto = settings.discardHint === 'always' || (focusOn && settings.discardHint === 'focus');
-  $('#hintBtn').hidden = settings.hintBtn === false || auto;
+  $('#hintBtn').hidden = settings.hintBtn === false || auto || !focusAllowed();
   $('#sortBtn').hidden = settings.sortBtn === false;
-  $('#focusBtn').hidden = settings.focusBtn === false;
+  $('#focusBtn').hidden = settings.focusBtn === false || !focusAllowed();
   const f = $('#focusBtn');
   f.setAttribute('aria-pressed', String(focusOn));
   f.title = focusOn ? 'Focus mode is on. Tap to go back to the table.' : 'Tap to turn on focus mode: a big hand and a panel of numbers in place of the table.';

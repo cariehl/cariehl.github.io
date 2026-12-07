@@ -16,7 +16,10 @@
 // Here: the help panel, then boot.
 
 import { RULES } from './game.js';
-import { PERSONAS, AM_PERSONAS } from './bots.js';
+import { PERSONAS, AM_PERSONAS, CN_PERSONAS } from './bots.js';
+import { CN_RULES } from './chinese/game.js';
+import { FAAN_ITEMS } from './chinese/score.js';
+import { FAAN_GROUPS } from './chinese/faan-guide.js';
 import * as W from './wallet.js';
 import { AM_RULES } from './american/game.js';
 import { cardById } from './american/card.js';
@@ -32,7 +35,7 @@ import { profileSheet } from './ui/wallet-sheets.js';
 // ---------------------------------------------------------------- help (js/help.js)
 
 const HELP = createHelp({
-  el, fmt, typeTile, openSheet, sheetHead, settings, RULES, W, PERSONAS, AM_PERSONAS, AM_RULES, cardById,
+  el, fmt, typeTile, openSheet, sheetHead, settings, RULES, W, PERSONAS, AM_PERSONAS, AM_RULES, cardById, CN_RULES, CN_PERSONAS, FAAN_GROUPS, FAAN_ITEMS,
   pauseFor: () => (game && !$('#game').hidden ? pauseFor() : null),
   tapMode: () => discardStyle(),
   // at the table, the game in play; on the menu, the game type picked there

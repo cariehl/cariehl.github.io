@@ -75,9 +75,24 @@ function jokerFace() {
     `<text x="30" y="75" font-size="9" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="700" fill="${BLUE}">★ ★ ★</text>`;
 }
 
+// Hong Kong bonus tiles (types 36-43): flowers (plum, orchid, chrysanthemum, bamboo) and
+// seasons (spring, summer, autumn, winter), each with its seat number 1-4 in the corner.
+const BONUS_CHARS = '梅蘭菊竹春夏秋冬';
+function bonusFace(t) {
+  const k = t - 36, season = k >= 4, n = (k % 4) + 1;
+  const col = season ? BLUE : GREEN;
+  const motif = season
+    ? `<circle cx="44" cy="17" r="7" fill="none" stroke="${RED}" stroke-width="2"/><circle cx="44" cy="17" r="2.6" fill="${RED}"/>`
+    : flowerArt(44, 17, 11);
+  return motif +
+    `<text x="5" y="24" font-size="20" font-family="system-ui,sans-serif" font-weight="800" fill="${RED}">${n}</text>` +
+    `<text x="30" y="66" font-size="36" text-anchor="middle" font-family="${FONT}" font-weight="700" fill="${col}" stroke="${col}" stroke-width="${STROKE}" stroke-linejoin="round">${BONUS_CHARS[k]}</text>`;
+}
+
 function face(t, red) {
   let body = '';
-  if (t === 34) body = flowerFace();
+  if (t >= 36) body = bonusFace(t);
+  else if (t === 34) body = flowerFace();
   else if (t === 35) body = jokerFace();
   else if (t < 9) {
     const n = t + 1;
@@ -105,7 +120,11 @@ function face(t, red) {
 const NUM_FONT = `system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif`;
 function clearFace(t, red) {
   let suit = '', mark = '', markColor = INK, size = 41;
-  if (t === 34) {
+  if (t >= 36) {
+    const k = t - 36, col = k >= 4 ? BLUE : GREEN;
+    suit = `<text x="3" y="36" font-size="34" font-family="${FONT}" font-weight="700" fill="${col}" stroke="${col}" stroke-width="${STROKE}" stroke-linejoin="round">${BONUS_CHARS[k]}</text>`;
+    mark = String((k % 4) + 1); markColor = RED;
+  } else if (t === 34) {
     suit = flowerArt(20, 20, 17);
     mark = 'F'; markColor = PINK;
   } else if (t === 35) {

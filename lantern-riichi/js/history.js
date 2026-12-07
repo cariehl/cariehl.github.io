@@ -69,7 +69,7 @@ export function clearHistory(which = null) {
 }
 
 // Riichi records predate the mode field.
-export const modeOf = (g) => (g.mode === 'american' ? 'american' : 'riichi');
+export const modeOf = (g) => (g.mode === 'american' || g.mode === 'chinese' ? g.mode : 'riichi');
 
 // Build the stored record from a finished game. seats[0] is the human.
 // replays: one per hand of game.result.log, from js/replay.js's recorder (null where missing).
@@ -80,7 +80,7 @@ export function makeRecord(game, seats, replays = null) {
     date: new Date().toISOString(),
     length: game.length,
     ...(game.tournament ? { tournament: true } : {}),
-    ...(game.mode === 'american' ? { mode: 'american', cardId: game.cardId } : {}),
+    ...(game.mode === 'american' ? { mode: 'american', cardId: game.cardId } : game.mode === 'chinese' ? { mode: 'chinese' } : {}),
     seats,
     firstDealer: r.firstDealer,
     final: r.final,
@@ -105,6 +105,7 @@ export function stats(list) {
         if (w.seat === 0) {
           s.wins++;
           s.winPoints += w.points;
+          if (w.faan) s.winFaan = (s.winFaan || 0) + w.faan;
           if (w.jokerless) s.jokerless = (s.jokerless || 0) + 1;
           const better = g.mode === 'american' ? !s.best || w.points > s.best.points : !s.best || w.han > s.best.han || (w.yakuman && !s.best.yakuman);
           if (better) s.best = { ...w, date: g.date };

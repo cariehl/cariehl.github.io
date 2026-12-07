@@ -1,5 +1,5 @@
 // The help panel: the ? button at the table and Game Rules & Info on the menu. Three tabs,
-// Rules, Yaku (Hands in American) and Interface, written for the game type in play (or picked
+// Rules, Yaku (Hands in American, Faan in Chinese) and Interface, written for the game type in play (or picked
 // on the menu). The Yaku tab's list and example hands live in yaku-guide.js.
 // ui.js (the entry point) passes `d`: page helpers, the rule and wallet numbers, and the bots.
 
@@ -270,6 +270,106 @@ export function createHelp(d) {
     ])}`;
   }
 
+  // ------------------------------------------------------------ Hong Kong
+
+  function cnRules() {
+    const C = d.CN_RULES;
+    const S = (n) => `<b class="help-n">${n}</b>`;
+    return `
+    <p>This table plays Hong Kong rules, the most widely played style of Chinese mahjong, with flowers and a ${C.minFaan}-faan minimum.</p>
+    <h3>The goal</h3>
+    <p>Each player holds 13 tiles. On your turn you draw a tile and then discard one. You win when the tile you draw, or a tile someone else discards, completes your hand.</p>
+    <p>A complete hand is four <b>sets</b> and a <b>pair</b>. A set is a <b>chow</b>, which is a run of three numbers in the same suit, or a <b>pung</b>, which is three of the same tile. Four of the same tile make a <b>kong</b>, which counts as a pung.</p>
+    ${T('234m 678p 555s 777z 99p', '9p')}
+    <p class="help-cap">Four sets and a pair. The highlighted tile is the one this hand won on.</p>
+    <p>A complete hand also needs at least ${S(C.minFaan)} <b>faan</b> to win. Faan come from the way the hand is built, the flowers you hold and how you win. The Faan tab lists them all.</p>
+
+    <h3>The tiles</h3>
+    <p>There are 144 tiles: four copies of each of these, plus eight bonus tiles.</p>
+    ${rows([
+      [`<b>Characters</b><small>1 to 9</small>`, T('1m 5m 9m')],
+      [`<b>Dots</b><small>1 to 9</small>`, T('1p 5p 9p')],
+      [`<b>Bamboo</b><small>1 to 9</small>`, T('1s 5s 9s')],
+      [`<b>Winds</b><small>East, South, West and North</small>`, T('1234z')],
+      [`<b>Dragons</b><small>White, Green and Red</small>`, T('567z')],
+      [`<b>Flowers</b><small>Plum, orchid, chrysanthemum and bamboo</small>`, T('1234f')],
+      [`<b>Seasons</b><small>Spring, summer, autumn and winter</small>`, T('5678f')],
+    ])}
+
+    <h3>Flowers and seasons</h3>
+    <p>When you draw a flower or a season, it goes face up beside your hand and you draw a replacement tile from the back of the wall. Flowers in your starting hand are replaced the same way before play begins. They never count as part of your hand, but they can add faan when you win.</p>
+    <p>Each flower and season carries a number from 1 to 4. A tile whose number matches your seat (1 for East, 2 for South, 3 for West and 4 for North) is your <b>seat flower</b>, and it adds 1 faan. A win with no flowers at all also adds 1 faan.</p>
+
+    <h3>Calling tiles</h3>
+    <p>You can take another player’s discard to finish a set. The set goes face up beside your hand, and then you discard.</p>
+    ${rows([
+      [`<b class="help-tag">Chow</b><small>上 or 吃</small>`, 'Take a discard from the player on your left to finish a run.'],
+      [`<b class="help-tag">Pung</b><small>碰</small>`, 'Take a discard from anyone to make a pung with a pair you hold.'],
+      [`<b class="help-tag">Kong</b><small>槓</small>`, 'Make a set of all four copies of a tile, from a discard, from your own hand, or by adding a fourth tile to a pung you called. You then draw a replacement tile from the back of the wall.'],
+      [`<b class="help-tag">Mahjong</b><small>食糊</small>`, 'Win on a discard from anyone, or on a tile you drew yourself.'],
+    ])}
+    <p>A call to win comes before a pung or a kong, and those come before a chow. If two players could win on the same discard, the player next in turn after the discarder takes it.</p>
+
+    <h3>Paying</h3>
+    <p>The faan of a winning hand set its base points. Faan above ${C.maxFaan} don’t count, and a limit hand is worth ${C.maxFaan} outright.</p>
+    ${rows(C.base.map((b, f) => [f, b]).filter(([f]) => f >= C.minFaan).map(([f, b]) => [`${f} faan`, fmt(b)]), ['Faan', 'Base points'])}
+    <p>If you win on a discard, the player who discarded it pays double the base and the other two pay the base. If you draw the winning tile yourself, all three pay double.</p>
+
+    <h3>Rounds and the dealer</h3>
+    <p>Everyone starts on 0 points. East deals first, and the deal stays with a dealer who wins, or when the wall runs out before anyone wins. Otherwise it moves to the right. An <b>East round</b> game ends once everyone has dealt, and a <b>half game</b> plays the South round after it.</p>
+    <p>Your final points for coins and history are your score divided by ${C.pointsPer}.</p>
+
+    <h3>How it differs from riichi</h3>
+    <ul>
+      <li>There is no riichi, no dora and no furiten. You can win on any discard that completes your hand, even a tile you discarded earlier.</li>
+      <li>Seven pairs isn’t a winning hand. Thirteen orphans is the only hand that isn’t four sets and a pair.</li>
+      <li>You can discard any tile after a call, including the one you just took.</li>
+    </ul>
+    ${coinsHtml()}
+    ${botsHtml(d.CN_PERSONAS, 'cnBlurb')}`;
+  }
+
+  function cnFaan() {
+    const tag = (f) => `<b class="help-han">${f === 'limit' ? 'Limit' : `${f} faan`}</b>`;
+    let html = `<p>A hand needs at least ${d.CN_RULES.minFaan} faan to win. Faan add up, so a hand often has several. A complete hand with fewer than ${d.CN_RULES.minFaan} can’t be declared.</p>`;
+    for (const g of d.FAAN_GROUPS) {
+      html += `<h3>${g.title}</h3>`;
+      if (g.note) html += `<p>${g.note}</p>`;
+      html += '<ul class="help-yaku">';
+      for (const y of g.list) {
+        const [name, cn, f] = d.FAAN_ITEMS[y.key];
+        const ex = y.ex ? T(y.ex + (y.show ? ` ${y.show}` : ''), y.win) : '';
+        html += `<li><div class="hy-head"><b>${name} <span class="help-cn">${cn}</span></b><span>${tag(f)}</span></div><p>${y.desc}</p>${ex}</li>`;
+      }
+      html += '</ul>';
+    }
+    return html;
+  }
+
+  function cnInterface() {
+    const min = d.CN_RULES.minFaan;
+    return `
+    <h3>Buttons</h3>
+    ${rows([
+      ['<span class="help-ico">?</span>', 'Opens this help.'],
+      ['<span class="help-ico">⚙</span>', 'Pauses the game and opens the settings. You can also leave the table from here.'],
+      [`<span class="help-ico">${EXIT_ICON}</span>`, 'Leaves the table. Your game is saved, and play picks up again from the start of this hand.'],
+      [`<span class="help-ico">${SORT_ICON}</span>`, SORT_TEXT],
+    ])}
+    <p>Focus mode and discard hints aren’t available in Chinese games yet, so their buttons stay hidden at this table.</p>
+
+    <h3>Your turn</h3>
+    <p>${tapText()} When you can call a tile or win, buttons for it appear above your hand: <b>Chow</b>, <b>Pung</b>, <b>Kong</b> and <b>Mahjong</b>. Press <b>Skip</b> to let a tile go by. A Mahjong button only appears when your hand reaches ${min} faan.</p>
+    <p>Flowers and seasons you draw move beside your sets on their own, and a replacement tile takes their place in your hand. Everyone’s flowers show beside their sets on the table.</p>
+    <p>Once your hand is one tile from winning, the tiles you’re waiting on show above your hand, with how many of each are still unseen. A crossed-out wait can’t reach ${min} faan, so it can’t win. Some waits only reach ${min} faan with the extra faan for drawing the tile yourself, and the strip says so. While you’re choosing a discard, lift a tile to see what you would be waiting on without it.</p>
+
+    <h3>At the table</h3>
+    ${rows([
+      ['<b>Wind</b>', 'Each player’s seat wind shows beside their score. The dealer’s is highlighted.'],
+      ['<b>Centre</b>', 'The round, the tiles left in the wall, and how many hands in a row the dealer has kept the deal. Tap it to see who sits where.'],
+    ], null, 'defs')}`;
+  }
+
   // ------------------------------------------------------------ shared
 
   const EXIT_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h5v16h-5"/><path d="M15 12H4"/><path d="M8 8l-4 4 4 4"/></svg>';
@@ -299,15 +399,17 @@ export function createHelp(d) {
   const TABS = {
     riichi: [['rules', 'Rules', riichiRules], ['yaku', 'Yaku', riichiYaku], ['ui', 'Interface', riichiInterface]],
     american: [['rules', 'Rules', amRules], ['yaku', 'Hands', amHands], ['ui', 'Interface', amInterface]],
+    chinese: [['rules', 'Rules', cnRules], ['yaku', 'Faan', cnFaan], ['ui', 'Interface', cnInterface]],
   };
+  const TITLES = { riichi: 'Riichi mahjong', american: 'American mahjong', chinese: 'Chinese mahjong' };
 
   function open(tab = lastTab) {
-    const mode = d.mode() === 'american' ? 'american' : 'riichi';
+    const mode = TABS[d.mode()] ? d.mode() : 'riichi';
     const release = d.pauseFor();
     return d.openSheet((card, done) => {
       card.classList.add('help-card');
       const close = () => { card.classList.remove('help-card'); if (release) release(); done(); };
-      d.sheetHead(card, mode === 'american' ? 'American mahjong' : 'Riichi mahjong', { close });
+      d.sheetHead(card, TITLES[mode], { close });
       const tabs = el('div', 'help-tabs');
       tabs.setAttribute('role', 'tablist');
       const body = el('div', 'help-body');

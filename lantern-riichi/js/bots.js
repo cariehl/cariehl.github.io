@@ -62,8 +62,30 @@ export const AM_PERSONAS = AM_CAST.map(({ base, ...c }) => {
   return { ...b, ...c, base, blurb: AM_BLURBS[c.id], amBlurb: AM_BLURBS[c.id] };
 });
 
-// Any persona, riichi or American, by id; unknown ids fall back to the balanced player.
-export const personaById = (id) => PERSONAS.find((x) => x.id === id) || AM_PERSONAS.find((x) => x.id === id) || PERSONAS[5];
+// Hong Kong has its own cast too, built the same way (js/chinese/bots.js plays them).
+const CN_CAST = [
+  { base: 'mashi', id: 'ping', name: 'Ping', emoji: '🐦', color: '#c9733a', style: 'Quick caller' },
+  { base: 'fuku', id: 'bao', name: 'Bao', emoji: '🐼', color: '#6c7480', style: 'Plays it safe' },
+  { base: 'kame', id: 'koi', name: 'Koi', emoji: '🐟', color: '#d0603e', style: 'Stays concealed' },
+  { base: 'rin', id: 'long', name: 'Long', emoji: '🐉', color: '#3f8f6b', style: 'Big-hand hunter' },
+  { base: 'bonta', id: 'chan', name: 'Chan', emoji: '🐸', color: '#8b9a3c', style: 'Gambler' },
+  { base: 'kuma', id: 'lu', name: 'Lu', emoji: '🦌', color: '#9a6b45', style: 'Steady hand' },
+];
+const CN_BLURBS = {
+  ping: 'Ping calls chow and pung whenever she can, and races to the cheapest hand that still has three faan. She rarely holds back a dangerous tile.',
+  bao: 'Bao watches the other players’ exposed sets and won’t feed a player who looks close to winning. He calls only when it makes his hand ready.',
+  koi: 'Koi never calls a chow or a pung. She keeps her hand concealed for the extra faan and hopes to draw the winning tile herself.',
+  long: 'Long goes after flushes, dragons and all-pung hands. He would rather wait for a big hand than win a small one early.',
+  chan: 'Chan never folds! He chases every hand to the end, however close another player looks.',
+  lu: 'Lu plays the odds. She picks the likeliest route to three faan, calls when it pays off, and folds when another player looks ready.',
+};
+export const CN_PERSONAS = CN_CAST.map(({ base, ...c }) => {
+  const b = PERSONAS.find((x) => x.id === base);
+  return { ...b, ...c, base, blurb: CN_BLURBS[c.id], cnBlurb: CN_BLURBS[c.id] };
+});
+
+// Any persona, riichi, American or Hong Kong, by id; unknown ids fall back to the balanced player.
+export const personaById = (id) => PERSONAS.find((x) => x.id === id) || AM_PERSONAS.find((x) => x.id === id) || CN_PERSONAS.find((x) => x.id === id) || PERSONAS[5];
 export const isAmPersona = (id) => AM_PERSONAS.some((x) => x.id === id);
 
 const YAKUHAI_DRAGONS = [31, 32, 33];

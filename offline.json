@@ -227,8 +227,8 @@
    ]
   },
   "lantern-riichi": {
-   "version": "1e9cc61361e3",
-   "bytes": 521425,
+   "version": "7c85827a9434",
+   "bytes": 594809,
    "files": [
     "lantern-riichi/",
     "lantern-riichi/css/style.css",
@@ -243,6 +243,11 @@
     "lantern-riichi/js/american/tiles.js",
     "lantern-riichi/js/backup.js",
     "lantern-riichi/js/bots.js",
+    "lantern-riichi/js/chinese/bots.js",
+    "lantern-riichi/js/chinese/faan-guide.js",
+    "lantern-riichi/js/chinese/game.js",
+    "lantern-riichi/js/chinese/score.js",
+    "lantern-riichi/js/chinese/tiles.js",
     "lantern-riichi/js/focus-riichi.js",
     "lantern-riichi/js/focus.js",
     "lantern-riichi/js/game.js",

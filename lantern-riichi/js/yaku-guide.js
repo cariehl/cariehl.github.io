@@ -69,7 +69,8 @@ export const YAKU_GROUPS = [
 ];
 
 // '345s' → tile types (0-8 characters, 9-17 dots, 18-26 bamboo, 27-33 honors)
+// f: the Hong Kong bonus tiles, 1-4 the flowers and 5-8 the seasons (types 36-43).
 export function groupTypes(group) {
-  const base = { m: 0, p: 9, s: 18, z: 27 }[group.slice(-1)];
+  const base = { m: 0, p: 9, s: 18, z: 27, f: 36 }[group.slice(-1)];
   return [...group.slice(0, -1)].map((ch) => base + (+ch || 5) - 1);
 }

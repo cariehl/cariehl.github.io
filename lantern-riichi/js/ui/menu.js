@@ -11,7 +11,7 @@ import { openHistory } from './history-page.js';
 import { startGame } from './play.js';
 import { settingsSheet } from './settings-sheet.js';
 import { ask, openSheet, sheetHead } from './sheets.js';
-import { PER_POINT, SAVE_KEY, cast, isAm, myAvatar, myName, myOpps, oppKey, readJSON, saveSettings, saveWallet, settings, wallet } from './state.js';
+import { PER_POINT, SAVE_KEY, blurbOf, cast, isAm, modeName, myAvatar, myName, myOpps, oppKey, readJSON, saveSettings, saveWallet, settings, wallet } from './state.js';
 import { bankSheet, profileSheet, shopSheet } from './wallet-sheets.js';
 
 export function renderMenu() {
@@ -66,7 +66,7 @@ export function renderMenu() {
     const box = $('#bringInput');
     box.min = r.min; box.max = r.max; box.step = stake.rate;
     if (document.activeElement !== box) box.value = settings.bring;
-    $('#bringPts').textContent = `That’s ${fmt(pts)} ${pts === 1 ? 'point' : 'points'}, so you start on ${fmt(pts * PER_POINT(am))}.`;
+    $('#bringPts').textContent = `That’s ${fmt(pts)} ${pts === 1 ? 'point' : 'points'}, so you start on ${fmt(pts * PER_POINT(settings.mode))}.`;
   }
   const ok = myOpps().length === 3 && canSit;
   $('#startBtn').disabled = !ok;
@@ -94,7 +94,7 @@ function seatSheet(seat) {
     for (const p of cast()) {
       const b = el('button', 'persona' + (myOpps()[seat] === p.id ? ' on' : ''));
       const elsewhere = myOpps().filter((x, i) => i !== seat && x === p.id).length;
-      b.innerHTML = `<span class="av" style="--c:${p.color}">${p.emoji}</span><b>${p.name}</b><span class="style">${p.style}${elsewhere ? ' (also in another seat)' : ''}</span><p>${isAm() ? p.amBlurb : p.blurb}</p>`;
+      b.innerHTML = `<span class="av" style="--c:${p.color}">${p.emoji}</span><b>${p.name}</b><span class="style">${p.style}${elsewhere ? ' (also in another seat)' : ''}</span><p>${blurbOf(p)}</p>`;
       b.onclick = () => { myOpps()[seat] = p.id; saveSettings(); close(); };
       grid.appendChild(b);
     }
@@ -119,7 +119,7 @@ function tournamentInfo() {
     card.appendChild(el('div', 'info-body', `
       <p>In a tournament, what matters is where you finish, not how many points you end up with. Everyone pays the table's usual buy-in, and all four buy-ins go into one pot.</p>
       <p>Players who tie split the prizes for the places they share.</p>
-      <p>If you finish in 1st place, you get a bonus for every 1,000 points over ${par} in riichi, or for every point in American.</p>
+      <p>If you finish in 1st place, you get a bonus for every 1,000 points over ${par} in riichi, or for every point in American and Chinese.</p>
       <h3 class="shop-h">What each table pays</h3>
       <table class="info-table"><thead><tr><th>Table</th><th>1st</th><th>2nd</th><th>3rd</th><th>4th</th><th>Bonus</th></tr></thead><tbody>${rows}</tbody></table>`));
     const btns = el('div', 'sheet-btns');
@@ -152,7 +152,7 @@ async function confirmOverwrite() {
   const save = readJSON(SAVE_KEY);
   if (!save) return true;
   if (save.state && save.state.length === 'endless') {
-    const value = W.cashOutValue(W.stakeById(save.stake), save.state.scores[0] / PER_POINT(save.state.mode === 'american'));
+    const value = W.cashOutValue(W.stakeById(save.stake), save.state.scores[0] / PER_POINT(save.state.mode));
     const ok = await ask({ title: 'Cash out your endless game?', body: `You have an endless game in progress. Starting a new game will <b>cash it out</b> for ${coins(value)}.`, ok: `Cash out ${coins(value)}`, cancel: 'Go back' });
     if (ok) cashOutSave(save);
     return ok;
@@ -164,7 +164,7 @@ async function confirmOverwrite() {
 }
 // End a saved endless game: pay out its points and keep it in your history.
 function cashOutSave(save) {
-  const st = save.state, am = st.mode === 'american', per = PER_POINT(am);
+  const st = save.state, per = PER_POINT(st.mode);
   const money = W.settleEndless(wallet, W.stakeById(save.stake), save.bring || 0, st.scores[0] / per);
   saveWallet();
   const start = st.startScores || [0, 0, 0, 0];
@@ -173,7 +173,7 @@ function cashOutSave(save) {
   const av = myAvatar();
   const seatList = [{ name: 'You', tag: myName(), emoji: av.emoji, color: av.color, persona: null, style: 'You' }]
     .concat(save.opponents.map(personaById).map((p) => ({ name: p.name, emoji: p.emoji, color: p.color, persona: p.id, style: p.style })));
-  const rec = makeRecord({ mode: am ? 'american' : 'riichi', cardId: st.cardId, length: 'endless', result: { final, log: st.log, firstDealer: st.firstDealer } }, seatList, save.replays);
+  const rec = makeRecord({ mode: modeName(st.mode), cardId: st.cardId, length: 'endless', result: { final, log: st.log, firstDealer: st.firstDealer } }, seatList, save.replays);
   rec.money = money;
   addGame(rec);
   try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }

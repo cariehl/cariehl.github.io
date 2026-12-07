@@ -9,8 +9,8 @@ import { openHistory } from './history-page.js';
 import { renderMenu } from './menu.js';
 import { startGame } from './play.js';
 import { openSheet } from './sheets.js';
-import { cashValue, game, saveSettings, seats, setGame, settings, wallet } from './state.js';
-import { handRow, tileEl, tilesRow, typeTile } from './tile-els.js';
+import { OPP_KEY, cashValue, game, modeName, saveSettings, seats, setGame, settings, wallet } from './state.js';
+import { flowersEl, handRow, tileEl, tilesRow, typeTile } from './tile-els.js';
 
 function winTitle(w, kind, names) {
   const verb = w.seat === 0 ? 'win' : 'wins';
@@ -29,6 +29,25 @@ export function deltasEl(d, scoresAfter) {
     box.appendChild(el('span', 'num ' + (d[s] > 0 ? 'pos' : d[s] < 0 ? 'neg' : ''), signed(d[s])));
   }
   return box;
+}
+
+// Hong Kong: a win, its faan items (with their Chinese names), the flowers and what it paid.
+export function cnWinBlock(w, rec, names) {
+  const b = el('div', 'win-block');
+  const verb = w.seat === 0 ? 'win' : 'wins';
+  b.appendChild(el('h2', '', w.from === null ? `${names[w.seat]} ${verb} on a self-drawn tile` : `${names[w.seat]} ${verb} on ${names[w.from]}’s discard`));
+  const limit = w.items.some((x) => x.limit);
+  b.appendChild(el('p', 'sub', `${roundName(rec.round)} · ${limit ? 'Limit hand' : `${w.faan} faan`}`));
+  const row = handRow(w.hand, w.melds, w.tile);
+  if (w.flowers && w.flowers.length) row.appendChild(flowersEl(w.flowers));
+  b.appendChild(row);
+  const ul = el('ul', 'yaku');
+  for (const y of w.items) ul.appendChild(el('li', '', `<span>${y.name} <small class="cn-name">${y.cn}</small></span><span>${y.limit ? 'Limit' : `${y.faan} faan`}</span>`));
+  b.appendChild(ul);
+  const raw = w.items.reduce((n, x) => n + (x.limit ? 0 : x.faan), 0);
+  const capped = !limit && raw > w.faan;
+  b.appendChild(el('div', 'total', `<span>${w.faan} faan${limit ? ' <small>Limit</small>' : capped ? ' <small>The most a hand can score</small>' : ''}</span><span>${fmt(w.points)}</span>`));
+  return b;
 }
 
 function winBlock(w, rec, names) {
@@ -78,12 +97,15 @@ function indicatorsEl(rec, w = null) {
 export function handSheet(rec, g) {
   const names = seats.map((s) => s.name);
   return openSheet((card, done) => {
+    const cn = g.mode === 'chinese';
     if (rec.kind === 'ron' || rec.kind === 'tsumo') {
-      for (const w of rec.wins) card.appendChild(winBlock(w, rec, names));
+      for (const w of rec.wins) card.appendChild(cn ? cnWinBlock(w, rec, names) : winBlock(w, rec, names));
     } else if (rec.kind === 'draw') {
-      card.appendChild(el('h2', '', rec.nagashi.length ? 'Nagashi mangan' : 'Exhaustive draw'));
+      const nagashi = rec.nagashi || [];
+      card.appendChild(el('h2', '', cn ? 'Wall game' : nagashi.length ? 'Nagashi mangan' : 'Exhaustive draw'));
       const ready = rec.tenpai.map((s) => names[s]);
-      card.appendChild(el('p', 'sub', rec.nagashi.length ? `${rec.nagashi.map((s) => names[s]).join(' and ')} discarded only terminals and honors.` : ready.length ? `${andList(ready)} ${ready.length === 1 && ready[0] !== 'You' ? 'was' : 'were'} ready.` : 'Nobody was ready.'));
+      if (cn) card.appendChild(el('p', 'sub', 'Nobody won before the wall ran out, so nobody pays. The dealer keeps the deal.'));
+      else card.appendChild(el('p', 'sub', nagashi.length ? `${nagashi.map((s) => names[s]).join(' and ')} discarded only terminals and honors.` : ready.length ? `${andList(ready)} ${ready.length === 1 && ready[0] !== 'You' ? 'was' : 'were'} ready.` : 'Nobody was ready.'));
       for (const h of rec.hands) {
         // "Kame was waiting on" followed by pictures of the winning tiles, then the hand itself
         const line = el('div', 'res-waits');
@@ -92,7 +114,9 @@ export function handSheet(rec, g) {
         for (const t of h.waits) tiles.appendChild(typeTile(t, { dora: false }));
         line.appendChild(tiles);
         card.appendChild(line);
-        card.appendChild(handRow(h.hand, h.melds));
+        const row = handRow(h.hand, h.melds);
+        if (h.flowers && h.flowers.length) row.appendChild(flowersEl(h.flowers));
+        card.appendChild(row);
       }
     } else {
       card.appendChild(el('h2', '', 'Abortive draw'));
@@ -130,7 +154,7 @@ export function endSheet(res, g, money) {
     const me = res.final.find((f) => f.seat === 0);
     card.appendChild(el('h2', '', res.endless ? (res.cashedOut ? 'Cashed out' : 'Out of points') : ['First place!', 'Second place', 'Third place', 'Fourth place'][me.place - 1]));
     card.appendChild(el('p', 'sub', `${gameDescription(g)} It lasted ${res.log.length === 1 ? '1 hand' : `${res.log.length} hands`} and is saved in your history.`));
-    card.appendChild(standingsTable(res.final, seats, g.mode === 'american'));
+    card.appendChild(standingsTable(res.final, seats, g.mode === 'american' || g.mode === 'chinese'));
     if (money && money.buyIn) {
       const m = el('div', 'money');
       let paid = money.tournament
@@ -143,15 +167,15 @@ export function endSheet(res, g, money) {
       else if (wallet.debt) card.appendChild(el('p', 'sub', `You owe the bank ${coins(wallet.debt)}.`));
     }
     const btns = el('div', 'sheet-btns');
-    btns.appendChild(btn('History', 'ghost', () => { done(); setGame(null); openHistory(g.mode === 'american' ? 'american' : 'riichi'); }));
+    btns.appendChild(btn('History', 'ghost', () => { done(); setGame(null); openHistory(modeName(g.mode)); }));
     btns.appendChild(btn('Main menu', 'ghost', () => { done(); setGame(null); renderMenu(); show('menu'); }));
     btns.appendChild(btn('Play again', 'big', () => {
       done();
       setGame(null);
       // same opponents, length and table, if the wallet covers the buy-in
-      settings[g.mode === 'american' ? 'amOpponents' : 'opponents'] = g.opponents.slice();
+      settings[OPP_KEY[modeName(g.mode)]] = g.opponents.slice();
       settings.length = g.length;
-      settings.mode = g.mode === 'american' ? 'american' : 'riichi';
+      settings.mode = modeName(g.mode);
       settings.stake = g.stake.id;
       settings.tournament = !!g.tournament;
       if (g.endless) settings.bring = g.bring;
@@ -165,8 +189,9 @@ export function endSheet(res, g, money) {
 
 // "This was a tournament half game." for the end-of-game sheet.
 function gameDescription(g) {
-  const kind = g.length === 'endless' ? (g.mode === 'american' ? 'endless American game' : 'endless game')
-    : g.mode === 'american' ? `${g.length === 'east' ? 'short' : 'long'} American game` : g.length === 'east' ? 'East-round game' : 'half game';
+  const cn = g.mode === 'chinese' ? 'Chinese ' : '';
+  const kind = g.length === 'endless' ? (g.mode === 'american' ? 'endless American game' : `endless ${cn}game`)
+    : g.mode === 'american' ? `${g.length === 'east' ? 'short' : 'long'} American game` : g.length === 'east' ? `${cn}East-round game` : `${cn}half game`;
   const what = (g.tournament ? 'tournament ' : '') + kind;
   return `This was ${/^[aeiouAEIOU]/.test(what) ? 'an' : 'a'} ${what}.`;
 }
