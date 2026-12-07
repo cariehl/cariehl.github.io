@@ -9,12 +9,12 @@ import { scoreWin } from './score.js';
 export const PERSONAS = [
   {
     id: 'mashi', name: 'Mashi', emoji: '🐒', color: '#d9822b', style: 'Frequent caller',
-    blurb: 'Mashi calls pon and chi at every chance, racing for a quick, cheap win. She almost never folds.',
+    blurb: 'Mashi calls pon and chi at every chance, racing for a quick, cheap win. He almost never folds.',
     p: { call: 1.0, defense: 0.35, value: 0.2, closed: false, riichi: 0.5, dama: 0.3 },
   },
   {
     id: 'fuku', name: 'Fuku', emoji: '🦉', color: '#7a6bb0', style: 'Defensive',
-    blurb: 'Fuku folds the moment anyone declares riichi, unless his hand is already strong. You’ll rarely win off one of Fuku’s discards.',
+    blurb: 'Fuku folds the moment anyone declares riichi, unless her hand is already strong. You’ll rarely win off one of Fuku’s discards.',
     p: { call: 0.3, defense: 1.7, value: 0.4, closed: false, riichi: 0.6, dama: 0.6 },
   },
   {
@@ -29,7 +29,7 @@ export const PERSONAS = [
   },
   {
     id: 'bonta', name: 'Bonta', emoji: '🦝', color: '#8a6a4a', style: 'Gambler',
-    blurb: 'Bonta declares riichi on every ready hand, even with a terrible wait. He never folds, even against a strong opponent!',
+    blurb: 'Bonta declares riichi on every ready hand, even with a terrible wait. He never folds, no matter how strong his opponents’ hands appear!',
     p: { call: 0.35, defense: 0, value: 0.3, closed: false, riichi: 1.0, dama: 0 },
   },
   {
