@@ -11,6 +11,7 @@ import { amTileLongName, amType } from '../american/tiles.js';
 import { botReaction, botTurn, personaById } from '../bots.js';
 import { createFocus } from '../focus.js';
 import { Game, roundName } from '../game.js';
+import { mulberry32 } from '../table-game.js';
 import { addGame, makeRecord } from '../history.js';
 import { createRecorder } from '../replay.js';
 import { WIND_NAMES, tileLongName, typeOf } from '../tiles.js';
@@ -153,17 +154,20 @@ function logEvent(type, d, g) {
 
 // ---------------------------------------------------------------- game flow
 
-export async function startGame(save) {
+// demo (optional): a game type for a practice table (the table tour, js/ui/tour.js). It's a
+// friendly game that costs nothing, is never saved and leaves no history; you deal first, so
+// the table waits on you from the start.
+export async function startGame(save, { demo = null } = {}) {
   const opp = save ? save.opponents : myOpps().slice();
   const personas = opp.map(personaById);
-  const stake = W.stakeById(save ? save.stake || 'free' : settings.stake);
-  const mode = modeName(save ? save.state.mode : settings.mode);
+  const stake = W.stakeById(save ? save.stake || 'free' : demo ? 'free' : settings.stake);
+  const mode = modeName(save ? save.state.mode : demo || settings.mode);
   const american = mode === 'american', chinese = mode === 'chinese';
-  const length = save ? save.state.length : settings.length;
+  const length = save ? save.state.length : demo ? 'east' : settings.length;
   const endless = length === 'endless';
   // endless: the coins you bring become your starting points, and each opponent starts with the same
   const bring = save ? save.bring || 0 : endless ? W.clampBring(wallet, stake, settings.bring ?? stake.buyIn) : 0;
-  if (!save) {
+  if (!save && !demo) {
     if (endless ? !W.canEndless(wallet, stake) || !W.payIn(wallet, bring) : !W.payBuyIn(wallet, stake)) { renderMenu(); return; }
     saveWallet();
   }
@@ -178,7 +182,9 @@ export async function startGame(save) {
       return { name: dup ? `${p.name} ${nth}` : p.name, emoji: p.emoji, color: p.color, persona: p.id, style: p.style };
     }),
   ));
-  const seed = (Math.random() * 2 ** 31) | 0;
+  let seed = (Math.random() * 2 ** 31) | 0;
+  // a practice table deals to you: the first number a game draws picks the first dealer
+  if (demo) while (Math.floor(mulberry32(seed)() * 4) !== 0) seed++;
   const resume = save ? save.state : null;
   if (american) {
     const agents = [AM.human, ...personas.map(AM.botAgent)];
@@ -191,6 +197,7 @@ export async function startGame(save) {
     setGame(new Game({ agents, length, seed, hooks: { event: onEvent }, resume, startScores }));
   }
   game.opponents = opp;
+  game.demo = !!demo;
   game.stake = stake;
   game.bring = bring;
   game.recorder = createRecorder(save && save.replays ? save.replays : []);
@@ -236,7 +243,7 @@ async function onEvent(type, d, g) {
 
 async function playEvent(type, d, g) {
   if (g.mode === 'american') {
-    if (type === 'handStart') writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id, bring: g.bring, replays: g.recorder.replays });
+    if (type === 'handStart' && !g.demo) writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id, bring: g.bring, replays: g.recorder.replays });
     if (type === 'gameEnd') await finishGame(d, g);
     else await AM.onEvent(type, d, g);
     if (g !== game) throw new Quit();
@@ -246,7 +253,7 @@ async function playEvent(type, d, g) {
     case 'handStart':
       ui.reveal = false;
       ui.lastDiscard = null;
-      writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id, bring: g.bring, replays: g.recorder.replays });
+      if (!g.demo) writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id, bring: g.bring, replays: g.recorder.replays });
       render();
       await callout(`${g.mode !== 'chinese' && g.isAllLast ? 'All Last' : roundName(g.round)}${g.honba ? ` · ${g.honba} honba` : ''}`, null, 1000);
       break;
@@ -292,6 +299,7 @@ async function playEvent(type, d, g) {
 }
 
 async function finishGame(d, g) {
+  if (g.demo) return; // a practice table never gets this far, but if it did it would leave no trace
   try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
   const me = d.final.find((f) => f.seat === 0);
   const money = g.endless ? W.settleEndless(wallet, g.stake, g.bring, g.scores[0] / PER_POINT(g.mode))
@@ -318,7 +326,7 @@ async function callout(text, seat, ms) {
 }
 
 // Back to the menu; the game (and its buy-in) stays, and restarts from the start of this hand.
-function leaveTable() {
+export function leaveTable() {
   if (!$('#sheet').hidden) return;
   setGame(null); renderMenu(); show('menu');
 }

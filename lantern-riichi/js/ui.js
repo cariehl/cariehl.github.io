@@ -13,6 +13,7 @@
 //   settings-sheet.js the Settings panel
 //   data.js           Your data: backup export and import
 //   history-page.js   the history page and replays
+//   tour.js           the guided tours of the menu and the table (the menu's ? button)
 // Here: the help panel, then boot.
 
 import { RULES } from './game.js';
@@ -32,6 +33,7 @@ import { applyLooks } from './ui/looks.js';
 import { renderMenu } from './ui/menu.js';
 import { playMenuIntro } from './ui/menu-intro.js';
 import { profileSheet } from './ui/wallet-sheets.js';
+import './ui/tour.js';
 
 // ---------------------------------------------------------------- help (js/help.js)
 

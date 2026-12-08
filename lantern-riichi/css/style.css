@@ -1179,3 +1179,49 @@ body.chinese .bar-dora { visibility: hidden; }
 .stk-rate { color: #c79bff; font-weight: 700; }
 .stk-out { color: var(--good); font-weight: 700; }
 .stk-in, .stk-pt, .stk-rate, .stk-out { white-space: nowrap; }
+
+/* ---------------------------------------------------------------- guided tours (js/ui/tour.js) */
+/* the menu's ? button, top right of the menu; it glows softly until the menu tour has been seen */
+.menu-card { position: relative; }
+.tour-btn { position: absolute; top: 0; right: 0; z-index: 1; width: 40px; height: 40px; border-radius: 50%; color: var(--muted); background: #1b2c27; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--line); font: 600 19px/1 system-ui, sans-serif; }
+.tour-btn.fresh { color: var(--accent); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1.5px var(--accent); animation: tour-glow 2.6s ease-in-out infinite; }
+@keyframes tour-glow { 50% { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1.5px var(--accent), 0 0 16px rgba(232, 163, 61, 0.55); } }
+/* the tour: a dimmed screen with a lit window over one part of it, and a caption beside that */
+.tour { position: fixed; inset: 0; z-index: 30; animation: tour-in 0.25s ease-out; }
+.tour.out { opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+@keyframes tour-in { from { opacity: 0; } }
+.tour-spot { position: fixed; border-radius: 14px; box-shadow: 0 0 0 200vmax rgba(5, 10, 9, 0.74), 0 0 0 2px var(--accent), 0 0 22px 2px rgba(232, 163, 61, 0.45); transition: left 0.35s ease, top 0.35s ease, width 0.35s ease, height 0.35s ease, box-shadow 0.35s; pointer-events: none; }
+.tour-spot.none { box-shadow: 0 0 0 200vmax rgba(5, 10, 9, 0.8); }
+.tour-card { position: fixed; left: 12px; width: min(360px, calc(100vw - 24px)); translate: 0 6px; max-height: calc(100vh - 16px); overflow-y: auto; opacity: 0; transition: opacity 0.3s ease, translate 0.3s ease; background: #1b2c27; border: 1px solid rgba(232, 163, 61, 0.45); border-radius: 16px; padding: 10px 16px 14px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6); }
+.tour-card.in { opacity: 1; translate: 0 0; }
+.tour-head { display: flex; align-items: center; justify-content: space-between; margin: 0 -8px -4px 0; }
+.tour-count { font-size: 12px; color: var(--muted); letter-spacing: 0.04em; }
+.tour-x { width: 36px; height: 36px; font-size: 17px; color: var(--muted); }
+.tour-card h2 { font: 700 19px/1.25 Georgia, serif; margin: 0 0 6px; color: var(--ink); }
+.tour-text p { margin: 0 0 8px; font-size: 14.5px; line-height: 1.45; color: var(--ink); }
+.tour-text b { color: var(--accent); font-weight: 650; }
+.tour-i { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid var(--accent); color: var(--accent); font: italic 700 11px/1 Georgia, serif; vertical-align: -2px; }
+.tour-row { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: center; margin: 0 0 8px; }
+.tour-row p { margin: 0; }
+.tour-ico { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: rgba(255, 255, 255, 0.05); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font-size: 17px; }
+.tour-ico svg { width: 20px; height: 20px; }
+.tour-dots { display: flex; gap: 5px; justify-content: center; margin: 6px 0 12px; min-height: 6px; }
+.tour-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(243, 234, 214, 0.2); transition: background 0.3s, width 0.3s; }
+.tour-dots i.done { background: rgba(232, 163, 61, 0.5); }
+.tour-dots i.on { width: 16px; border-radius: 3px; background: var(--accent); }
+.tour-btns { display: flex; gap: 8px; justify-content: flex-end; }
+.tour-btns .btn { min-height: 44px; }
+.tour-btns .btn:last-child { flex: 1; max-width: 200px; }
+.tour-btns .btn:disabled { opacity: 0.6; }
+@media (prefers-reduced-motion: reduce) { .tour-spot, .tour-card { transition: none; } .tour-btn.fresh { animation: none; } }
+/* the ? button's choice of tour, once the menu tour has been seen */
+.tour-pick { display: grid; gap: 10px; }
+.tour-opt { text-align: left; display: grid; gap: 4px; padding: 14px 16px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); color: var(--ink); }
+.tour-opt b { font-size: 16px; }
+.tour-opt small { font-size: 13px; line-height: 1.4; color: var(--muted); }
+.tour-opt:hover { border-color: var(--accent); }
+
+div.tour-opt { gap: 10px; }
+div.tour-opt:hover { border-color: var(--line); }
+.tour-modes { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.tour-modes button { flex-direction: row; justify-content: center; gap: 7px; padding: 8px 4px; font-weight: 600; color: var(--ink); }
