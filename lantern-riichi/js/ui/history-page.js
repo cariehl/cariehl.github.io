@@ -25,8 +25,8 @@ function openReplay(g, i) {
   REPLAY.open(g, i);
 }
 
-const MODE_NAME = { riichi: 'riichi', american: 'American', chinese: 'Chinese' };
-// The history page's own Riichi / American / Chinese switch: it never changes the menu's game style.
+const MODE_NAME = { riichi: 'riichi', american: 'American', chinese: 'Hong Kong' };
+// The history page's own Riichi / American / Hong Kong switch: it never changes the menu's game style.
 let histMode = settings.mode;
 let histStarred = false; // show only starred games
 const PLACE = ['1st', '2nd', '3rd', '4th'];
@@ -41,7 +41,7 @@ function renderHistory() {
   const am = histMode === 'american', cn = histMode === 'chinese';
   setCnTiles(cn); // Hong Kong hands have no red fives
   const seg = el('div', 'hist-mode');
-  for (const [v, label] of [['riichi', 'Riichi'], ['american', 'American'], ['chinese', 'Chinese']]) {
+  for (const [v, label] of [['riichi', 'Riichi'], ['american', 'American'], ['chinese', 'Hong Kong']]) {
     const n = all.filter((g) => modeOf(g) === v).length;
     const b = el('button', histMode === v ? 'on' : '', `${label} <small>${n}</small>`);
     b.onclick = () => { histMode = v; renderHistory(); };
@@ -238,7 +238,7 @@ function buildDetail(box, g) {
 }
 
 function lengthName(mode, length) {
-  if (mode === 'chinese') return `Chinese · ${length === 'endless' ? 'endless' : length === 'east' ? 'East round' : 'half game'}`;
+  if (mode === 'chinese') return `Hong Kong · ${length === 'endless' ? 'endless' : length === 'east' ? 'East round' : 'half game'}`;
   if (length === 'endless') return mode === 'american' ? 'American · endless' : 'Endless';
   if (mode === 'american') return `American · ${length === 'east' ? 'short' : 'long'} game`;
   return (length === 'east' ? 'East round' : 'Half game');

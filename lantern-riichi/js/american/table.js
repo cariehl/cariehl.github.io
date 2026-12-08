@@ -390,13 +390,15 @@ export function createAmericanTable(d) {
   function targetRow(tg, c, exposures, cls = 'tg-row') {
     const row = el('div', 'tiles ' + cls);
     const { fill } = assign(tg, c, exposures);
-    let lastG = -1;
+    let lastG = -1, flower = 0;
     tg.units.forEach((u, i) => {
       if (lastG >= 0 && u.g !== lastG) row.appendChild(el('span', 'tg-gap'));
       lastG = u.g;
       for (const f of fill[i]) {
-        if (f === 'j') row.appendChild(typeTile(JOKER));
-        else row.appendChild(typeTile(u.t, { cls: c && f === null ? 'dim missing' : f === 'x' ? 'exposed' : '' }));
+        if (f === 'j') { row.appendChild(typeTile(JOKER)); continue; }
+        const look = c && f === null ? 'dim missing' : f === 'x' ? 'exposed' : '';
+        // flowers take turns through the eight paintings, as a real hand of them would
+        row.appendChild(u.t === 34 ? amTile(136 + (flower++ % 8), { cls: look }) : typeTile(u.t, { cls: look }));
       }
     });
     return row;

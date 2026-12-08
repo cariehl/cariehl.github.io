@@ -54,21 +54,10 @@ function souOne() {
     `<path d="M28 42 l9 6 l-10 0z" fill="${BLUE}"/><path d="M17 41 q5 5 10 0" fill="none" stroke="#fbf7ee" stroke-width="1.4"/>`;
 }
 
-// American mahjong's extra tiles: a flower (type 34) and a joker (type 35).
+// American mahjong's extra tiles: a flower (type 34) and a joker (type 35). American sets have
+// eight flowers that all count the same, so each one borrows a Hong Kong flower or season
+// painting (BONUS_ART below, picked by `v`, 0-7), with its character but no seat number.
 const PINK = '#c2416b';
-function flowerArt(cx, cy, r) {
-  let petals = '';
-  for (let k = 0; k < 5; k++) {
-    const a = (k * 72 - 90) * Math.PI / 180;
-    petals += `<ellipse cx="${(cx + Math.cos(a) * r * 0.55).toFixed(1)}" cy="${(cy + Math.sin(a) * r * 0.55).toFixed(1)}" rx="${(r * 0.42).toFixed(1)}" ry="${(r * 0.3).toFixed(1)}" transform="rotate(${k * 72} ${(cx + Math.cos(a) * r * 0.55).toFixed(1)} ${(cy + Math.sin(a) * r * 0.55).toFixed(1)})" fill="${PINK}"/>`;
-  }
-  return petals + `<circle cx="${cx}" cy="${cy}" r="${(r * 0.26).toFixed(1)}" fill="#e3a21a"/>`;
-}
-function flowerFace() {
-  return `<path d="M30 44 q-2 14 0 28" stroke="${GREEN}" stroke-width="3" fill="none"/>` +
-    `<path d="M30 60 q-12 -2 -16 -10 q10 0 16 8z" fill="${GREEN}"/><path d="M30 64 q11 -3 15 -11 q-10 1 -15 9z" fill="${GREEN}"/>` +
-    flowerArt(30, 28, 22);
-}
 function jokerFace() {
   return `<path d="M30 8 l5.5 11.5 l12.5 1.5 l-9.2 8.6 l2.4 12.4 l-11.2 -6.1 l-11.2 6.1 l2.4 -12.4 l-9.2 -8.6 l12.5 -1.5z" fill="#e3a21a" stroke="${RED}" stroke-width="1.6"/>` +
     `<text x="30" y="62" font-size="15" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="900" letter-spacing="-0.5" fill="${RED}">JOKER</text>` +
@@ -166,17 +155,18 @@ const BONUS_ART = [
     return s + [[8, 72], [52, 74], [10, 30], [50, 66], [18, 78]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.8" fill="${SKY}"/>`).join('');
   },
 ];
-function bonusFace(t) {
-  const k = t - 36, n = (k % 4) + 1, col = k >= 4 ? BLUE : GREEN;
+// k is the painting (0-7); seat adds the red seat number top-left (Hong Kong only)
+function bonusFace(k, seat = true) {
+  const n = (k % 4) + 1, col = k >= 4 ? BLUE : GREEN;
   return BONUS_ART[k]() +
-    `<text x="3" y="20" font-size="21" font-family="system-ui,sans-serif" font-weight="900" fill="${RED}" stroke="${CREAM}" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${n}</text>` +
+    (seat ? `<text x="3" y="20" font-size="21" font-family="system-ui,sans-serif" font-weight="900" fill="${RED}" stroke="${CREAM}" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${n}</text>` : '') +
     `<text x="57" y="15" font-size="13" text-anchor="end" font-family="${FONT}" font-weight="700" fill="${col}" stroke="${CREAM}" stroke-width="2.4" paint-order="stroke" stroke-linejoin="round">${BONUS_CHARS[k]}</text>`;
 }
 
-function face(t, red) {
+function face(t, red, v) {
   let body = '';
-  if (t >= 36) body = bonusFace(t);
-  else if (t === 34) body = flowerFace();
+  if (t >= 36) body = bonusFace(t - 36);
+  else if (t === 34) body = bonusFace(v & 7, false);
   else if (t === 35) body = jokerFace();
   else if (t < 9) {
     const n = t + 1;
@@ -202,14 +192,14 @@ function face(t, red) {
 // "Clear" style: the suit symbol in the top-left, a big black number (or letter) in the bottom-right;
 // red fives get a red number.
 const NUM_FONT = `system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif`;
-function clearFace(t, red) {
+function clearFace(t, red, v) {
   let suit = '', mark = '', markColor = INK, size = 41;
   if (t >= 36) {
     const k = t - 36;
     suit = `<g transform="scale(.68)">${BONUS_ART[k]()}</g>`;
     mark = String((k % 4) + 1); markColor = RED;
   } else if (t === 34) {
-    suit = flowerArt(20, 20, 17);
+    suit = `<g transform="scale(.68)">${BONUS_ART[v & 7]()}</g>`;
     mark = 'F'; markColor = PINK;
   } else if (t === 35) {
     suit = `<path d="M20 3 l4.6 9.6 l10.4 1.3 l-7.7 7.2 l2 10.3 l-9.3 -5.1 l-9.3 5.1 l2 -10.3 l-7.7 -7.2 l10.4 -1.3z" fill="#e3a21a" stroke="${RED}" stroke-width="1.4"/>`;
@@ -240,11 +230,12 @@ let style = 'classic';
 export function setTileStyle(s) { style = s === 'clear' ? 'clear' : 'classic'; }
 
 const cache = new Map();
-export function faceUrl(t, red = false, s = style) {
-  const key = `${s}${t * 2 + (red ? 1 : 0)}`;
+// v picks the painting of an American flower (type 34), 0-7
+export function faceUrl(t, red = false, s = style, v = 0) {
+  const key = `${s}${t * 2 + (red ? 1 : 0)}${t === 34 ? '.' + v : ''}`;
   let u = cache.get(key);
   if (!u) {
-    u = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(s === 'clear' ? clearFace(t, red) : face(t, red))}")`;
+    u = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(s === 'clear' ? clearFace(t, red, v) : face(t, red, v))}")`;
     cache.set(key, u);
   }
   return u;

@@ -1,6 +1,6 @@
 // The help panel, titled Game Rules & Info: the ? button at the table and the (i) beside the
-// menu's Game Type heading open it. A row of game types picks Riichi, American or Chinese, and
-// under it three sections, Rules, Yaku (Hands in American, Faan in Chinese) and Interface. It
+// menu's Game Type heading open it. A row of game types picks Riichi, American or Hong Kong, and
+// under it three sections, Rules, Yaku (Hands in American, Faan in Hong Kong) and Interface. It
 // opens on the game type in play (or picked on the menu). The Yaku tab's list and example hands live in yaku-guide.js.
 // ui.js (the entry point) passes `d`: page helpers, the rule and wallet numbers, and the bots.
 
@@ -279,7 +279,7 @@ export function createHelp(d) {
     const C = d.CN_RULES;
     const S = (n) => `<b class="help-n">${n}</b>`;
     return `
-    <p>This table plays Hong Kong rules, the most widely played style of Chinese mahjong, with flowers and a ${C.minFaan}-faan minimum.</p>
+    <p>Hong Kong mahjong is the most widely played style of Chinese mahjong. This table plays it with flowers and a ${C.minFaan}-faan minimum.</p>
     <h3>The goal</h3>
     <p>Each player holds 13 tiles. On your turn you draw a tile and then discard one. You win when the tile you draw, or a tile someone else discards, completes your hand.</p>
     <p>A complete hand is four <b>sets</b> and a <b>pair</b>. A set is a <b>chow</b>, which is a run of three numbers in the same suit, or a <b>pung</b>, which is three of the same tile. Four of the same tile make a <b>kong</b>, which counts as a pung.</p>
@@ -359,7 +359,7 @@ export function createHelp(d) {
       [`<span class="help-ico">${EXIT_ICON}</span>`, 'Leaves the table. Your game is saved, and play picks up again from the start of this hand.'],
       [`<span class="help-ico">${SORT_ICON}</span>`, SORT_TEXT],
     ])}
-    <p>Focus mode and discard hints aren’t available in Chinese games yet, so their buttons stay hidden at this table.</p>
+    <p>Focus mode and discard hints aren’t available in Hong Kong games yet, so their buttons stay hidden at this table.</p>
 
     <h3>Your turn</h3>
     <p>${tapText()} When you can call a tile or win, buttons for it appear above your hand: <b>Chow</b>, <b>Pung</b>, <b>Kong</b> and <b>Mahjong</b>. Press <b>Skip</b> to let a tile go by. A Mahjong button only appears when your hand reaches ${min} faan.</p>
@@ -405,7 +405,7 @@ export function createHelp(d) {
     american: [['rules', 'Rules', amRules], ['yaku', 'Hands', amHands], ['ui', 'Interface', amInterface]],
     chinese: [['rules', 'Rules', cnRules], ['yaku', 'Faan', cnFaan], ['ui', 'Interface', cnInterface]],
   };
-  const MODES = [['riichi', 'Riichi'], ['american', 'American'], ['chinese', 'Chinese']];
+  const MODES = [['riichi', 'Riichi'], ['american', 'American'], ['chinese', 'Hong Kong']];
 
   // The panel shows one game type at a time. It opens on the game type in play (or picked on
   // the menu), and the game-type row at the top switches between all three without changing

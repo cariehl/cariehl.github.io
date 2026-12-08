@@ -190,7 +190,7 @@ export function endSheet(res, g, money) {
 
 // "This was a half game." for the end-of-game sheet.
 function gameDescription(g) {
-  const cn = g.mode === 'chinese' ? 'Chinese ' : '';
+  const cn = g.mode === 'chinese' ? 'Hong Kong ' : '';
   const kind = g.length === 'endless' ? (g.mode === 'american' ? 'endless American game' : `endless ${cn}game`)
     : g.mode === 'american' ? `${g.length === 'east' ? 'short' : 'long'} American game` : g.length === 'east' ? `${cn}East-round game` : `${cn}half game`;
   return `This was ${/^[aeiouAEIOU]/.test(kind) ? 'an' : 'a'} ${kind}.`;

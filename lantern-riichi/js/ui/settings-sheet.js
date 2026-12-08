@@ -51,7 +51,7 @@ export function settingToggles(card, only = null) {
     riichi: 'Shows which tiles would finish your hand once it’s ready, marks the discards that keep it ready, and warns you when you’re in furiten.',
     american: 'Shows the hand on your card that you’re closest to, above your tiles.',
     chinese: 'Shows which tiles would finish your hand once it’s ready, marks the discards that keep it ready, and crosses out waits that can’t reach 3 faan.',
-    both: 'In riichi and Chinese, this shows which tiles would finish your hand once it’s ready and marks the discards that keep it ready. It also warns you about furiten in riichi, and about waits short of 3 faan in Chinese. In American, it shows the hand on your card that you’re closest to, above your tiles.',
+    both: 'In riichi and Hong Kong, this shows which tiles would finish your hand once it’s ready and marks the discards that keep it ready. It also warns you about furiten in riichi, and about waits short of 3 faan in Hong Kong. In American, it shows the hand on your card that you’re closest to, above your tiles.',
   };
   section('General', 'These apply to every game type.');
   tog('showWaits', 'Show waits', WAITS[only || 'both']);
@@ -64,7 +64,7 @@ export function settingToggles(card, only = null) {
     two: 'Select a tile to lift it, then select it again to discard it.',
     button: 'Select a tile to lift it, then press Discard.',
   })[v], [['one', 'One tap'], ['two', 'Two taps'], ['button', 'Discard button']]);
-  // focus mode and discard hints aren't built for Chinese games yet, so its pause menu leaves them out
+  // focus mode and discard hints aren't built for Hong Kong games yet, so its pause menu leaves them out
   if (only === 'chinese') return;
   // the ◎ button is the only way in and out of focus mode, so hiding it also turns focus mode off
   tog('focusBtn', 'Show focus mode button', 'Shows the ◎ button at the table, which turns focus mode on and off. Focus mode swaps the table for a big hand and a panel of numbers.', (on) => { if (!on) settings.focus = false; });

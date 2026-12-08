@@ -1,7 +1,7 @@
 // Tiles and melds as page elements, and rows of them for result sheets and history.
 
 import { amTileLongName, amTileName, amType } from '../american/tiles.js';
-import { cnTileLongName, cnTileName, cnType } from '../chinese/tiles.js';
+import { BONUS_NAMES, cnTileLongName, cnTileName, cnType } from '../chinese/tiles.js';
 import { faceUrl } from '../tileart.js';
 import { isRed, tileLongName, tileName, typeOf } from '../tiles.js';
 import { el } from './dom.js';
@@ -26,10 +26,12 @@ export function tileEl(id, { back = false, side = false, cls = '', dora = true, 
   if (face) {
     const t = tType(id);
     const f = el('i');
-    f.style.backgroundImage = faceUrl(t, red);
+    // American flowers (ids 136-143) each show one of the eight flower and season paintings
+    const v = t === 34 ? id - 136 : 0;
+    f.style.backgroundImage = faceUrl(t, red, undefined, v);
     e.appendChild(f);
     e.dataset.id = id;
-    e.title = am ? amTileLongName(t) : t >= 36 ? cnTileLongName(t) : tileLongName(t) + (red ? ' (red)' : '');
+    e.title = am ? amTileLongName(t) + (t === 34 ? ` (${BONUS_NAMES[v].toLowerCase()})` : '') : t >= 36 ? cnTileLongName(t) : tileLongName(t) + (red ? ' (red)' : '');
     const sfx = am ? 'cdb' : 'mps';
     const lbl = el('b', 'lbl s' + (t < 27 ? Math.floor(t / 9) : 3), t < 27 ? `${t % 9 + 1}<i class="sfx">${sfx[Math.floor(t / 9)]}</i>` : am ? amTileName(t) : t >= 36 ? cnTileName(t) : tileName(t));
     e.appendChild(lbl);
