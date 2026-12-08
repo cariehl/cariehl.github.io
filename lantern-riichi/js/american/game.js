@@ -25,8 +25,10 @@ const exposureRecord = (e) => ({ t: e.t, n: e.n, tiles: e.tiles.slice(), called:
 
 export class AmericanGame extends TableGame {
   // length 'east' | 'south' | 'endless' (see TableGame). Seats start on 0, or on startScores.
-  constructor({ length = 'south', cardId, ...rest }) {
+  // noCharleston: play starts straight after the deal (the table tour's practice hand).
+  constructor({ length = 'south', cardId, noCharleston = false, ...rest }) {
     super({ ...rest, length }, { startPoints: 0, pointsPer: AM_RULES.pointsPer });
+    this.noCharleston = noCharleston;
     this.mode = 'american';
     this.totalHands = this.endless ? Infinity : AM_RULES.hands[this.length] || 8;
     if (!rest.resume) this.cardId = cardById(cardId).id;
@@ -58,7 +60,7 @@ export class AmericanGame extends TableGame {
     H.players[this.dealer].hand.push(H.wall.shift());
     await this.emit('handStart', { handNo: this.handNo, dealer: this.dealer });
 
-    await this.charleston();
+    if (!this.noCharleston) await this.charleston();
     H.phase = 'play';
     await this.emit('playStart', {});
 

@@ -35,28 +35,30 @@ export function openTours() {
     // the table tour plays the game type picked here; this doesn't change the menu's pick
     let mode = modeName(settings.mode);
     const tableOpt = el('div', 'tour-opt', '<b>The game table</b><small>Play a practice hand while the tour shows you around the table. Nothing is saved, and it costs no coins.</small>');
-    const seg = el('div', 'seg tour-modes');
-    seg.setAttribute('aria-label', 'Game type for the table tour');
-    const go = el('button', 'btn', '');
-    const sync = () => {
-      for (const b of seg.children) b.classList.toggle('on', b.dataset.v === mode);
-      go.textContent = `Tour the ${MODE_NAME[mode]} table`;
-    };
-    for (const m of ['riichi', 'american', 'chinese']) {
-      const b = el('button');
-      b.dataset.v = m;
-      const flag = document.querySelector(`#modeSeg button[data-v="${m}"] .flag`);
-      if (flag) b.appendChild(flag.cloneNode(true));
-      b.append(MODE_NAME[m]);
-      b.onclick = () => { mode = m; sync(); };
-      seg.appendChild(b);
-    }
+    const go = el('button', 'btn', `Tour the ${MODE_NAME[mode]} table`);
+    const seg = modePicker(mode, (m) => { mode = m; go.textContent = `Tour the ${MODE_NAME[m]} table`; });
     go.onclick = () => { done(); tableTour(mode); };
     tableOpt.append(seg, go);
     list.appendChild(tableOpt);
-    sync();
     card.appendChild(list);
   });
+}
+
+// A row of the three game types, with the menu's flags, for picking which table to tour.
+// Picking one here doesn't change the game type picked on the menu.
+function modePicker(mode, pick) {
+  const seg = el('div', 'seg tour-modes');
+  seg.setAttribute('aria-label', 'Game type for the table tour');
+  for (const m of ['riichi', 'american', 'chinese']) {
+    const b = el('button', m === mode ? 'on' : '');
+    b.dataset.v = m;
+    const flag = document.querySelector(`#modeSeg button[data-v="${m}"] .flag`);
+    if (flag) b.appendChild(flag.cloneNode(true));
+    b.append(MODE_NAME[m]);
+    b.onclick = () => { for (const x of seg.children) x.classList.toggle('on', x === b); pick(m); };
+    seg.appendChild(b);
+  }
+  return seg;
 }
 
 // ---------------------------------------------------------------- the main menu tour
@@ -66,8 +68,12 @@ export function openTours() {
 const withHead = (s) => () => { const e = $(s); return e ? [e.previousElementSibling, e] : []; };
 const INFO = '<span class="tour-i">i</span>';
 
+// the game type picked on the menu tour's last step, for the table tour that may follow
+let tourMode = 'riichi';
+
 function menuSteps() {
   const am = modeName(settings.mode) === 'american';
+  tourMode = modeName(settings.mode);
   return [
     {
       title: 'Welcome to Lantern Mahjong',
@@ -122,7 +128,8 @@ function menuSteps() {
     {
       target: () => [$('#tourBtn')],
       title: 'That’s the main menu!',
-      text: '<p>Tap this <b>?</b> button if you ever want to see this tour again.</p><p>Next, you can take a tour of the game table while you play a practice hand.</p>',
+      text: '<p>Tap this <b>?</b> button if you ever want to see this tour again.</p><p>Next, you can take a tour of the game table while you play a practice hand. Pick which game type’s table you’d like to see.</p>',
+      extra: () => modePicker(tourMode, (m) => { tourMode = m; }),
       last: true,
       reached: () => { if (!settings.menuTourSeen) { settings.menuTourSeen = true; saveSettings(); syncTourBtn(); } },
       buttons: [['Done', 'ghost', 'done'], ['Tour the table', '', 'table']],
@@ -132,7 +139,7 @@ function menuSteps() {
 
 export async function menuTour() {
   const how = await runTour(menuSteps(), { scroller: $('#menu') });
-  if (how === 'table') tableTour(modeName(settings.mode));
+  if (how === 'table') tableTour(tourMode);
 }
 
 // ---------------------------------------------------------------- the table tour
@@ -168,7 +175,7 @@ function tableSteps(mode) {
       target: () => [$('#center')],
       title: 'The middle of the table',
       text: am
-        ? '<p>The middle shows what’s happening now, like which round of the Charleston we are currently in.</p><p>Each player’s score sits along the edge, next to their seat, and the dealer is marked with a red tag.</p>'
+        ? '<p>The middle shows what’s happening now, like which hand of the game this is and how many tiles are left in the wall. During the Charleston, it shows which way the tiles are being passed.</p><p>Each player’s score sits along the edge, next to their seat, and the dealer is marked with a red tag.</p>'
         : `<p>The middle shows the current round and how many tiles are left in the wall. Each player’s seat wind and score sit along the edge, next to their seat${cn ? '' : ', and the dealer’s wind is highlighted'}.</p>`,
     },
     {
@@ -200,7 +207,7 @@ function tableSteps(mode) {
       when: () => am,
       target: () => [$('#waits'), $('#actions')],
       title: 'Your next move',
-      text: '<p>Above your tiles is the hand on your card that you’re closest to, and how many tiles away from it you are. You can turn this preview off in Settings, under "Show waits".</p><p>The buttons for your next move appear here too. Right now you can press <b>Suggest</b> to have three tiles picked for you, then <b>Pass</b>.</p>',
+      text: '<p>Above your tiles is the hand on your card that you’re closest to, and how many tiles away from it you are. You can turn this preview off in Settings, under "Show waits".</p><p>The buttons for your next move appear here too, like calling a discard or declaring Mah Jongg. During the Charleston, you can press <b>Suggest</b> to have the tiles to pass picked for you, then <b>Pass</b>.</p>',
     },
     {
       when: () => am,
@@ -356,6 +363,7 @@ function runTour(all, { ready = null, scroller = null } = {}) {
       card.appendChild(head);
       card.appendChild(el('h2', '', s.title));
       card.appendChild(el('div', 'tour-text', typeof s.text === 'function' ? s.text() : s.text));
+      if (s.extra) card.appendChild(s.extra());
       const dots = el('div', 'tour-dots');
       if (!waiting) for (let n = 0; n < steps.length; n++) dots.appendChild(el('i', n === i ? 'on' : n < i ? 'done' : ''));
       card.appendChild(dots);

@@ -156,7 +156,8 @@ function logEvent(type, d, g) {
 
 // demo (optional): a game type for a practice table (the table tour, js/ui/tour.js). It's a
 // friendly game that costs nothing, is never saved and leaves no history; you deal first, so
-// the table waits on you from the start.
+// the table waits on you from the start. In American it skips the Charleston, so the table is
+// already in play, as the tour's example discards suggest.
 export async function startGame(save, { demo = null } = {}) {
   const opp = save ? save.opponents : myOpps().slice();
   const personas = opp.map(personaById);
@@ -188,7 +189,7 @@ export async function startGame(save, { demo = null } = {}) {
   const resume = save ? save.state : null;
   if (american) {
     const agents = [AM.human, ...personas.map(AM.botAgent)];
-    setGame(new AmericanGame({ agents, length, seed, hooks: { event: onEvent }, resume, cardId: settings.amCard, startScores }));
+    setGame(new AmericanGame({ agents, length, seed, hooks: { event: onEvent }, resume, cardId: settings.amCard, startScores, noCharleston: !!demo }));
   } else if (chinese) {
     const agents = [human, ...personas.map((p) => botAgent(p, true))];
     setGame(new ChineseGame({ agents, length, seed, hooks: { event: onEvent }, resume, startScores }));

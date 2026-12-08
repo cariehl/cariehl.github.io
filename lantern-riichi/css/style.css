@@ -1227,3 +1227,6 @@ div.tour-opt:hover { border-color: var(--line); }
 /* American has no seat winds that matter: the dealer gets a small tag beside their score */
 .seatinfo .dealer-tag { font: 700 2.2cqw/1 system-ui, sans-serif; color: #fff; background: var(--accent-2); border-radius: 0.8cqw; padding: 0.5cqw 0.9cqw; letter-spacing: 0.02em; }
 .tour-text b.tour-fm { color: #5fd3c6; font-weight: 750; }
+.tour-card .tour-modes { margin: 2px 0 4px; }
+.tour-modes button { white-space: nowrap; font-size: 13.5px; gap: 5px; }
+.tour-modes .flag { height: 13px; }
