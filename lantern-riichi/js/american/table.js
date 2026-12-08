@@ -13,8 +13,6 @@ import { loadHistory } from '../history.js';
 
 const DIR_NAME = { 1: 'right', 2: 'across', 3: 'left' };
 const SET_NAME = { 3: 'Pung', 4: 'Kong', 5: 'Quint', 6: 'Sextet' };
-const WIND_LETTER = ['E', 'S', 'W', 'N'];
-const WIND_WORD = ['East', 'South', 'West', 'North'];
 const STAGE_NAME = { first: 'First Charleston', second: 'Second Charleston', courtesy: 'Courtesy pass' };
 const exps = (p) => p.exposures.map((e) => ({ t: e.t, n: e.n }));
 
@@ -203,12 +201,13 @@ export function createAmericanTable(d) {
       morph($('.melds', layer), (melds) => { for (const e of p.exposures.slice().reverse()) melds.appendChild(exposureEl(e)); });
       const w = g.seatWind(s);
       const info = $('.seatinfo', layer);
-      morphHTML(info, `<span class="wind am${w === 0 ? ' dealer' : ''}">${WIND_LETTER[w]}</span><b>${signed(shown(g)[s])}</b>`);
+      // seat winds don't matter in American mahjong, so only the dealer (East) is marked
+      morphHTML(info, `${w === 0 ? '<span class="dealer-tag">Dealer</span>' : ''}<b>${signed(shown(g)[s])}</b>`);
       info.classList.toggle('turn', ts === s);
       const plate = $(`.plate[data-rel="${s}"]`);
       if (plate) {
         const st = seats[s];
-        morphHTML(plate, `<span class="av" style="--c:${st.color}">${st.emoji}</span><span class="who"><b>${String(st.tag || st.name).replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`)}</b><small>${WIND_WORD[w]}${w === 0 ? ' · dealer' : ''}${p.exposures.length ? ` · ${p.exposures.length} exposed` : ''}</small>${s ? `<small>${st.style}</small>` : ''}</span><span class="dir">${['you', 'right', 'across', 'left'][s]}</span>`);
+        morphHTML(plate, `<span class="av" style="--c:${st.color}">${st.emoji}</span><span class="who"><b>${String(st.tag || st.name).replace(/[&<>"]/g, (ch) => `&#${ch.charCodeAt(0)};`)}</b><small>${[w === 0 ? 'Dealer' : '', p.exposures.length ? `${p.exposures.length} exposed` : ''].filter(Boolean).join(' · ') || '&nbsp;'}</small>${s ? `<small>${st.style}</small>` : ''}</span><span class="dir">${['you', 'right', 'across', 'left'][s]}</span>`);
         plate.classList.toggle('turn', ts === s);
       }
     }
@@ -533,7 +532,7 @@ export function createAmericanTable(d) {
       discards: (s) => g.h.players[s].discards,
       seatLine: (s) => {
         const p = g.h.players[s], w = g.seatWind(s);
-        return `${WIND_WORD[w]}${w === 0 ? ' · dealer' : ''} · ${signed(shown(g)[s])}${p.exposures.length ? ` · ${p.exposures.length} exposed` : ''}`;
+        return `${w === 0 ? 'Dealer · ' : ''}${signed(shown(g)[s])}${p.exposures.length ? ` · ${p.exposures.length} exposed` : ''}`;
       },
     };
   }

@@ -191,7 +191,9 @@ export function createReplayView(d) {
       const active = m && (m.seat === s || (m.type === 'pass'));
       p.classList.toggle('on', !!m && m.seat === s);
       p.classList.toggle('riichi', st.riichi[s]);
-      $('.rp-wind', p).textContent = WIND[w];
+      // American has no seat winds that matter: only the dealer is marked
+      $('.rp-wind', p).textContent = a ? (w === 0 ? 'Dealer' : '') : WIND[w];
+      $('.rp-wind', p).hidden = a && w !== 0;
       $('.rp-wind', p).classList.toggle('dealer', w === 0);
       $('.rp-score', p).textContent = a ? signed(st.scores[s]) : fmt(st.scores[s]);
       // hand: sorted, with the tile just drawn set apart on the right

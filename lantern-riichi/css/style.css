@@ -182,7 +182,7 @@ h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; letter-sp
   .menu-card h1 { font-size: 32px; }
   .menu-card h2 { margin: 11px 0 6px; }
 }
-.menu-links { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 10px; }
+.menu-links { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; margin-top: 10px; }
 .menu-links .btn.gear { width: 46px; padding: 0; font-size: 22px; line-height: 1; }
 /* American: the card you play with, under Game Type */
 .card-cur { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); box-shadow: inset 0 0 0 1px var(--line); }
@@ -1181,11 +1181,10 @@ body.chinese .bar-dora { visibility: hidden; }
 .stk-in, .stk-pt, .stk-rate, .stk-out { white-space: nowrap; }
 
 /* ---------------------------------------------------------------- guided tours (js/ui/tour.js) */
-/* the menu's ? button, top right of the menu; it glows softly until the menu tour has been seen */
-.menu-card { position: relative; }
-.tour-btn { position: absolute; top: 0; right: 0; z-index: 1; width: 40px; height: 40px; border-radius: 50%; color: var(--muted); background: #1b2c27; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--line); font: 600 19px/1 system-ui, sans-serif; }
-.tour-btn.fresh { color: var(--accent); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1.5px var(--accent); animation: tour-glow 2.6s ease-in-out infinite; }
-@keyframes tour-glow { 50% { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1.5px var(--accent), 0 0 16px rgba(232, 163, 61, 0.55); } }
+/* the menu's ? button, beside ⚙ at the bottom of the menu; it glows softly until the menu tour has been seen */
+.menu-links .btn.tour-btn { font: 650 20px/1 system-ui, sans-serif; }
+.menu-links .btn.tour-btn.fresh { color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); animation: tour-glow 2.6s ease-in-out infinite; }
+@keyframes tour-glow { 50% { box-shadow: inset 0 0 0 1.5px var(--accent), 0 0 16px rgba(232, 163, 61, 0.55); } }
 /* the tour: a dimmed screen with a lit window over one part of it, and a caption beside that */
 .tour { position: fixed; inset: 0; z-index: 30; animation: tour-in 0.25s ease-out; }
 .tour.out { opacity: 0; transition: opacity 0.2s; pointer-events: none; }
@@ -1225,3 +1224,6 @@ div.tour-opt { gap: 10px; }
 div.tour-opt:hover { border-color: var(--line); }
 .tour-modes { grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .tour-modes button { flex-direction: row; justify-content: center; gap: 7px; padding: 8px 4px; font-weight: 600; color: var(--ink); }
+/* American has no seat winds that matter: the dealer gets a small tag beside their score */
+.seatinfo .dealer-tag { font: 700 2.2cqw/1 system-ui, sans-serif; color: #fff; background: var(--accent-2); border-radius: 0.8cqw; padding: 0.5cqw 0.9cqw; letter-spacing: 0.02em; }
+.tour-text b.tour-fm { color: #5fd3c6; font-weight: 750; }

@@ -3,18 +3,22 @@
 // play.js: free, never saved, no history) and walks through the table. Each step lights up one
 // part of the screen and shows a short caption under or over it, and ✕ or Escape leaves the tour
 // at any point. The first time you reach the menu tour's last step, settings.menuTourSeen is
-// saved; from then on the ? button asks which tour you want.
+// saved; from then on the ? button asks which tour you want. On the very first launch the menu
+// tour starts by itself once the welcome sheet (your name and icon) is closed (js/ui.js).
 //
 // The table's own ? button is separate: it opens Game Rules & Info (js/help.js).
 
 import { $, el } from './dom.js';
 import { applyLooks } from './looks.js';
+import { render } from './table.js';
 import { renderMenu } from './menu.js';
 import { leaveTable, startGame } from './play.js';
 import { openSheet, sheetHead } from './sheets.js';
 import { discardStyle, game, holdBots, modeName, saveSettings, settings, ui } from './state.js';
 
-const MODE_NAME = { riichi: 'Riichi', american: 'American', chinese: 'Chinese' };
+// focus mode is the game's own feature, so the tours always show its name in its own colour
+const FM = '<b class="tour-fm">focus mode</b>';
+const MODE_NAME = { riichi: 'Riichi', american: 'American', chinese: 'Hong Kong' };
 
 // ---------------------------------------------------------------- the ? button
 
@@ -77,7 +81,7 @@ function menuSteps() {
     {
       target: withHead('#modeSeg'),
       title: 'Game type',
-      text: `<p>Choose which kind of mahjong to play: Riichi from Japan, American, or Chinese with Hong Kong rules.</p><p>The ${INFO} button next to the heading opens Game Rules &amp; Info, where you can read how each one is played.</p>`,
+      text: `<p>Choose which kind of mahjong to play: Riichi from Japan, American, or Hong Kong.</p><p>The ${INFO} button next to the heading opens Game Rules &amp; Info, where you can read how each one is played.</p>`,
     },
     {
       when: () => am,
@@ -121,7 +125,7 @@ function menuSteps() {
   ];
 }
 
-async function menuTour() {
+export async function menuTour() {
   const how = await runTour(menuSteps(), { scroller: $('#menu') });
   if (how === 'table') tableTour(modeName(settings.mode));
 }
@@ -143,7 +147,7 @@ function tableBtnLines(mode) {
   const shown = (id) => { const b = $(`#${id}`); return b && !b.hidden; };
   if (shown('hintBtn')) lines.push([SVG('hintBtn'), mode === 'american' ? 'Shows how useful each of your tiles is. Low numbers are the safest to let go.' : 'Shows which tiles are best to discard.']);
   if (shown('sortBtn')) lines.push([SVG('sortBtn'), settings.dragSort === false ? 'Sorts your hand.' : 'Sorts your hand. You can also drag a tile to put it where you like.']);
-  if (shown('focusBtn')) lines.push(['◎', 'Turns on focus mode, which swaps the table for a big view of your hand and helpful numbers about it.']);
+  if (shown('focusBtn')) lines.push(['◎', `Turns on ${FM}, which swaps the table for a big view of your hand and helpful numbers about it.`]);
   return lines.map(([ico, t]) => `<div class="tour-row"><span class="tour-ico">${ico}</span><p>${t}</p></div>`);
 }
 
@@ -159,7 +163,7 @@ function tableSteps(mode) {
       target: () => [$('#center')],
       title: 'The middle of the table',
       text: am
-        ? '<p>The middle shows what’s happening now, like which way the Charleston passes tiles. Each player’s wind and score sit along the edge, next to their seat.</p>'
+        ? '<p>The middle shows what’s happening now, like which way the Charleston passes tiles. Each player’s score sits along the edge, next to their seat, and the dealer is marked with a red tag. The deal moves to the right after every hand.</p>'
         : `<p>The middle shows the round and how many tiles are left in the wall. Each player’s seat wind and score sit along the edge, next to their seat${cn ? '' : ', and the dealer’s wind is highlighted'}.</p>`,
     },
     {
@@ -172,7 +176,7 @@ function tableSteps(mode) {
     {
       target: () => [$('#table')],
       title: 'Discards',
-      text: `<p>Every tile a player throws away lands on the table in front of them. Yours go on the side nearest you.</p><p>${am ? 'Anyone can call a discard to finish a group' : cn ? 'You can call a discard to finish a set' : 'You can call some discards to finish a set'}, and the buttons for that appear when it’s possible.</p>`,
+      text: `<p>Every tile a player throws away lands on the table in front of them. Yours go on the side nearest you.</p><p>${am ? 'Anyone can call a discard to finish a group' : cn ? 'You can call a discard to finish a set' : 'You can call some discards to finish a set'}. The ${am ? 'group' : 'set'} then goes face up at the edge of the table, next to the player who called it.</p><p>The tiles here are only examples for the tour.</p>`,
     },
     {
       when: () => riichi,
@@ -191,7 +195,7 @@ function tableSteps(mode) {
       when: () => am,
       target: () => [$('#waits'), $('#actions')],
       title: 'Your next move',
-      text: '<p>Above your tiles is the hand on your card that you’re closest to, and how many tiles away from it you are.</p><p>The buttons for your next move appear here too. Right now you can press <b>Suggest</b> to have three tiles picked for you, then <b>Pass</b>.</p>',
+      text: '<p>Above your tiles is the hand on your card that you’re closest to, and how many tiles away from it you are. You can turn this preview off in Settings, under Show waits.</p><p>The buttons for your next move appear here too. Right now you can press <b>Suggest</b> to have three tiles picked for you, then <b>Pass</b>.</p>',
     },
     {
       when: () => am,
@@ -242,7 +246,7 @@ async function tableTour(mode) {
   const g = game;
   let release = null;
   await runTour(tableSteps(mode), {
-    ready: tableReady().then(() => { if (game === g) release = holdBots(); }),
+    ready: tableReady().then(() => { if (game === g) { release = holdBots(); seedTable(g); } }),
   });
   document.body.classList.remove('show-opps');
   settings.focus = focus;
@@ -250,6 +254,34 @@ async function tableTour(mode) {
   if (game === g) leaveTable();
   applyLooks();
   renderMenu();
+}
+
+// So the tour has something to light up, the practice table gets a few example discards for
+// everyone and one called set for each opponent, taken from the wall so no tile shows twice.
+// They exist only in this practice hand, which is thrown away when the tour ends; a real game
+// draws its own table from the start.
+function seedTable(g) {
+  const H = g.h, am = g.mode === 'american';
+  const take = (n, ok = () => true) => {
+    const out = [];
+    for (let i = H.wall.length - 1; i >= 0 && out.length < n; i--) if (H.wall[i] < 136 && ok(H.wall[i])) out.push(...H.wall.splice(i, 1));
+    return out;
+  };
+  for (let s = 0; s < 4; s++) {
+    const p = H.players[s];
+    p.discards.push(...take(s ? 6 : 5).map((id) => ({ id })));
+    if (!s) continue;
+    // a pung of the first tile type the wall still holds three of
+    const byType = {};
+    for (const id of H.wall) if (id < 136) (byType[id >> 2] ||= []).push(id);
+    const t = +Object.keys(byType).find((k) => byType[k].length >= 3);
+    const tiles = take(3, (id) => id >> 2 === t);
+    if (tiles.length < 3) continue;
+    const called = tiles[2];
+    if (am) p.exposures.push({ t, n: 3, tiles, called, from: (s + 3) % 4 });
+    else p.melds.push({ kind: 'pon', tiles, called, rel: 3, from: (s + 3) % 4 });
+  }
+  render();
 }
 
 // ---------------------------------------------------------------- the tour itself

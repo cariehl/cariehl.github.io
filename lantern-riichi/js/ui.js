@@ -33,7 +33,7 @@ import { applyLooks } from './ui/looks.js';
 import { renderMenu } from './ui/menu.js';
 import { playMenuIntro } from './ui/menu-intro.js';
 import { profileSheet } from './ui/wallet-sheets.js';
-import './ui/tour.js';
+import { menuTour } from './ui/tour.js';
 
 // ---------------------------------------------------------------- help (js/help.js)
 
@@ -56,5 +56,6 @@ renderMenu();
 show('menu');
 // the menu's entrance plays only on this first load, once it is drawn (js/ui/menu-intro.js)
 playMenuIntro($('#menu'));
-// first launch (or the first since names arrived): ask who's playing
-if (!settings.playerName) profileSheet();
+// first launch (or the first since names arrived): ask who's playing, then show them around the
+// menu, unless they've seen that tour before
+if (!settings.playerName) profileSheet().then(() => { if (!settings.menuTourSeen) setTimeout(menuTour, 450); });
