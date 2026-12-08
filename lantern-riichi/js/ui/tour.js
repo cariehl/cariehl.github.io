@@ -71,53 +71,58 @@ function menuSteps() {
   return [
     {
       title: 'Welcome to Lantern Mahjong',
-      text: '<p>This short tour shows you around the main menu, one part at a time.</p><p>Tap <b>Next</b> to move on. You can leave the tour at any time with the ✕ in the corner.</p>',
+      text: '<p>Late night? Mid-day? Lantern Mahjong is always open!</p><p>This short tour will show you around the main menu, one part at a time.</p><p>Tap <b>Next</b> to continue. You can skip the tour at any time with the ✕ in the corner.</p>',
+    },
+    {
+      target: () => [$('#walletAv')],
+      title: 'Your avatar',
+      text: '<p>This is you. Looking good!</p><p>You can change your name and icon at any time by tapping them.</p>',
     },
     {
       target: () => [$('#menu .wallet')],
-      title: 'You and your coins',
-      text: '<p>This is you. Tap your name or icon to change them.</p><p>Your coins pay for a seat at the table. If you run low, the <b>Bank</b> will lend you more. In <b>Customize</b> you can spend coins on new tiles, table felt and icons.</p>',
+      title: 'Your wallet',
+		text: '<p>We’ve given you a starter bankroll of 10,000 coins. You can spend your coins to "buy in" to our Low, Medium, and High stakes tables (and of course, you can always play friendly matches for free).</p><p>You can also spend your coins to purchase cosmetic upgrades in <b>Customize</b>. The <b>Bank</b> will offer you a loan if you run out of coins, but be careful; if you go bankrupt, you’ll have to forfeit all of your purchased cosmetics!</p>',
     },
     {
       target: withHead('#modeSeg'),
       title: 'Game type',
-      text: `<p>Choose which kind of mahjong to play: Riichi from Japan, American, or Hong Kong.</p><p>The ${INFO} button next to the heading opens Game Rules &amp; Info, where you can read how each one is played.</p>`,
+      text: `<p>We offer three different types of mahjong: Japanese Riichi, American (with a custom card), and Hong Kong style.</p><p>Press the ${INFO} button to read about each game's unique rules.</p>`,
     },
     {
       when: () => am,
       target: () => [$('#cardHead'), $('#cardCur')],
       title: 'Your card',
-      text: '<p>American mahjong is played from a card of winning hands. Tap <b>Change</b> to pick a different card, or to type in one of your own.</p>',
+      text: '<p>American mahjong is played from a card of winning hands. Tap <b>Change</b> to pick a different card, or create your own.</p>',
     },
     {
       target: withHead('#oppRow'),
       title: 'Opponents',
-      text: '<p>These are the three characters you play against. The seats are in turn order: the player on your right, the one across from you, and the one on your left.</p><p>Tap a seat to see everyone’s playing style and pick who sits there, or tap <b>🎲 Random</b> for a surprise.</p>',
+      text: '<p>These are your opponents. Don’t worry, they don’t bite - although they might take a bite out of your wallet, if you deal into them!</p><p>Tap a seat to see everyone’s playing style, and to select who is sitting there. Tap <b>🎲 Random</b> to shuffle all the seats.</p>',
     },
     {
       target: withHead('#lengthSeg'),
       title: 'Game length',
-      text: '<p>Choose how long a game lasts. A shorter game is a good place to start.</p><p><b>Endless</b> has no last hand. You bring coins to the table and can cash out after any hand.</p>',
+      text: '<p>You can choose how long your games last. Most games last 4 or 8 rounds, and points are tallied at the end.</p><p>In <b>Endless</b> mode, you choose how many coins you want to bring to the table. The game lasts until you decide to cash out (or lose all your coins!)</p>',
     },
     {
       target: () => [$('#stakeSeg').previousElementSibling, $('#stakeSeg'), $('#bringRow'), $('#shortNote')],
       title: 'Table stakes',
-      text: `<p>Every table except <b>Friendly</b> has a buy-in. The better you finish, the more coins you take home, but you can never lose more than you paid to sit down.</p><p>The ${INFO} button explains how your winnings are worked out.</p>`,
+      text: `<p>Every table except <b>Friendly</b> has a buy-in. When you play a table with a buy-in, your final placement determines how many coins you earn. You will gain or lose coins based on how well you do, but you can never lose more than your buy-in.</p><p>Tap the ${INFO} button for more details about table stakes.</p>`,
     },
     {
       target: () => [$('#menu .menu-btns')],
       title: 'Sit down',
-      text: '<p>When you’re ready, tap <b>Sit down</b> to start a game.</p><p>If you leave a game partway through, a <b>Continue</b> button appears here so you can pick it up again from the start of that hand.</p>',
+      text: '<p>When you’re ready to play, tap <b>Sit down</b> to start a game.</p><p>If you want to leave a game partway through, a <b>Continue</b> button will appear here so you can pick it up from the start of the most recent hand.</p><p>You can always start a different game at a new table, but this will end your in-progress game, and your buy-in will be forfeit.</p>',
     },
     {
       target: () => [$('#menu .menu-links')],
       title: 'History and settings',
-      text: '<p><b>Game History</b> keeps every game you finish, with a replay of each hand.</p><p>The ⚙ button opens Settings, where you can change how the tiles look, how fast the other players move, and more.</p>',
+      text: '<p>You can view your <b>Game History</b> here, with statistics and a replay of each hand.</p><p>Tap the ⚙ button to open the <b>Settings</b>, where you can change the appearance of the tiles, how fast your opponents play, and more.</p>',
     },
     {
       target: () => [$('#tourBtn')],
       title: 'That’s the main menu!',
-      text: '<p>Tap this <b>?</b> button whenever you want to see a tour again.</p><p>Next, you can take a tour of the game table while you play a practice hand.</p>',
+      text: '<p>Tap this <b>?</b> button if you ever want to see this tour again.</p><p>Next, you can take a tour of the game table while you play a practice hand.</p>',
       last: true,
       reached: () => { if (!settings.menuTourSeen) { settings.menuTourSeen = true; saveSettings(); syncTourBtn(); } },
       buttons: [['Done', 'ghost', 'done'], ['Tour the table', '', 'table']],
@@ -136,7 +141,7 @@ function tapText() {
   return {
     one: 'Tap a tile to discard it.',
     two: 'Tap a tile to lift it, then tap it again to discard it.',
-    button: 'Tap a tile to lift it, then press <b>Discard</b>.',
+    button: 'Tap a tile to lift it, then press <b>Discard</b> to discard it.',
   }[discardStyle()];
 }
 
@@ -156,46 +161,46 @@ function tableSteps(mode) {
   const ruleWord = am ? 'the hands' : cn ? 'the faan' : 'the yaku';
   return [
     {
-      title: `A practice ${MODE_NAME[mode]} table`,
-      text: '<p>This is a practice hand, so nothing is saved and it costs no coins. You’re the dealer, so the game is waiting for your first move.</p><p>Tap <b>Next</b> to look around the table, or ✕ to leave at any time.</p>',
+      title: `The mahjong table`,
+      text: `<p>This is the mahjong table. The current ${MODE_NAME[mode]} game is in progress; let's take a look around.</p><p>Tap <b>Next</b> to look around the table, or ✕ to leave at any time.</p>`,
     },
     {
       target: () => [$('#center')],
       title: 'The middle of the table',
       text: am
-        ? '<p>The middle shows what’s happening now, like which way the Charleston passes tiles. Each player’s score sits along the edge, next to their seat, and the dealer is marked with a red tag. The deal moves to the right after every hand.</p>'
-        : `<p>The middle shows the round and how many tiles are left in the wall. Each player’s seat wind and score sit along the edge, next to their seat${cn ? '' : ', and the dealer’s wind is highlighted'}.</p>`,
+        ? '<p>The middle shows what’s happening now, like which round of the Charleston we are currently in.</p><p>Each player’s score sits along the edge, next to their seat, and the dealer is marked with a red tag.</p>'
+        : `<p>The middle shows the current round and how many tiles are left in the wall. Each player’s seat wind and score sit along the edge, next to their seat${cn ? '' : ', and the dealer’s wind is highlighted'}.</p>`,
     },
     {
       target: () => [...document.querySelectorAll('#opps .plate:not(.me)')],
       enter: () => document.body.classList.add('show-opps'),
       leave: () => document.body.classList.remove('show-opps'),
       title: 'Your opponents',
-      text: '<p>Tap the middle of the table to see who sits where, with each player’s name, playing style and score. The cards close by themselves after a few seconds.</p>',
+      text: '<p>Tap the middle of the table to remember who you are playing against. Tap again to hide the reminders.</p>',
     },
     {
       target: () => [$('#table')],
-      title: 'Discards',
-      text: `<p>Every tile a player throws away lands on the table in front of them. Yours go on the side nearest you.</p><p>${am ? 'Anyone can call a discard to finish a group' : cn ? 'You can call a discard to finish a set' : 'You can call some discards to finish a set'}. The ${am ? 'group' : 'set'} then goes face up at the edge of the table, next to the player who called it.</p><p>The tiles here are only examples for the tour.</p>`,
+      title: 'Discards and Calls',
+      text: `<p>Whenever a player discards a card, it goes in the middle of the table in front of them.</p><p>Players may call discards with ${am ? '"pong", "kung", "quint", and "sextet"' : cn ? '"chow", "pung", and "kong"' : '"chi", "pon", and "kan"'} to finish certain ${am ? 'groups' : 'sets'}. The ${am ? 'group' : 'set'} then goes face up at the edge of the table, in front of the player who called it.</p>`,
     },
     {
       when: () => riichi,
       target: () => [$('#tableDora'), $('#bar .bar-dora')],
-      title: 'Dora',
-      text: '<p>This tile points to the dora. The dora is the next tile after it, so a 3 here makes the 4 the dora. Each dora in your winning hand makes it worth more.</p>',
+      title: 'Dead wall',
+      text: '<p>This is the dead wall. Each faceup tile is a dora indicator; a 3m here means 4m is dora this round. Each dora in your winning hand is worth 1 han, but dora (and red fives) do not count as yaku on their own.</p>',
     },
     {
       target: () => [$('#hand')],
       title: 'Your hand',
       text: am
-        ? `<p>These are your tiles. Before play starts comes the Charleston, where everyone passes three tiles to another player.</p><p>After that, each turn you draw a tile and then discard one. ${tapText()}</p>`
-        : `<p>These are your tiles. ${tapText()}</p><p>When you can ${cn ? 'call a tile or win' : 'call a tile, declare riichi or win'}, buttons for it appear just above your hand. Once you’re one tile away from winning, the tiles you’re waiting for show there too.</p>`,
+        ? `<p>These are your tiles. At the start of the game, you will pass them around to other players during the Charleston. After that, you draw one tile per turn and discard one (unless you get a Mah Jongg!).</p><p>${tapText()} (can be changed in Settings)</p>`
+        : `<p>These are your tiles. ${tapText()} (can be changed in Settings)</p><p>When you can ${cn ? 'call a tile or win' : 'call a tile, declare riichi or win'}, buttons for it appear just above your hand.</p><p>If you’re one tile away from winning, the tiles you’re waiting for will also show above your hand (can be changed in Settings).</p>`,
     },
     {
       when: () => am,
       target: () => [$('#waits'), $('#actions')],
       title: 'Your next move',
-      text: '<p>Above your tiles is the hand on your card that you’re closest to, and how many tiles away from it you are. You can turn this preview off in Settings, under Show waits.</p><p>The buttons for your next move appear here too. Right now you can press <b>Suggest</b> to have three tiles picked for you, then <b>Pass</b>.</p>',
+      text: '<p>Above your tiles is the hand on your card that you’re closest to, and how many tiles away from it you are. You can turn this preview off in Settings, under "Show waits".</p><p>The buttons for your next move appear here too. Right now you can press <b>Suggest</b> to have three tiles picked for you, then <b>Pass</b>.</p>',
     },
     {
       when: () => am,
@@ -218,7 +223,7 @@ function tableSteps(mode) {
     },
     {
       title: 'You’re ready to play!',
-      text: '<p>That’s the whole table. This practice hand ends here, and nothing from it was saved.</p><p>To see a tour again, tap the <b>?</b> on the main menu.</p>',
+      text: '<p>That’s the whole table. Ready to play? To start a practice game, go back to the main menu and start a Friendly match.</p><p>To see this tour again, tap the <b>?</b> on the main menu.</p>',
       last: true,
       buttons: [['Back to the menu', '', 'done']],
     },

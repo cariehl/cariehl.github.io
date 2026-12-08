@@ -51,7 +51,7 @@ export function settingToggles(card, only = null) {
     riichi: 'Shows which tiles would finish your hand once it’s ready, marks the discards that keep it ready, and warns you when you’re in furiten.',
     american: 'Shows the hand on your card that you’re closest to, above your tiles.',
     chinese: 'Shows which tiles would finish your hand once it’s ready, marks the discards that keep it ready, and crosses out waits that can’t reach 3 faan.',
-    both: 'In riichi and Hong Kong, this shows which tiles would finish your hand once it’s ready and marks the discards that keep it ready. It also warns you about furiten in riichi, and about waits short of 3 faan in Hong Kong. In American, it shows the hand on your card that you’re closest to, above your tiles.',
+    both: 'In riichi and Hong Kong, this shows which tiles would finish your hand once it’s ready and marks the discards that keep it ready. It also warns you about furiten in riichi, and about waits short of 3 faan in Hong Kong.<br/>In American, it shows the hand on your card that you’re closest to, above your tiles.',
   };
   section('General', 'These apply to every game type.');
   tog('showWaits', 'Show waits', WAITS[only || 'both']);
@@ -67,9 +67,9 @@ export function settingToggles(card, only = null) {
   // focus mode and discard hints aren't built for Hong Kong games yet, so its pause menu leaves them out
   if (only === 'chinese') return;
   // the ◎ button is the only way in and out of focus mode, so hiding it also turns focus mode off
-  tog('focusBtn', 'Show focus mode button', 'Shows the ◎ button at the table, which turns focus mode on and off. Focus mode swaps the table for a big hand and a panel of numbers.', (on) => { if (!on) settings.focus = false; });
-  tog('dragSort', 'Drag to sort', 'Lets you drag a tile to a new place in your hand. Sorting turns off until you press Sort again. Turn this off if you’d rather never move a tile by accident.');
-  tog('sortBtn', 'Show sort button', 'Shows the Sort button at the table. Sorting stays as you last left it.');
+  tog('focusBtn', 'Show focus mode button', 'Show the ◎ <b>Focus mode</b> button at the table. <b>Focus mode</b> lets you focus on your hand and see which tiles are best for you.', (on) => { if (!on) settings.focus = false; });
+  tog('sortBtn', 'Show sort button', 'Show the Sort button at the table. Sorting stays as you last left it.');
+  tog('dragSort', 'Drag to sort', 'Lets you drag tiles to rearrange them in your hand. When off, the hand automatically sorts itself.');
   const HINT_NUMS = {
     riichi: ['In riichi, the number on each tile is how many ready hands you can still reach if you discard it, or how many tiles would help when none are in reach. The best discards are green.',
       'An ↑ means that discard sets you back a step. Once someone is close to winning, dangerous tiles get a striped edge.'],
@@ -84,7 +84,7 @@ export function settingToggles(card, only = null) {
 
   if (!only || only === 'riichi') {
     section('Riichi');
-    tog('redTint', 'Red five shading', 'Tints red fives red so they’re easy to spot.');
+    tog('redTint', 'Red five shading', '"Red Five" tiles get a red tint.');
     tog('doraTint', 'Dora shading', 'Tints dora tiles gold. A red five that’s also dora gets gold and red stripes.');
     tog('riichiAutoDiscard', 'Auto-discard in riichi', 'After you declare riichi, each tile you draw is discarded for you, as quickly as the bots take their turns. Turn this off to discard each one yourself.');
     sel('focusLayout', 'Focus layout', (v) => ({
