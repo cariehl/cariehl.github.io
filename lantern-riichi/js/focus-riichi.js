@@ -453,6 +453,14 @@ export function createRiichiLayouts(d) {
     if (nc) tags.push(`<span class="rx-tag dim" title="How many tiles you could call pon or chi on to build toward this hand.">${nc} callable</span>`);
     return tags.join('');
   }
+  // The target hand's badge for its best wait. When every wait needs riichi, it carries the same
+  // "requires riichi" line as the wait cards below it.
+  function headValue(tg, best) {
+    const scoring = tg.waits.filter((w) => w.pts);
+    const badge = scoreBadge({ ...best, yakuHan: targetYaku(tg, best) });
+    const allRq = tg.closed && scoring.length && scoring.every((w) => w.needsRiichi);
+    return `<span class="rx-hf${allRq ? ' rq' : ''}">${badge}${allRq ? '<small class="rx-rq">requires riichi</small>' : ''}</span>`;
+  }
   // Every yaku the target scores, with its han on the best wait, as [name, han, onlySomeWaits].
   function targetYaku(tg, best) {
     const scoring = tg.waits.filter((w) => w.pts);
@@ -486,7 +494,7 @@ export function createRiichiLayouts(d) {
       return card;
     }
     const best = tg.waits.reduce((x, w) => (w.pts > x.pts ? w : x), tg.waits[0]);
-    const head = cardHead('Target hand', i, list.length, T.loading, best.pts ? scoreBadge({ ...best, yakuHan: targetYaku(tg, best) }, { cls: 'rx-hf' }) : '<span class="rx-hf neg">No yaku</span>');
+    const head = cardHead('Target hand', i, list.length, T.loading, best.pts ? headValue(tg, best) : '<span class="rx-hf neg">No yaku</span>');
     afterCut(head.querySelector('h4'), cut, 'after');
     const pinBtn = el('button', 'rx-pin' + (pin ? ' on' : ''), pin ? '★ Pinned' : '☆ Pin');
     pinBtn.onclick = () => { view.pin = pin ? null : tg.key; d.render(); };
