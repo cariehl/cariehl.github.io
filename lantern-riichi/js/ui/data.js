@@ -1,6 +1,7 @@
-// Your data (js/backup.js): whether the browser keeps your saves, and backup export and import.
+// Your data (js/backup.js): whether the browser keeps your saves, backup export and import,
+// and deleting everything.
 
-import { backupFileName, isPersisted, loadMeta, makeBackup, readBackup, requestPersist, restoreBackup, saveMeta, summarize } from '../backup.js';
+import { backupFileName, deleteEverything, isPersisted, loadMeta, makeBackup, readBackup, requestPersist, restoreBackup, saveMeta, summarize } from '../backup.js';
 import { btn, coins, el, esc } from './dom.js';
 import { ask } from './sheets.js';
 
@@ -59,7 +60,39 @@ async function importBackup(file, status) {
   location.reload();
 }
 
-// The Your data section: whether the browser keeps your saves, the last backup, Export and Import.
+// What deleting would lose, in words, for the second confirmation.
+function lossText() {
+  const s = summarize(makeBackup().data);
+  const parts = [];
+  if (s.coins !== null) parts.push(`your ${coins(s.coins)} coins`);
+  if (s.games) parts.push(`the history of your ${s.games} game${s.games === 1 ? '' : 's'}`);
+  if (s.cards) parts.push(`the ${s.cards} card${s.cards === 1 ? '' : 's'} you typed in`);
+  if (s.inProgress) parts.push('the game you are in the middle of');
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
+  return list ? `You will lose ${esc(list)} for good.` : 'You will lose your coins and game history for good.';
+}
+
+// Delete everything the game keeps in this browser after two confirmations, then reload so
+// the game starts as if for the first time.
+async function deleteData() {
+  const first = await ask({
+    title: 'Delete all your data?',
+    body: 'This deletes everything Lantern Mahjong has saved in this browser, including your settings, your name and look, your coins and anything you bought, your game history, any cards you typed in and any game in progress. The welcome tour will start again as if you were new here. If you might want any of it back, export a backup first.',
+    ok: 'Continue', danger: true,
+  });
+  if (!first) return;
+  const second = await ask({
+    title: 'Are you sure?',
+    body: `${lossText()} This can’t be undone unless you have a backup. The page will reload once everything is deleted.`,
+    ok: 'Delete everything', cancel: 'Keep my data', danger: true,
+  });
+  if (!second) return;
+  await deleteEverything();
+  location.reload();
+}
+
+// The Your data section: whether the browser keeps your saves, the last backup, Export,
+// Import and Delete my data.
 export function dataControls(card) {
   const h = el('h3', 'set-head', 'Your data');
   h.appendChild(el('small', '', 'Back up your games, coins, cards and settings.'));
@@ -87,4 +120,8 @@ export function dataControls(card) {
   card.appendChild(file);
   card.appendChild(btns);
   card.appendChild(status);
+  // on its own row under the backups, so it is not pressed by mistake for one of them
+  const del = el('div', 'sheet-btns data-del-row');
+  del.appendChild(btn('Delete my data', 'danger data-delete', () => { status.innerHTML = ''; deleteData(); }));
+  card.appendChild(del);
 }

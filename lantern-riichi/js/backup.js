@@ -106,3 +106,47 @@ export async function isPersisted(nav = globalThis.navigator) {
   if (!s || !s.persisted) return false;
   try { return await s.persisted(); } catch { return false; }
 }
+
+// Every key this game owns starts with this. The live site shares its origin with other pages
+// on cariehl.github.io, so deleting goes by prefix rather than clearing the whole origin.
+export const PREFIX = 'lantern-riichi.';
+
+// Remove every key the game owns from a Storage (localStorage or sessionStorage), including
+// ones a future version adds. Returns the keys removed.
+export function wipeStore(store) {
+  if (!store) return [];
+  const mine = [];
+  try {
+    for (let i = 0; i < store.length; i++) { const k = store.key(i); if (k && k.startsWith(PREFIX)) mine.push(k); }
+    for (const k of mine) store.removeItem(k);
+  } catch { /* storage unavailable */ }
+  return mine;
+}
+
+// Delete everything this game keeps in the browser: saved data in localStorage and
+// sessionStorage, the offline copy of the game in Cache Storage, any IndexedDB databases and
+// the service worker that serves this page. The caller reloads afterwards, which fetches a
+// fresh copy of the game. Storage goes last so nothing writes it back while the rest finishes.
+export async function deleteEverything(g = globalThis) {
+  const quiet = (p) => Promise.resolve().then(p).catch(() => {});
+  await quiet(async () => {
+    const sw = g.navigator && g.navigator.serviceWorker;
+    if (!sw || !sw.getRegistrations) return;
+    const here = g.location ? g.location.href : '';
+    // only the workers that serve this page, not other pages on the same site
+    for (const r of await sw.getRegistrations()) if (!here || here.startsWith(r.scope)) await quiet(() => r.unregister());
+  });
+  await quiet(async () => {
+    if (!g.caches) return;
+    for (const k of await g.caches.keys()) await quiet(() => g.caches.delete(k));
+  });
+  await quiet(async () => {
+    if (!g.indexedDB || !g.indexedDB.databases) return;
+    for (const d of await g.indexedDB.databases()) if (d.name) g.indexedDB.deleteDatabase(d.name);
+  });
+  let local = null, session = null;
+  try { local = g.localStorage; } catch { /* blocked */ }
+  try { session = g.sessionStorage; } catch { /* blocked */ }
+  wipeStore(local);
+  wipeStore(session);
+}
