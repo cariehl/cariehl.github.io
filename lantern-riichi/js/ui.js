@@ -30,6 +30,7 @@ import { typeTile } from './ui/tile-els.js';
 import { openSheet, sheetHead } from './ui/sheets.js';
 import { applyLooks } from './ui/looks.js';
 import { renderMenu } from './ui/menu.js';
+import { playMenuIntro } from './ui/menu-intro.js';
 import { profileSheet } from './ui/wallet-sheets.js';
 
 // ---------------------------------------------------------------- help (js/help.js)
@@ -51,7 +52,7 @@ $('#rulesBtn').onclick = () => HELP.open('rules', settings.mode);
 applyLooks();
 renderMenu();
 show('menu');
-// the menu's entrance animation plays only on this first load; the lanterns fade in last, at 1.2s
-setTimeout(() => $('#menu').classList.add('settled'), 1400);
+// the menu's entrance plays only on this first load, once it is drawn (js/ui/menu-intro.js)
+playMenuIntro($('#menu'));
 // first launch (or the first since names arrived): ask who's playing
 if (!settings.playerName) profileSheet();
