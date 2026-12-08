@@ -32,8 +32,3 @@ export function cnTileName(t) {
   if (isBonusType(t)) return `${bonusSet(t) ? 'S' : 'F'}${bonusSeat(t) + 1}`;
   return tileName(t);
 }
-
-// Bonus tiles first, then by type.
-export function cnSort(ids) {
-  return ids.slice().sort((a, b) => a - b);
-}

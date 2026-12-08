@@ -256,7 +256,7 @@ export function createHelp(d) {
     <p>${tapText()} During the Charleston, pick the tiles to pass and press <b>Pass</b>. When you can call a tile, swap for a joker or call Mahjong, buttons for it appear above your hand. Press <b>Skip</b> to let a tile go by.</p>
     <p>With Show waits on, the hand on the card you’re closest to shows above your tiles, with how many tiles away you are.</p>
     <h3>Discard hints</h3>
-    <p>With discard hints on, each of your tiles shows its strength, a number from 0 to 99 for how much the hands on your card want it. Hands you’re close to count the most. Your most useful tile is 99, and a 0 means no hand on your card can use it, so low numbers are the safest to let go.</p>
+    <p>With discard hints on, each of your tiles shows its strength, a number from 0 to 99 for how much the hands on your card want it. Hands you’re close to count the most. Your most useful tile is 99, and a 0 means no hand on your card can use it, so low numbers are the safest to let go. When it’s your turn to discard or pass, the weakest tiles you can give up are green.</p>
     <p>You can choose when the hints show in Settings, under Show discard hint. Set it to Focus mode and they show whenever focus mode is on, or set it to Always to keep them on at the table too.</p>
     <h3>Focus mode</h3>
     <p>Focus mode swaps the table for a large view of your hand and a list of every hand on the card that’s still possible, closest first, with how many tiles away you are. Tap a hand to pin it to the top.</p>

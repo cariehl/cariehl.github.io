@@ -4,7 +4,6 @@
 
 export const WIND_NAMES = ['East', 'South', 'West', 'North'];
 export const WIND_KANJI = ['東', '南', '西', '北'];
-export const RED_IDS = [16, 52, 88];
 
 export const typeOf = (id) => id >> 2;
 export const isRed = (id) => id === 16 || id === 52 || id === 88;
@@ -15,7 +14,6 @@ export const isWind = (t) => t >= 27 && t <= 30;
 export const isDragon = (t) => t >= 31;
 export const isTerminal = (t) => t < 27 && (t % 9 === 0 || t % 9 === 8);
 export const isYaochu = (t) => t >= 27 || t % 9 === 0 || t % 9 === 8;
-export const isSimple = (t) => !isYaochu(t);
 export const YAOCHU = [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33];
 
 export function doraOf(indicator) {
@@ -39,10 +37,6 @@ const HONOR_LONG = ['East wind', 'South wind', 'West wind', 'North wind', 'White
 const SUIT_LONG = ['Characters', 'Circles', 'Bamboo'];
 export function tileLongName(t) {
   return t < 27 ? `${numOf(t)} ${SUIT_LONG[suitOf(t)]}` : HONOR_LONG[t - 27];
-}
-
-export function sortIds(ids) {
-  return ids.slice().sort((a, b) => a - b);
 }
 
 // Notation for tests: "123m406p77z" (0 = red five, z: 1-7 = E S W N Wh G R).

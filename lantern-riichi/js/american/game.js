@@ -13,7 +13,7 @@
 import { amType, amCounts, isJoker, JOKER, TILE_COUNT } from './tiles.js';
 import { compileCard, bestWin, exposuresFit } from './hands.js';
 import { cardById } from './card.js';
-import { mulberry32 } from '../game.js';
+import { mulberry32, rankSeats } from '../game.js';
 
 export const AM_RULES = {
   hands: { east: 4, south: 8 }, // short game: everyone deals once; long game: twice
@@ -304,7 +304,7 @@ export class AmericanGame {
   }
 
   ranking() {
-    return [0, 1, 2, 3].sort((a, b) => this.scores[b] - this.scores[a] || ((a - this.firstDealer + 4) % 4) - ((b - this.firstDealer + 4) % 4));
+    return rankSeats(this.scores, this.firstDealer);
   }
 
   async finishHand(record) {

@@ -83,7 +83,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; letter-spacing: 0.02em; }
 .menu-card h1 { text-align: center; font-size: 38px; line-height: 1.1; margin: 4px 0 0; }
-.lede { text-align: center; color: var(--muted); margin: 0 auto 18px; max-width: 460px; }
 .menu-card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 14px 0 7px; text-align: center; }
 /* a centred heading with an action on the right: empty | title | action */
 .menu-card h2.h-act { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
@@ -93,8 +92,6 @@ h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; letter-sp
 .info-btn { position: relative; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--accent); background: transparent; color: var(--accent); font: italic 700 12px/1 Georgia, serif; text-transform: none; letter-spacing: 0; padding: 0; display: inline-grid; place-items: center; cursor: pointer; flex: none; }
 .info-btn::before { content: ''; position: absolute; inset: -12px; } /* a finger-sized tap area */
 .info-btn:hover { background: rgba(232, 163, 61, 0.15); }
-.info-body p { margin: 0 0 10px; font-size: 14px; line-height: 1.45; }
-.info-body .shop-h { margin: 14px 0 6px; }
 .menu-card .wallet { margin-top: 14px; }
 .link-btn { background: none; border: 0; padding: 0 2px; color: var(--accent); font: 650 13px/1 system-ui, sans-serif; text-transform: none; letter-spacing: 0; }
 .link-btn:hover { text-decoration: underline; }
@@ -195,7 +192,6 @@ h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; letter-sp
 .sheet-card .data-last { margin: 4px 0 0; font-size: 13px; }
 .data-status { margin-top: 8px; font-size: 13.5px; }
 .menu-links .btn { padding: 9px 4px; font-size: 14px; }
-.row-btns { display: flex; gap: 10px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
 
 /* ---------------------------------------------------------------- tiles */
 .tiles { display: flex; align-items: flex-end; }
@@ -627,8 +623,10 @@ body.focus.american #dock.acting #waits { bottom: auto; }
 #hand .tile.spare::after { content: ''; position: absolute; left: 50%; bottom: calc(var(--hw) * -0.2); width: 60%; height: 3px; border-radius: 3px; background: var(--bad); transform: translateX(-50%); }
 #hand .tile.spare { filter: saturate(0.6) brightness(0.88); }
 /* American tile strength hint: a number in the bottom-right corner */
-#hand .tile .str { position: absolute; right: -5%; bottom: 3%; z-index: 2; min-width: 1.3em; padding: 0.08em 0.12em; border-radius: 0.35em; font: 800 max(9px, calc(var(--w) * 0.28))/1 system-ui, sans-serif; text-align: center; color: #fff; background: rgba(20, 70, 52, 0.9); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5); font-variant-numeric: tabular-nums; pointer-events: none; }
-#hand .tile .str.zero { background: rgba(150, 40, 32, 0.9); }
+/* American discard hint: each tile's strength sits above it, like the riichi numbers (.rx-kp) */
+#hand .tile .str { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -2px); z-index: 2; font: 700 max(11px, calc(var(--w) * 0.24))/1.25 system-ui, sans-serif; font-variant-numeric: tabular-nums; padding: 0 4px; border-radius: 5px; color: var(--ink); pointer-events: none; white-space: nowrap; }
+#hand .tile .str.zero { color: var(--bad); }
+#hand .tile .str.best { background: var(--good); color: #10251a; }
 
 #focus { grid-area: focus; min-height: 0; display: flex; flex-direction: column; }
 .fx-head { display: flex; align-items: center; gap: 10px; padding: 4px 8px; border-bottom: 1px solid var(--line); min-height: 44px; }
@@ -795,7 +793,6 @@ body.focus .fx-btns #focusBtn { color: var(--accent); background: #3a3220; box-s
 .lx-tbl tr.blocked td { opacity: 0.45; }
 .lx-away { text-align: right; font-weight: 700; }
 .lx-away.near, .lx-away.win { color: var(--good); } .lx-away.mid { color: var(--accent); } .lx-away.no { color: var(--bad); }
-.warn { color: var(--accent); }
 .lx-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px; margin-bottom: 6px; }
 .lx-stat { background: rgba(255, 255, 255, 0.045); border-radius: 8px; padding: 4px 8px; min-width: 0; }
 .lx-stat small { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -904,8 +901,8 @@ body.focus .fx-btns #focusBtn { color: var(--accent); background: #3a3220; box-s
 .rx-kp.back { color: var(--bad); }
 #hand .tile .rx-dgs { position: absolute; left: 12%; right: 12%; bottom: calc(var(--w) * -0.16); height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); overflow: hidden; pointer-events: none; }
 #hand .tile .rx-dgs i { display: block; height: 100%; }
-body.focus #hand:has(.rx-kp) { padding-top: calc(var(--hw) * 0.42); }
-@media (max-aspect-ratio: 1/1) { body.focus #hand:has(.rx-kp) { row-gap: calc(var(--hw) * 0.42); } }
+body.focus #hand:has(.rx-kp), body.focus #hand:has(.str) { padding-top: calc(var(--hw) * 0.42); }
+@media (max-aspect-ratio: 1/1) { body.focus #hand:has(.rx-kp), body.focus #hand:has(.str) { row-gap: calc(var(--hw) * 0.42); } }
 /* landscape: side by side */
 @media (min-aspect-ratio: 1/1) {
   .fx-body.fxl-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr); grid-template-rows: auto minmax(0, 1fr); }
@@ -1038,7 +1035,7 @@ body:not(.focus):not(.american):not(.chinese) #tableDora { position: fixed; left
 #center:hover { background: rgba(0, 0, 0, 0.4); }
 #center small#centerCount { font-size: 2.3cqw; }
 body.show-opps #center { box-shadow: inset 0 0 0 1px var(--accent); }
-.fab, #cardFab { position: fixed; z-index: 7; width: 52px; height: 52px; border-radius: 50%; font-size: 24px; color: var(--muted); background: #1b2c27; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--line); }
+#cardFab { position: fixed; z-index: 7; width: 52px; height: 52px; border-radius: 50%; font-size: 24px; color: var(--muted); background: #1b2c27; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--line); }
 #cardFab { display: none; width: auto; height: 40px; padding: 0 14px; border-radius: 99px; font: 650 14px system-ui, sans-serif; color: var(--ink); }
 body.american:not(.focus) #cardFab { display: block; }
 @media (max-aspect-ratio: 1/1) {
@@ -1117,7 +1114,7 @@ body.hud .lx-cut { font-size: 10px; }
 .rx-tag.dim { background: transparent; color: var(--muted); font-weight: 500; padding: 1px 2px; }
 .rx-tags .rx-furi { font-size: 10.5px; padding: 1px 6px; }
 /* Discard hints at the table: room above the tiles for the numbers */
-#hand:has(.rx-kp) { padding-top: calc(var(--hw) * 0.42); }
+#hand:has(.rx-kp), #hand:has(.str) { padding-top: calc(var(--hw) * 0.42); }
 
 /* wait shapes (3m6m) and the raised tile the panels follow */
 .rx-wg { display: inline-flex; gap: 1px; align-items: center; vertical-align: middle; }

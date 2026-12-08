@@ -15,7 +15,6 @@ export const TILE_COUNT = 152;
 
 export const SUIT_NAMES = ['Craks', 'Dots', 'Bams'];
 export const SUIT_DRAGON = [33, 31, 32]; // Craks: Red, Dots: Soap, Bams: Green
-export const WIND_LETTERS = 'ESWN';
 
 export const amType = (id) => (id < 136 ? id >> 2 : id < 144 ? FLOWER : JOKER);
 export const isJoker = (id) => id >= 144;

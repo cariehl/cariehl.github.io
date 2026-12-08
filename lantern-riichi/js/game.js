@@ -24,6 +24,13 @@ export const RULES = {
   oka: 20, // (30000 - 25000) * 4 / 1000, to first place
 };
 
+// Seats from first place to last. Equal scores go to whoever sits first from the first dealer.
+// Shared by all three game types.
+export function rankSeats(scores, firstDealer) {
+  const fromDealer = (s) => (s - firstDealer + 4) % 4;
+  return [0, 1, 2, 3].sort((a, b) => scores[b] - scores[a] || fromDealer(a) - fromDealer(b));
+}
+
 export function mulberry32(seed) {
   let a = seed >>> 0;
   const f = () => {
@@ -378,7 +385,6 @@ export class Game {
 
   // Ask the other three what they do with a tile. Returns { rons: [...], call }.
   async reactions(from, tile, flags) {
-    const H = this.h;
     const asks = [];
     for (let k = 1; k < 4; k++) {
       const o = (from + k) % 4;
@@ -602,8 +608,7 @@ export class Game {
   }
 
   ranking() {
-    const order = [0, 1, 2, 3].sort((a, b) => this.scores[b] - this.scores[a] || ((a - this.firstDealer + 4) % 4) - ((b - this.firstDealer + 4) % 4));
-    return order;
+    return rankSeats(this.scores, this.firstDealer);
   }
 
   async finishHand(record, dealerContinues, nonDealerWon) {

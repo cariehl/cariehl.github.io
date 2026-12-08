@@ -88,7 +88,3 @@ export function waitsOf(c, melds = 0) {
   }
   return out;
 }
-
-export function isComplete(c, melds = 0) {
-  return shanten(c, melds) === -1;
-}

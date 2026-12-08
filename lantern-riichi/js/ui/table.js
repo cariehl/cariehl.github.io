@@ -130,7 +130,7 @@ function renderHand() {
   }
   ({ ids, drawn } = arrangeHand(ids, drawn, settings, ui));
   const allowed = t ? new Set(ui.riichiMode ? t.opts.riichi : t.opts.discards) : null;
-  const ready = t && settings.showWaits && !p.riichi ? (game.mode === 'chinese' ? cnReadyDiscards(p) : readyDiscards(p)) : null;
+  const ready = t && settings.showWaits && !p.riichi ? readyDiscards(p) : null;
   if (ui.hover !== null && (!t || !allowed.has(ui.hover))) ui.hover = null;
   const add = (id, gap) => {
     const dim = t && !allowed.has(id);
@@ -147,20 +147,25 @@ function renderHand() {
   commit(hand);
 }
 
-// Tile types in a 14-tile hand whose discard leaves the hand ready (tenpai),
-// mapped to true when that ready hand could never win for lack of a yaku.
+// Tile types in a 14-tile hand whose discard leaves the hand ready (tenpai), mapped to true when
+// that ready hand could never win: for lack of a yaku in riichi, or short of the minimum faan in
+// Hong Kong.
 function readyDiscards(p) {
   const out = new Map();
   if (p.hand.length % 3 !== 2) return out;
+  const cn = game.mode === 'chinese';
   const c = counts(p.hand);
   for (let t = 0; t < 34; t++) {
     if (!c[t]) continue;
     c[t]--;
-    if (shanten(c, p.melds.length) === 0) {
+    if ((cn ? cnShanten : shanten)(c, p.melds.length) === 0) {
       const rest = p.hand.slice();
       rest.splice(rest.findIndex((id) => typeOf(id) === t), 1);
-      const y = waitYaku(rest, p);
-      out.set(t, !y.closed && !y.riichi && y.waits.every((w) => !y.any.has(w)));
+      if (cn) out.set(t, !cnWaitFaan(rest, p).any.size);
+      else {
+        const y = waitYaku(rest, p);
+        out.set(t, !y.closed && !y.riichi && y.waits.every((w) => !y.any.has(w)));
+      }
     }
     c[t]++;
   }
@@ -198,24 +203,6 @@ function cnWaitFaan(hand, p) {
     if (r2 && r2.faan >= CN_RULES.minFaan) any.add(w);
   }
   return { waits, ron, any };
-}
-
-// The Hong Kong version of readyDiscards: true when that ready hand can't reach the minimum faan.
-function cnReadyDiscards(p) {
-  const out = new Map();
-  if (p.hand.length % 3 !== 2) return out;
-  const c = counts(p.hand);
-  for (let t = 0; t < 34; t++) {
-    if (!c[t]) continue;
-    c[t]--;
-    if (cnShanten(c, p.melds.length) === 0) {
-      const rest = p.hand.slice();
-      rest.splice(rest.findIndex((id) => typeOf(id) === t), 1);
-      out.set(t, !cnWaitFaan(rest, p).any.size);
-    }
-    c[t]++;
-  }
-  return out;
 }
 
 function onTileTap(id) {
@@ -350,13 +337,7 @@ function fillWaits(box) {
   if (!waits.length) return;
   const rem = visibleRemaining(0, hand);
   const y = waitYaku(hand, p);
-  box.appendChild(el('span', '', label));
-  for (const w of waits) {
-    const it = el('span', 'w' + (y.any.has(w) ? '' : ' noyaku'));
-    it.appendChild(typeTile(w));
-    it.appendChild(el('span', 'n', `×${rem[w]}`));
-    box.appendChild(it);
-  }
+  addWaitTiles(box, label, waits, y.any, rem);
   const furiten = p.discards.some((d) => waits.includes(typeOf(d.id))) || (!preview && (p.furitenTemp || p.furitenRiichi));
   if (furiten) box.appendChild(el('span', 'furiten', 'You’re in furiten, so you can’t win on a discard.'));
   const noRon = waits.filter((w) => !y.ron.has(w)).length;
@@ -378,19 +359,25 @@ function cnFillWaits(box, hand, label, p) {
   if (!y.waits.length) return;
   const rem = visibleRemaining(0, hand);
   const min = CN_RULES.minFaan;
-  box.appendChild(el('span', '', label));
-  for (const w of y.waits) {
-    const it = el('span', 'w' + (y.any.has(w) ? '' : ' noyaku'));
-    it.appendChild(typeTile(w));
-    it.appendChild(el('span', 'n', `×${rem[w]}`));
-    box.appendChild(it);
-  }
+  addWaitTiles(box, label, y.waits, y.any, rem);
   const short = y.waits.filter((w) => !y.any.has(w)).length;
   const selfOnly = y.waits.filter((w) => y.any.has(w) && (y.ron.get(w) || 0) < min).length;
   if (short === y.waits.length) box.appendChild(el('span', 'furiten', `This hand can’t reach ${min} faan, so it can’t win yet.`));
   else if (short) box.appendChild(el('span', 'furiten', `The crossed-out waits can’t reach ${min} faan.`));
   if (selfOnly) box.appendChild(el('span', 'furiten', selfOnly === y.waits.length - short ? `You need the extra faan for drawing the tile yourself, so you can’t win on a discard.` : `Some waits only reach ${min} faan if you draw the tile yourself.`));
   box.hidden = false;
+}
+
+// The start of the waits strip: its label, then each wait with how many are left, crossed out
+// when it can't win (`winnable` holds the ones that can).
+function addWaitTiles(box, label, waits, winnable, rem) {
+  box.appendChild(el('span', '', label));
+  for (const w of waits) {
+    const it = el('span', 'w' + (winnable.has(w) ? '' : ' noyaku'));
+    it.appendChild(typeTile(w));
+    it.appendChild(el('span', 'n', `×${rem[w]}`));
+    box.appendChild(it);
+  }
 }
 
 export function visibleRemaining(seat, hand) {

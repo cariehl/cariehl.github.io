@@ -178,6 +178,19 @@ export function targetsKept(targets, c0, d) {
   return targets.filter((tg) => tg.c[d] < c0[d]);
 }
 
+// For a group of ready hands (waitGroups, waitSets): count how many of them each needed tile leads
+// to (g.lead), and keep the best pon/chi a call on that tile could make (g.calls).
+function countLeads(g, tg) {
+  for (const t of new Set(tg.needs)) {
+    g.lead.set(t, (g.lead.get(t) || 0) + 1);
+    const cl = tg.calls && tg.calls[t];
+    if (cl) { const o = g.calls.get(t) || {}; for (const k of ['pon', 'chi']) if (k in cl) o[k] = Math.max(o[k] ?? 0, cl[k]); g.calls.set(t, o); }
+  }
+}
+
+// The group's needed tiles, the ones most of its hands need first.
+const leadList = (g, rem) => [...g.lead.keys()].map((t) => ({ t, left: rem[t], n: g.lead.get(t), ...(g.calls.get(t) || {}) })).sort((a, b) => b.n - a.n || b.left - a.left || a.t - b.t);
+
 // Every winning tile some target waits on, with the tiles that lead to a hand waiting on it.
 export function waitGroups(targets, rem, by = 'likely') {
   const map = new Map();
@@ -188,14 +201,10 @@ export function waitGroups(targets, rem, by = 'likely') {
     if (tg.furiten) g.furitenHands++;
     if (w.pts > g.best.pts) g.best = w;
     if (w.pts < g.worst.pts) g.worst = w;
-    for (const t of new Set(tg.needs)) {
-      g.lead.set(t, (g.lead.get(t) || 0) + 1);
-      const cl = tg.calls && tg.calls[t];
-      if (cl) { const o = g.calls.get(t) || {}; for (const k of ['pon', 'chi']) if (k in cl) o[k] = Math.max(o[k] ?? 0, cl[k]); g.calls.set(t, o); }
-    }
+    countLeads(g, tg);
   }
   const out = [...map.values()].map((g) => {
-    const lead = [...g.lead.keys()].map((t) => ({ t, left: rem[t], n: g.lead.get(t), ...(g.calls.get(t) || {}) })).sort((a, b) => b.n - a.n || b.left - a.left || a.t - b.t);
+    const lead = leadList(g, rem);
     const leadN = lead.reduce((a, x) => a + x.left, 0);
     return { t: g.t, left: g.left, hands: g.hands, furiten: g.furitenHands === g.hands ? 'all' : g.furitenHands ? 'some' : null, furitenHands: g.furitenHands, discarded: g.discarded, best: g.best, worst: g.worst, lead, leadN, likely: (leadN || 1) * g.left };
   });
@@ -225,14 +234,10 @@ export function waitSets(targets, rem, by = 'likely') {
       if (w.pts < g.worst.pts) g.worst = w;
     }
     for (const t of tg.cuts) g.cuts.add(t);
-    for (const t of new Set(tg.needs)) {
-      g.lead.set(t, (g.lead.get(t) || 0) + 1);
-      const cl = tg.calls && tg.calls[t];
-      if (cl) { const o = g.calls.get(t) || {}; for (const k of ['pon', 'chi']) if (k in cl) o[k] = Math.max(o[k] ?? 0, cl[k]); g.calls.set(t, o); }
-    }
+    countLeads(g, tg);
   }
   const out = [...map.values()].map((g) => {
-    const lead = [...g.lead.keys()].map((t) => ({ t, left: rem[t], n: g.lead.get(t), ...(g.calls.get(t) || {}) })).sort((a, b) => b.n - a.n || b.left - a.left || a.t - b.t);
+    const lead = leadList(g, rem);
     return {
       key: g.key, ts: g.ts, waits: g.ts.map((t) => ({ t, left: g.left.get(t) })), left: [...g.left.values()].reduce((a, n) => a + n, 0),
       hands: g.hands, furiten: g.furitenHands === g.hands ? 'all' : g.furitenHands ? 'some' : null, furitenHands: g.furitenHands, discarded: g.discarded,

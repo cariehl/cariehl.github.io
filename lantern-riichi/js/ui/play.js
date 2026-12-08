@@ -20,7 +20,7 @@ import { renderMenu } from './menu.js';
 import { addCashOut, deltasEl, endSheet, handSheet } from './results.js';
 import { settingToggles } from './settings-sheet.js';
 import { openSheet, sheetHead } from './sheets.js';
-import { PER_POINT, SAVE_KEY, botDelay, discardStyle, game, holdBots, isAm, modeName, myAvatar, myName, myOpps, pauseFor, saveSettings, saveWallet, seats, setGame, setSeats, settings, shownScores, ui, waitUnpaused, wallet, writeJSON } from './state.js';
+import { PER_POINT, SAVE_KEY, botDelay, discardStyle, game, holdBots, modeName, myAvatar, myName, myOpps, pauseFor, saveSettings, saveWallet, seats, setGame, setSeats, settings, shownScores, ui, waitUnpaused, wallet, writeJSON } from './state.js';
 import { render, updateMatches, visibleRemaining } from './table.js';
 import { flowersEl, meldEl, setCnTiles, tileEl, typeTile } from './tile-els.js';
 import { applyLooks } from './looks.js';

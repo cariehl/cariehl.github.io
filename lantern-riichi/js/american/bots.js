@@ -173,14 +173,7 @@ export function amBotPass(game, seat, count, persona) {
   const out = [];
   const hand = p.hand.slice();
   for (let i = 0; i < count; i++) {
-    let bestT = -1, bestS = -1;
-    for (let t = 0; t < NTYPES; t++) {
-      if (!c[t] || t === JOKER) continue;
-      c[t]--;
-      const s = score(ctx, c).s;
-      c[t]++;
-      if (s > bestS) { bestS = s; bestT = t; }
-    }
+    const { t: bestT } = bestToPass(ctx, c);
     if (bestT < 0) break;
     c[bestT]--;
     const id = hand.find((x) => amType(x) === bestT);
@@ -188,6 +181,20 @@ export function amBotPass(game, seat, count, persona) {
     out.push(id);
   }
   return out;
+}
+
+// The tile type that hurts the hand least to give away (never a joker), and the hand's score
+// without it. t is -1 when there is nothing to give.
+function bestToPass(ctx, c) {
+  let bestT = -1, bestS = -1;
+  for (let t = 0; t < NTYPES; t++) {
+    if (!c[t] || t === JOKER) continue;
+    c[t]--;
+    const s = score(ctx, c).s;
+    c[t]++;
+    if (s > bestS) { bestS = s; bestT = t; }
+  }
+  return { t: bestT, s: bestS };
 }
 
 // Keep passing in the second Charleston while the hand is still far from anything.
@@ -205,14 +212,7 @@ export function amBotCourtesy(game, seat, persona) {
   let s0 = score(ctx, c).s;
   let n = 0;
   for (; n < 3; n++) {
-    let bestT = -1, bestS = -1;
-    for (let t = 0; t < NTYPES; t++) {
-      if (!c[t] || t === JOKER) continue;
-      c[t]--;
-      const s = score(ctx, c).s;
-      c[t]++;
-      if (s > bestS) { bestS = s; bestT = t; }
-    }
+    const { t: bestT, s: bestS } = bestToPass(ctx, c);
     if (bestT < 0 || bestS < s0 * 0.8) break;
     c[bestT]--;
     s0 = bestS;

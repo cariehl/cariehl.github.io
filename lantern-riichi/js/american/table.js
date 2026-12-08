@@ -239,6 +239,9 @@ export function createAmericanTable(d) {
     const spare = spareTiles(p);
     // the discard hint in American is tile strength: one number per tile type, from the whole hand
     const strength = d.hintShown() && !ui.reveal ? strengthScores(game().cc, amCounts(p.hand), exps(p)) : null;
+    // while you're choosing tiles to give up (a discard or a Charleston pass), the weakest ones you
+    // may give are the best to let go, so they turn green like the best discards in riichi
+    const weakest = strength && allowed ? Math.min(...[...allowed].map((id) => strength[amType(id)])) : null;
     if (ui.hover !== null && (!allowed || !allowed.has(ui.hover))) ui.hover = null;
     const add = (id, gap) => {
       const dim = allowed && !allowed.has(id);
@@ -247,7 +250,10 @@ export function createAmericanTable(d) {
       let sp = false;
       if (spare && spare[amType(id)] > 0) { spare[amType(id)]--; sp = true; }
       const e = amTile(id, { cls: (dim ? 'dim' : '') + (gap ? ' gap' : '') + (sel ? ' sel' : '') + (hl ? ' hl' : '') + (sp ? ' spare' : '') });
-      if (strength) e.appendChild(el('b', 'str' + (strength[amType(id)] ? '' : ' zero'), String(strength[amType(id)])));
+      if (strength) {
+        const s = strength[amType(id)];
+        e.appendChild(el('b', 'str' + (!dim && s === weakest ? ' best' : s ? '' : ' zero'), String(s)));
+      }
       e.onclick = () => onTileTap(id);
       e.onpointerenter = (ev) => { if (ev.pointerType === 'mouse' && ui.turn) { ui.hover = id; d.updateMatches(); renderHint(); d.renderFocus(); } };
       e.onpointerleave = () => { if (ui.hover === id) { ui.hover = null; d.updateMatches(); renderHint(); d.renderFocus(); } };
@@ -297,7 +303,7 @@ export function createAmericanTable(d) {
   function fillActions(box) {
     const g = game();
     if (ui.pass) {
-      const { count, dir, stage, sel } = ui.pass;
+      const { count, dir, sel } = ui.pass;
       box.appendChild(el('span', 'note', `Pick ${count} · pass ${DIR_NAME[dir]}`));
       box.appendChild(btn('Suggest', 'pass', () => {
         ui.pass.sel = amBotPass(g, 0, count, d.helperPersona());

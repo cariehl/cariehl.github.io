@@ -38,8 +38,6 @@ function meldToSet(m) {
   return { kind: 'kan', t, open: m.kind !== 'ankan', concealed: m.kind === 'ankan' };
 }
 
-export const LIMITS = { 5: 'Mangan', 6: 'Haneman', 8: 'Baiman', 11: 'Sanbaiman' };
-
 export function basePoints(han, fu, yakuman) {
   if (yakuman) return { base: 8000 * yakuman, limit: yakuman > 1 ? `${['', '', 'Double', 'Triple', 'Quadruple', 'Quintuple', 'Sextuple'][yakuman] || yakuman + '×'} Yakuman` : 'Yakuman' };
   if (han >= 13) return { base: 8000, limit: 'Counted Yakuman' };
@@ -260,9 +258,4 @@ export function scoreWin(w) {
   for (const k of candidates) k.total = totalFor(k.base, dealer, w.tsumo);
   candidates.sort((a, b) => b.total - a.total || b.han - a.han || b.fu - a.fu);
   return candidates[0];
-}
-
-// Does this ready hand have a yaku for some winning tile? (for the hint display and bots)
-export function hasYakuFor(w) {
-  return !!scoreWin(w);
 }

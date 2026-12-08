@@ -76,7 +76,6 @@ export function setGame(g) { game = g; }
 export function setSeats(s) { seats = s; }
 
 export const isAm = () => settings.mode === 'american';
-export const isCn = () => settings.mode === 'chinese';
 // A game's mode: 'riichi' (older riichi games and saves have none), 'american' or 'chinese'.
 export const modeName = (m) => (m === 'american' || m === 'chinese' ? m : 'riichi');
 // the opponents for the chosen game type, and that type's cast
@@ -105,12 +104,10 @@ export const latinWinds = () => settings.tileStyle === 'labels' || settings.tile
 // the pause menu holds the bots until it closes
 let pauseGate = null;
 export const waitUnpaused = () => pauseGate?.promise;
-// hold the bots while a sheet (the card, the help) is open over the table; returns the release
+// hold the bots while a sheet (the card, the help) is open over the table; returns the release,
+// or null when something else already holds them
 export function pauseFor() {
-  if (pauseGate) return null;
-  let release;
-  pauseGate = { promise: new Promise((r) => { release = r; }) };
-  return () => { pauseGate = null; release(); };
+  return pauseGate ? null : holdBots();
 }
 // hold the bots unconditionally (the pause menu); returns the release
 export function holdBots() {

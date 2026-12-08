@@ -2,7 +2,7 @@
 // ukeire, a danger estimate for every tile against every threat) with its own
 // weights, so their habits show at the table.
 
-import { typeOf, counts, isRed, isYaochu, isHonor, isDragon, suitOf, numOf, doraOf } from './tiles.js';
+import { typeOf, counts, isRed, isYaochu, isHonor, suitOf, numOf, doraOf } from './tiles.js';
 import { shanten, waitsOf } from './shanten.js';
 import { scoreWin } from './score.js';
 
@@ -97,7 +97,6 @@ export const SECRET_PERSONA = {
 
 // Any persona, riichi, American or Hong Kong, by id; unknown ids fall back to the balanced player.
 export const personaById = (id) => PERSONAS.find((x) => x.id === id) || AM_PERSONAS.find((x) => x.id === id) || CN_PERSONAS.find((x) => x.id === id) || (id === SECRET_PERSONA.id ? SECRET_PERSONA : PERSONAS[5]);
-export const isAmPersona = (id) => AM_PERSONAS.some((x) => x.id === id);
 
 const YAKUHAI_DRAGONS = [31, 32, 33];
 

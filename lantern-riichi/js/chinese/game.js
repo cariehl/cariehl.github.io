@@ -17,7 +17,7 @@
 
 import { typeOf, counts, WIND_NAMES } from '../tiles.js';
 import { shantenRegular, shantenKokushi } from '../shanten.js';
-import { mulberry32, roundName } from '../game.js';
+import { mulberry32, rankSeats, roundName } from '../game.js';
 import { TILE_IDS, isBonus } from './tiles.js';
 import { scoreHand, payment, MIN_FAAN, MAX_FAAN, BASE } from './score.js';
 
@@ -398,7 +398,7 @@ export class ChineseGame {
   }
 
   ranking() {
-    return [0, 1, 2, 3].sort((a, b) => this.scores[b] - this.scores[a] || ((a - this.firstDealer + 4) % 4) - ((b - this.firstDealer + 4) % 4));
+    return rankSeats(this.scores, this.firstDealer);
   }
 
   async finishHand(record, dealerContinues) {
