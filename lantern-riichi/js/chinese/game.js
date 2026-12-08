@@ -17,7 +17,7 @@
 
 import { typeOf, counts, WIND_NAMES } from '../tiles.js';
 import { shantenRegular, shantenKokushi } from '../shanten.js';
-import { mulberry32, rankSeats, roundName } from '../game.js';
+import { RoundGame, meldRecord, chowShapes, roundName } from '../table-game.js';
 import { TILE_IDS, isBonus } from './tiles.js';
 import { scoreHand, payment, MIN_FAAN, MAX_FAAN, BASE } from './score.js';
 
@@ -45,68 +45,28 @@ export function cnWaits(c, melds = 0) {
   return out;
 }
 
-const meldRecord = (m) => ({ kind: m.kind, tiles: m.tiles.slice(), called: m.called, added: m.added, rel: m.rel });
-
-export class ChineseGame {
-  // length 'east' | 'south' | 'endless'. Endless: hands go on until seat 0's score is 0 or
-  // less, or the player cashes out (set cashOut; the game ends after the current hand).
-  constructor({ agents, length = 'east', seed = Date.now(), hooks = {}, resume = null, startScores = null }) {
+export class ChineseGame extends RoundGame {
+  // length 'east' | 'south' | 'endless' (see TableGame). Everyone starts on 0, or on startScores.
+  constructor({ length = 'east', ...rest }) {
+    super({ ...rest, length }, { startPoints: 0, pointsPer: CN_RULES.pointsPer });
     this.mode = 'chinese';
-    this.agents = agents;
-    this.hooks = hooks;
-    this.length = length = resume ? resume.length : length;
-    this.endless = length === 'endless';
-    this.lastRound = this.endless ? Infinity : length === 'east' ? 3 : 7;
-    this.cashOut = false;
-    if (resume) {
-      Object.assign(this, structuredClone(resume));
-      this.rng = mulberry32(resume.rngState);
-    } else {
-      this.rng = mulberry32(seed);
-      this.seed = seed;
-      this.scores = startScores ? startScores.slice() : [0, 0, 0, 0];
-      this.startScores = this.scores.slice();
-      this.round = 0;
-      this.firstDealer = Math.floor(this.rng() * 4);
-      this.dealer = this.firstDealer;
-      this.repeat = 0; // how many hands in a row this dealer has kept the deal
-      this.log = [];
-      this.handNo = 0;
-    }
+    if (!rest.resume) this.repeat = 0; // how many hands in a row this dealer has kept the deal
     // the riichi table reads these; Hong Kong has no sticks or honba
     this.honba = 0;
     this.sticks = 0;
-    this.over = false;
-    this.h = null;
   }
 
-  snapshot() {
-    const { seed, scores, startScores, round, firstDealer, dealer, repeat, log, handNo, length } = this;
-    return structuredClone({ mode: 'chinese', seed, scores, startScores, round, firstDealer, dealer, repeat, log, handNo, length, rngState: this.rng.state() });
+  saved() {
+    return { mode: 'chinese', ...super.saved(), repeat: this.repeat };
   }
 
-  async emit(type, data = {}) {
-    if (this.hooks.event) await this.hooks.event(type, data, this);
-  }
-
-  seatWind(seat) { return (seat - this.dealer + 4) % 4; }
-  get roundWind() { return Math.floor(this.round / 4) % 4; }
   handName() { return roundName(this.round); }
-
-  async run() {
-    while (!this.over) await this.playHand();
-    return this.result;
-  }
 
   // ---------------------------------------------------------------- one hand
 
   async playHand() {
     this.handStartSnapshot = this.snapshot();
-    const tiles = TILE_IDS.slice();
-    for (let i = tiles.length - 1; i > 0; i--) {
-      const j = Math.floor(this.rng() * (i + 1));
-      [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
-    }
+    const tiles = this.shuffled(TILE_IDS);
     const H = (this.h = {
       wall: tiles,
       // riichi-shaped fields the table reads
@@ -121,7 +81,7 @@ export class ChineseGame {
       })),
       lastDraw: null,
     });
-    for (let r = 0; r < 13; r++) for (let k = 0; k < 4; k++) H.players[(this.dealer + k) % 4].hand.push(H.wall.shift());
+    this.deal(H);
     H.players[this.dealer].hand.push(H.wall.shift());
     for (const p of H.players) p.hand.sort((a, b) => a - b);
     await this.emit('handStart', { round: this.round, dealer: this.dealer, repeat: this.repeat });
@@ -236,28 +196,15 @@ export class ChineseGame {
       if (r && r.faan >= MIN_FAAN) { opts.canTsumo = true; opts.tsumoResult = r; }
       else if (r) opts.short = r; // a complete hand without enough faan
     }
-    if (!afterCall && H.wall.length > 0) {
-      for (let t = 0; t < 34; t++) if (c[t] === 4) opts.ankan.push(t);
-      for (const m of p.melds) if (m.kind === 'pon' && c[typeOf(m.tiles[0])]) opts.kakan.push(typeOf(m.tiles[0]));
-    }
+    if (!afterCall && H.wall.length > 0) this.addKongs(opts, c, p);
     return opts;
   }
 
-  validateTurn(act, opts) {
-    const fallback = { type: 'discard', tile: opts.discards.includes(opts.drawn) ? opts.drawn : opts.discards[opts.discards.length - 1] };
-    if (!act || typeof act !== 'object') return fallback;
-    if (act.type === 'tsumo') return opts.canTsumo ? act : fallback;
-    if (act.type === 'ankan') return opts.ankan.includes(act.t) ? act : fallback;
-    if (act.type === 'kakan') return opts.kakan.includes(act.t) ? act : fallback;
-    if (act.type === 'discard' && opts.discards.includes(act.tile)) return { type: 'discard', tile: act.tile };
-    return fallback;
-  }
-
   // What seat o may do with a discard (or, when robbing, an added kong's tile).
-  reactionOptions(o, tile, from, { robbing = false } = {}) {
+  reactionOptions(o, tile, from, { chankan: robbing = false } = {}) {
     const H = this.h, q = H.players[o];
     const t = typeOf(tile);
-    const opts = { ron: false, ronResult: null, short: null, pon: null, minkan: null, chi: [], completes: false };
+    const opts = { ron: false, ronResult: null, short: null, pon: null, minkan: null, chi: [], completes: false, chankan: robbing };
     const r = this.score(o, q.hand.concat(tile), tile, false, { lastTile: !H.wall.length && !robbing, robbing });
     if (r) {
       opts.completes = true;
@@ -269,11 +216,7 @@ export class ChineseGame {
     if (c[t] >= 2) opts.pon = ids(t, 2);
     if (c[t] >= 3) opts.minkan = ids(t, 3);
     if (o === (from + 1) % 4 && t < 27) {
-      const n = t % 9;
-      for (const [a, b] of [[-2, -1], [-1, 1], [1, 2]]) {
-        if (n + a < 0 || n + b > 8 || !c[t + a] || !c[t + b]) continue;
-        opts.chi.push([ids(t + a, 1)[0], ids(t + b, 1)[0]]);
-      }
+      for (const [a, b] of chowShapes(c, t)) opts.chi.push([ids(t + a, 1)[0], ids(t + b, 1)[0]]);
     }
     return opts;
   }
@@ -281,69 +224,24 @@ export class ChineseGame {
   // Ask the other three. A win beats a pung or kong, which beats a chow; when two players
   // want to win on the same tile, the one next in turn takes it.
   async reactions(from, tile, flags) {
-    const asks = [];
-    for (let k = 1; k < 4; k++) {
-      const o = (from + k) % 4;
-      const opts = this.reactionOptions(o, tile, from, flags);
-      opts.chankan = !!flags.robbing;
-      if (opts.ron || opts.pon || opts.minkan || opts.chi.length) asks.push({ seat: o, opts });
-    }
-    if (!asks.length) return { win: null, call: null };
-    const answers = await Promise.all(asks.map(({ seat, opts }) => Promise.resolve(this.agents[seat].decideReaction(this, seat, tile, from, opts))));
-    let win = null, call = null;
-    const rank = { minkan: 2, pon: 2, chi: 1 };
-    asks.forEach(({ seat, opts }, i) => {
-      const a = answers[i] || { type: 'pass' };
-      if (a.type === 'ron' && opts.ron) {
-        if (!win) win = { seat, from, tile, result: opts.ronResult, robbing: !!flags.robbing };
-        return;
-      }
-      let c2 = null;
-      if (a.type === 'pon' && opts.pon) c2 = { seat, type: 'pon', combo: opts.pon };
-      if (a.type === 'minkan' && opts.minkan) c2 = { seat, type: 'minkan', combo: opts.minkan };
-      if (a.type === 'chi' && opts.chi.length) {
-        const pick = opts.chi.find((cb) => a.combo && cb.map(typeOf).join() === a.combo.map(typeOf).join()) || opts.chi[0];
-        c2 = { seat, type: 'chi', combo: pick };
-      }
-      if (c2 && (!call || rank[c2.type] > rank[call.type])) call = { ...c2, from };
-    });
-    return win ? { win, call: null } : { win: null, call };
+    const { winners, call } = await this.askOthers(from, tile, flags);
+    if (!winners.length) return { win: null, call };
+    const { seat, opts } = winners[0];
+    return { win: { seat, from, tile, result: opts.ronResult, robbing: !!flags.chankan }, call: null };
   }
 
   async doCall(call, tile, rel) {
-    const H = this.h, q = H.players[call.seat], from = H.players[call.from];
-    for (const id of call.combo) q.hand.splice(q.hand.indexOf(id), 1);
-    from.discards[from.discards.length - 1].called = true;
-    const meld = { kind: call.type, tiles: [...call.combo, tile].sort((a, b) => a - b), called: tile, from: call.from, rel };
-    q.melds.push(meld);
-    H.uninterrupted = false;
-    if (call.type === 'minkan') H.kans++;
+    const meld = this.takeCall(call, tile, rel);
     await this.emit('call', { seat: call.seat, type: call.type, meld, from: call.from });
   }
 
   // Concealed kong, or a tile added to an exposed pung (which another player may rob to win).
   async doKan(seat, kind, t) {
-    const H = this.h, p = H.players[seat];
-    H.uninterrupted = false;
-    let meld, robTile = null;
-    if (kind === 'ankan') {
-      const ids = p.hand.filter((id) => typeOf(id) === t);
-      for (const id of ids) p.hand.splice(p.hand.indexOf(id), 1);
-      meld = { kind: 'ankan', tiles: ids, from: seat, rel: 0 };
-      p.melds.push(meld);
-    } else {
-      const id = p.hand.find((x) => typeOf(x) === t);
-      p.hand.splice(p.hand.indexOf(id), 1);
-      meld = p.melds.find((m) => m.kind === 'pon' && typeOf(m.tiles[0]) === t);
-      meld.kind = 'kakan';
-      meld.added = id;
-      meld.tiles = meld.tiles.concat(id).sort((a, b) => a - b);
-      robTile = id;
-    }
-    H.kans++;
+    const { meld, robTile: added } = this.takeKan(seat, kind, t);
+    const robTile = kind === 'kakan' ? added : null;
     await this.emit('kan', { seat, kind, meld });
     if (robTile !== null) {
-      const res = await this.reactions(seat, robTile, { robbing: true });
+      const res = await this.reactions(seat, robTile, { chankan: true });
       if (res.win) {
         // the robbed tile leaves the kong
         meld.kind = 'pon';
@@ -373,7 +271,7 @@ export class ChineseGame {
       seat, from, tile, faan: result.faan, limit: result.limit, items: result.items, points: deltas[seat], robbing,
       // the riichi result sheet and history read these names
       han: result.faan, yaku: result.items.map((x) => ({ name: x.name, han: x.faan })),
-      hand: (selfDrawn ? p.hand.filter((id) => id !== tile) : p.hand.slice()).sort((a, b) => a - b),
+      hand: this.concealedAtWin(seat, tile, selfDrawn),
       melds: p.melds.map(meldRecord), flowers: p.flowers.slice(),
     };
     const record = {
@@ -391,39 +289,24 @@ export class ChineseGame {
     });
     const record = {
       round: this.round, dealer: this.dealer, repeat: this.repeat, kind: 'draw', wins: [], tenpai: ready, deltas: [0, 0, 0, 0], scores: this.scores.slice(),
-      hands: ready.map((s) => ({ seat: s, hand: H.players[s].hand.slice(), melds: H.players[s].melds.map(meldRecord), flowers: H.players[s].flowers.slice(), waits: cnWaits(counts(H.players[s].hand), H.players[s].melds.length) })),
+      hands: ready.map((s) => ({ ...this.handRecord(s), flowers: H.players[s].flowers.slice(), waits: cnWaits(counts(H.players[s].hand), H.players[s].melds.length) })),
     };
     // the dealer keeps the deal after a wall game
     return this.finishHand(record, true);
   }
 
-  ranking() {
-    return rankSeats(this.scores, this.firstDealer);
-  }
-
-  async finishHand(record, dealerContinues) {
-    const P = this.h ? this.h.players : [];
-    record.open = [0, 1, 2, 3].filter((s) => P[s] && P[s].melds.some((m) => m.kind !== 'ankan'));
+  handNotes(record, P) {
     record.flowers = P.map((p) => p.flowers.slice());
-    this.log.push(record);
-    this.handNo++;
-    const dealer = dealerContinues ? this.dealer : (this.dealer + 1) % 4;
-    const round = dealerContinues ? this.round : this.round + 1;
-    const end = this.endless ? this.scores[0] <= 0 : round > this.lastRound;
-    record.last = end;
-    await this.emit('handEnd', record);
-    this.repeat = dealerContinues ? this.repeat + 1 : 0;
-    Object.assign(this, { dealer, round });
-    if (end || (this.endless && this.cashOut)) await this.endGame();
   }
 
-  async endGame() {
-    const order = this.ranking();
-    const start = this.startScores || [0, 0, 0, 0];
-    const final = [0, 1, 2, 3].map((s) => ({ seat: s, score: this.scores[s], place: order.indexOf(s) + 1, points: Math.round(((this.scores[s] - start[s]) / CN_RULES.pointsPer) * 10) / 10 }));
-    this.over = true;
-    this.result = { final, order, log: this.log, length: this.length, firstDealer: this.firstDealer, mode: 'chinese', ...(this.endless ? { endless: true, cashedOut: this.scores[0] > 0 } : {}) };
-    await this.emit('gameEnd', this.result);
+  // A game ends when its last round has been played.
+  gameEnds(record, dealerContinues) {
+    return this.nextDeal(dealerContinues).round > this.lastRound;
+  }
+
+  nextHand(dealerContinues) {
+    this.repeat = dealerContinues ? this.repeat + 1 : 0;
+    Object.assign(this, this.nextDeal(dealerContinues));
   }
 }
 

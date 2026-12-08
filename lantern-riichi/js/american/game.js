@@ -13,7 +13,7 @@
 import { amType, amCounts, isJoker, JOKER, TILE_COUNT } from './tiles.js';
 import { compileCard, bestWin, exposuresFit } from './hands.js';
 import { cardById } from './card.js';
-import { mulberry32, rankSeats } from '../game.js';
+import { TableGame } from '../table-game.js';
 
 export const AM_RULES = {
   hands: { east: 4, south: 8 }, // short game: everyone deals once; long game: twice
@@ -23,63 +23,30 @@ export const AM_RULES = {
 const DIRS = { 1: 'right', 2: 'across', 3: 'left' };
 const exposureRecord = (e) => ({ t: e.t, n: e.n, tiles: e.tiles.slice(), called: e.called, from: e.from });
 
-export class AmericanGame {
-  // length 'endless': hands go on until seat 0's score is 0 or less, or the player cashes out
-  // (set cashOut; the game ends after the current hand). Seats start on startScores.
-  constructor({ agents, length = 'south', seed = Date.now(), hooks = {}, resume = null, cardId, startScores = null }) {
+export class AmericanGame extends TableGame {
+  // length 'east' | 'south' | 'endless' (see TableGame). Seats start on 0, or on startScores.
+  constructor({ length = 'south', cardId, ...rest }) {
+    super({ ...rest, length }, { startPoints: 0, pointsPer: AM_RULES.pointsPer });
     this.mode = 'american';
-    this.agents = agents;
-    this.hooks = hooks;
-    this.length = length = resume ? resume.length : length;
-    this.endless = length === 'endless';
-    this.totalHands = this.endless ? Infinity : AM_RULES.hands[length] || 8;
-    this.cashOut = false;
-    if (resume) {
-      Object.assign(this, structuredClone(resume));
-      this.rng = mulberry32(resume.rngState);
-    } else {
-      this.rng = mulberry32(seed);
-      this.seed = seed;
-      this.cardId = cardById(cardId).id;
-      this.scores = startScores ? startScores.slice() : [0, 0, 0, 0];
-      this.startScores = this.scores.slice();
-      this.firstDealer = Math.floor(this.rng() * 4);
-      this.handNo = 0;
-      this.log = [];
-    }
+    this.totalHands = this.endless ? Infinity : AM_RULES.hands[this.length] || 8;
+    if (!rest.resume) this.cardId = cardById(cardId).id;
     this.card = cardById(this.cardId);
     this.cc = compileCard(this.card);
-    this.over = false;
-    this.h = null;
   }
 
-  snapshot() {
-    const { seed, cardId, scores, startScores, firstDealer, handNo, log, length } = this;
-    return structuredClone({ mode: 'american', seed, cardId, scores, startScores, firstDealer, handNo, log, length, rngState: this.rng.state() });
-  }
-
-  async emit(type, data = {}) {
-    if (this.hooks.event) await this.hooks.event(type, data, this);
+  saved() {
+    return { mode: 'american', cardId: this.cardId };
   }
 
   get dealer() { return (this.firstDealer + this.handNo) % 4; }
   seatWind(seat) { return (seat - this.dealer + 4) % 4; }
   handName() { return this.endless ? `Hand ${this.handNo + 1}` : `Hand ${this.handNo + 1} of ${this.totalHands}`; }
 
-  async run() {
-    while (!this.over) await this.playHand();
-    return this.result;
-  }
-
   // ---------------------------------------------------------------- one hand
 
   async playHand() {
     this.handStartSnapshot = this.snapshot();
-    const tiles = Array.from({ length: TILE_COUNT }, (_, i) => i);
-    for (let i = tiles.length - 1; i > 0; i--) {
-      const j = Math.floor(this.rng() * (i + 1));
-      [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
-    }
+    const tiles = this.shuffled(Array.from({ length: TILE_COUNT }, (_, i) => i));
     const H = (this.h = {
       wall: tiles,
       phase: 'charleston',
@@ -87,7 +54,7 @@ export class AmericanGame {
       lastDraw: null,
       charleston: null,
     });
-    for (let r = 0; r < 13; r++) for (let k = 0; k < 4; k++) H.players[(this.dealer + k) % 4].hand.push(H.wall.shift());
+    this.deal(H);
     H.players[this.dealer].hand.push(H.wall.shift());
     await this.emit('handStart', { handNo: this.handNo, dealer: this.dealer });
 
@@ -242,33 +209,25 @@ export class AmericanGame {
     return opts;
   }
 
+  canReact(opts) {
+    return !!(opts.mahjong || opts.calls.length);
+  }
+
   // Ask the other three. Mahjong beats an exposure; ties go to the next player in turn.
   async reactions(from, tile) {
-    const asks = [];
-    for (let k = 1; k < 4; k++) {
-      const o = (from + k) % 4;
-      const opts = this.reactionOptions(o, tile);
-      if (opts.mahjong || opts.calls.length) asks.push({ seat: o, opts });
-    }
-    if (!asks.length) return { mahjong: null, call: null };
-    const answers = await Promise.all(asks.map(({ seat, opts }) => Promise.resolve(this.agents[seat].decideReaction(this, seat, tile, from, opts))));
     let mahjong = null, call = null;
-    asks.forEach(({ seat, opts }, i) => {
-      const a = answers[i] || { type: 'pass' };
+    for (const { seat, opts, a } of await this.ask(from, tile)) {
       if (a.type === 'mahjong' && opts.mahjong && !mahjong) mahjong = { seat, from, tile, win: opts.mahjong };
       if (a.type === 'call' && !call) {
         const c = opts.calls.find((x) => x.n === a.n);
         if (c) call = { seat, from, n: c.n, combo: c.combo };
       }
-    });
+    }
     return mahjong ? { mahjong, call: null } : { mahjong: null, call };
   }
 
   async doCall(call, tile) {
-    const H = this.h, q = H.players[call.seat];
-    for (const id of call.combo) q.hand.splice(q.hand.indexOf(id), 1);
-    const from = H.players[call.from];
-    from.discards[from.discards.length - 1].called = true;
+    const q = this.takeDiscard(call);
     const exposure = { t: amType(tile), n: call.n, tiles: [...call.combo, tile], called: tile, from: call.from };
     q.exposures.push(exposure);
     await this.emit('call', { seat: call.seat, from: call.from, exposure });
@@ -277,7 +236,7 @@ export class AmericanGame {
   // ---------------------------------------------------------------- endings
 
   async settle({ seat, from, tile, win }) {
-    const H = this.h, p = H.players[seat];
+    const p = this.h.players[seat];
     const deltas = [0, 0, 0, 0];
     const v = win.value;
     for (let s = 0; s < 4; s++) {
@@ -287,7 +246,7 @@ export class AmericanGame {
       deltas[seat] += pay;
     }
     for (let s = 0; s < 4; s++) this.scores[s] += deltas[s];
-    const hand = (from === null ? p.hand.filter((id) => id !== tile) : p.hand.slice()).sort((a, b) => amType(a) - amType(b) || a - b);
+    const hand = this.concealedAtWin(seat, tile, from === null, (a, b) => amType(a) - amType(b) || a - b);
     const entry = {
       seat, from, tile, value: v, base: win.base, jokerless: win.jokerless,
       handId: win.hand.id, handText: win.hand.text, altText: win.target.text, section: win.hand.section, concealed: !!win.hand.concealed,
@@ -303,27 +262,18 @@ export class AmericanGame {
     return this.finishHand(record);
   }
 
-  ranking() {
-    return rankSeats(this.scores, this.firstDealer);
+  isOpen(p) {
+    return p.exposures.length > 0;
   }
 
-  async finishHand(record) {
-    const P = this.h.players;
-    record.open = [0, 1, 2, 3].filter((s) => P[s].exposures.length);
-    this.log.push(record);
-    this.handNo++;
-    record.last = this.endless ? this.scores[0] <= 0 : this.handNo >= this.totalHands;
-    await this.emit('handEnd', record);
-    if (record.last || (this.endless && this.cashOut)) await this.endGame();
+  gameEnds() {
+    return this.handNo >= this.totalHands;
   }
 
-  async endGame() {
-    const order = this.ranking();
-    const start = this.startScores || [0, 0, 0, 0];
-    const final = [0, 1, 2, 3].map((s) => ({ seat: s, score: this.scores[s], place: order.indexOf(s) + 1, points: Math.round(((this.scores[s] - start[s]) / AM_RULES.pointsPer) * 10) / 10 }));
-    this.over = true;
-    this.result = { final, order, log: this.log, length: this.length, firstDealer: this.firstDealer, mode: 'american', cardId: this.cardId, ...(this.endless ? { endless: true, cashedOut: this.scores[0] > 0 } : {}) };
-    await this.emit('gameEnd', this.result);
+  nextHand() {} // the deal moves with handNo
+
+  resultNotes() {
+    return { mode: 'american', cardId: this.cardId };
   }
 }
 

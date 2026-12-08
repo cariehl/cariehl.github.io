@@ -13,9 +13,9 @@
 import { typeOf, isRed, counts, isYaochu, isWind, isDragon, YAOCHU, WIND_NAMES } from './tiles.js';
 import { shanten, waitsOf } from './shanten.js';
 import { scoreWin, payment } from './score.js';
+import { RoundGame, meldRecord, chowShapes } from './table-game.js';
 
-// Same tile ids, in any order.
-const sameIds = (a, b) => !!a && !!b && a.length === b.length && a.every((id) => b.includes(id));
+export { mulberry32, rankSeats, roundName } from './table-game.js';
 
 export const RULES = {
   startPoints: 25000,
@@ -24,95 +24,31 @@ export const RULES = {
   oka: 20, // (30000 - 25000) * 4 / 1000, to first place
 };
 
-// Seats from first place to last. Equal scores go to whoever sits first from the first dealer.
-// Shared by all three game types.
-export function rankSeats(scores, firstDealer) {
-  const fromDealer = (s) => (s - firstDealer + 4) % 4;
-  return [0, 1, 2, 3].sort((a, b) => scores[b] - scores[a] || fromDealer(a) - fromDealer(b));
-}
-
-export function mulberry32(seed) {
-  let a = seed >>> 0;
-  const f = () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  f.state = () => a;
-  return f;
-}
-
-export function roundName(round) {
-  const wind = ['East', 'South', 'West', 'North'][Math.floor(round / 4) % 4];
-  return `${wind} ${(round % 4) + 1}`;
-}
-
-const meldRecord = (m) => ({ kind: m.kind, tiles: m.tiles.slice(), called: m.called, added: m.added, rel: m.rel });
-
-export class Game {
-  // length 'endless': hands go on, wind after wind, until seat 0 has no points left or the
-  // player cashes out (set cashOut, and the game ends after the current hand). Everyone starts
-  // on startScores (the opponents start where you do and may go below 0); no uma, no busting.
-  constructor({ agents, length = 'south', seed = Date.now(), hooks = {}, resume = null, startScores = null }) {
-    this.agents = agents;
-    this.hooks = hooks;
-    this.length = length = resume ? resume.length : length;
-    this.endless = length === 'endless';
-    this.lastRound = this.endless ? Infinity : length === 'east' ? 3 : 7;
-    this.cashOut = false;
-    if (resume) {
-      Object.assign(this, structuredClone(resume));
-      this.rng = mulberry32(resume.rngState);
-    } else {
-      this.rng = mulberry32(seed);
-      this.seed = seed;
-      this.scores = startScores ? startScores.slice() : [RULES.startPoints, RULES.startPoints, RULES.startPoints, RULES.startPoints];
-      this.startScores = this.scores.slice();
-      this.round = 0;
+export class Game extends RoundGame {
+  // length 'east' | 'south' | 'endless' (see TableGame). In endless games everyone starts on
+  // startScores (the opponents start where you do and may go below 0); no uma, no busting.
+  constructor({ length = 'south', ...rest }) {
+    super({ ...rest, length }, { startPoints: RULES.startPoints, pointsPer: 1000 });
+    if (!rest.resume) {
       this.honba = 0;
       this.sticks = 0;
-      this.firstDealer = Math.floor(this.rng() * 4);
-      this.dealer = this.firstDealer;
-      this.log = [];
-      this.handNo = 0;
     }
-    this.over = false;
-    this.h = null;
   }
 
-  // What a save needs to restart the current hand from its beginning.
-  snapshot() {
-    const { seed, scores, startScores, round, honba, sticks, firstDealer, dealer, log, handNo, length } = this;
-    return structuredClone({ seed, scores, startScores, round, honba, sticks, firstDealer, dealer, log, handNo, length, rngState: this.rng.state() });
+  saved() {
+    const { honba, sticks } = this;
+    return { ...super.saved(), honba, sticks };
   }
-
-  async emit(type, data = {}) {
-    if (this.hooks.event) await this.hooks.event(type, data, this);
-  }
-
-  seatWind(seat) { return (seat - this.dealer + 4) % 4; }
-  get roundWind() { return Math.floor(this.round / 4) % 4; }
   // All Last (オーラス): the final scheduled hand, South 4 in a half-round game or East 4 in an
   // East-only one, dealer repeats included. If nobody has reached returnPoints by then, play goes
   // on into the next wind, and its fourth hand is the last again (the game ends after it).
   get isAllLast() { return !this.endless && (this.round === this.lastRound || this.round === this.lastRound + 4); }
 
-  async run() {
-    while (!this.over) await this.playHand();
-    return this.result;
-  }
-
   // ---------------------------------------------------------------- one hand
 
   async playHand() {
     this.handStartSnapshot = this.snapshot();
-    const tiles = Array.from({ length: 136 }, (_, i) => i);
-    for (let i = tiles.length - 1; i > 0; i--) {
-      const j = Math.floor(this.rng() * (i + 1));
-      [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
-    }
+    const tiles = this.shuffled(Array.from({ length: 136 }, (_, i) => i));
     const dead = tiles.splice(tiles.length - 14, 14);
     const H = (this.h = {
       wall: tiles,
@@ -133,7 +69,7 @@ export class Game {
       })),
       lastDraw: null,
     });
-    for (let r = 0; r < 13; r++) for (let k = 0; k < 4; k++) H.players[(this.dealer + k) % 4].hand.push(H.wall.shift());
+    this.deal(H);
     for (const p of H.players) p.hand.sort((a, b) => a - b);
     await this.emit('handStart', { round: this.round, honba: this.honba, sticks: this.sticks, dealer: this.dealer });
 
@@ -158,8 +94,7 @@ export class Game {
       }
 
       const opts = this.turnOptions(seat, drawn, rinshan, mode === 'call');
-      let act = await this.agents[seat].decideTurn(this, seat, opts);
-      act = this.validateTurn(act, opts);
+      const act = this.validateTurn(await this.agents[seat].decideTurn(this, seat, opts), opts);
 
       if (act.type === 'tsumo') {
         return this.settleWins([{ seat, from: null, tile: drawn, result: opts.tsumoResult }]);
@@ -216,7 +151,7 @@ export class Game {
 
       if (res.call) {
         seat = res.call.seat;
-        await this.doCall(res.call, seat, tile, (res.call.from - seat + 4) % 4);
+        await this.doCall(res.call, tile, (res.call.from - seat + 4) % 4);
         mode = res.call.type === 'minkan' ? 'rinshan' : 'call';
         continue;
       }
@@ -281,8 +216,7 @@ export class Game {
           if (w1.length && w1.join() === w2.join()) opts.ankan.push(t);
         }
       } else {
-        for (let t = 0; t < 34; t++) if (c[t] === 4) opts.ankan.push(t);
-        for (const m of p.melds) if (m.kind === 'pon' && c[typeOf(m.tiles[0])]) opts.kakan.push(typeOf(m.tiles[0]));
+        this.addKongs(opts, c, p);
       }
     }
     if (first && drawn !== null && YAOCHU.filter((t) => c[t]).length >= 9) opts.kyuushu = true;
@@ -310,24 +244,10 @@ export class Game {
     return opts;
   }
 
-  validateTurn(act, opts) {
-    const fallback = { type: 'discard', tile: opts.discards.includes(opts.drawn) ? opts.drawn : opts.discards[opts.discards.length - 1] };
-    if (!act || typeof act !== 'object') return fallback;
-    if (act.type === 'tsumo') return opts.canTsumo ? act : fallback;
-    if (act.type === 'kyuushu') return opts.kyuushu ? act : fallback;
-    if (act.type === 'ankan') return opts.ankan.includes(act.t) ? act : fallback;
-    if (act.type === 'kakan') return opts.kakan.includes(act.t) ? act : fallback;
-    if (act.type === 'discard' && opts.discards.includes(act.tile)) {
-      if (act.riichi && !opts.riichi.includes(act.tile)) return { type: 'discard', tile: act.tile };
-      return act;
-    }
-    return fallback;
-  }
-
   reactionOptions(o, tile, from, { chankan = false, ankan = false } = {}) {
     const H = this.h, q = H.players[o];
     const t = typeOf(tile);
-    const opts = { ron: false, pon: null, minkan: null, chi: [], ronResult: null, completes: false };
+    const opts = { ron: false, pon: null, minkan: null, chi: [], ronResult: null, completes: false, chankan: chankan || ankan };
     const c = counts(q.hand);
     c[t]++;
     if (shanten(c, q.melds.length) === -1) {
@@ -361,10 +281,7 @@ export class Game {
     if (c[t] >= 3 && H.kans < 4) opts.minkan = ids(t, 3);
     if (o === (from + 1) % 4 && t < 27) {
       const n = t % 9;
-      const pats = [[-2, -1], [-1, 1], [1, 2]];
-      for (const [a, b] of pats) {
-        if (n + a < 0 || n + b > 8) continue;
-        if (!c[t + a] || !c[t + b]) continue;
+      for (const [a, b] of chowShapes(c, t)) {
         const forbid = new Set([t]);
         if (a === 1 && n + 3 <= 8) forbid.add(t + 3);
         if (b === -1 && n - 3 >= 0) forbid.add(t - 3);
@@ -383,39 +300,11 @@ export class Game {
     return rest.some((id) => !forbid.has(typeOf(id)));
   }
 
-  // Ask the other three what they do with a tile. Returns { rons: [...], call }.
+  // Ask the other three what they do with a tile. Returns { rons: [...], call }; every seat
+  // that calls ron wins (a double ron, or three, which aborts the hand).
   async reactions(from, tile, flags) {
-    const asks = [];
-    for (let k = 1; k < 4; k++) {
-      const o = (from + k) % 4;
-      const opts = this.reactionOptions(o, tile, from, flags);
-      opts.chankan = !!(flags.chankan || flags.ankan);
-      if (opts.ron || opts.pon || opts.minkan || opts.chi.length) asks.push({ seat: o, opts });
-      else if (opts.completes) this.missedWin(o);
-    }
-    if (!asks.length) return { rons: [], call: null };
-    const answers = await Promise.all(asks.map(({ seat, opts }) => Promise.resolve(this.agents[seat].decideReaction(this, seat, tile, from, opts))));
-    const rons = [];
-    let call = null;
-    asks.forEach(({ seat, opts }, i) => {
-      const a = answers[i] || { type: 'pass' };
-      if (a.type === 'ron' && opts.ron) {
-        rons.push({ seat, from, tile, result: opts.ronResult, chankan: !!flags.chankan });
-        return;
-      }
-      if (opts.completes) this.missedWin(seat);
-      const rank = { minkan: 2, pon: 2, chi: 1 }[a.type] || 0;
-      if (!rank) return;
-      let c2 = null;
-      if (a.type === 'pon' && opts.pon) c2 = { seat, type: 'pon', combo: opts.pons.find((cb) => sameIds(cb, a.combo)) || opts.pon };
-      if (a.type === 'minkan' && opts.minkan) c2 = { seat, type: 'minkan', combo: opts.minkan };
-      if (a.type === 'chi' && opts.chi.length) {
-        const pick = opts.chi.find((cb) => sameIds(cb, a.combo)) || opts.chi.find((cb) => a.combo && cb.map(typeOf).join() === a.combo.map(typeOf).join()) || opts.chi[0];
-        c2 = { seat, type: 'chi', combo: pick };
-      }
-      if (c2 && (!call || rank > ({ minkan: 2, pon: 2, chi: 1 }[call.type]))) call = { ...c2, from };
-    });
-    if (rons.length) return { rons, call: null };
+    const { winners, call } = await this.askOthers(from, tile, flags);
+    const rons = winners.map(({ seat, opts }) => ({ seat, from, tile, result: opts.ronResult, chankan: !!flags.chankan }));
     return { rons, call };
   }
 
@@ -425,15 +314,11 @@ export class Game {
     if (p.riichi) p.furitenRiichi = true;
   }
 
-  async doCall(call, seat, tile, rel) {
-    const H = this.h, q = H.players[seat], from = H.players[call.from];
-    for (const id of call.combo) q.hand.splice(q.hand.indexOf(id), 1);
-    from.discards[from.discards.length - 1].called = true;
-    from.nagashi = false;
+  async doCall(call, tile, rel) {
+    const H = this.h, seat = call.seat, q = H.players[seat];
+    const meld = this.takeCall(call, tile, rel);
+    H.players[call.from].nagashi = false;
     const t = typeOf(tile);
-    const meld = { kind: call.type, tiles: [...call.combo, tile].sort((a, b) => a - b), called: tile, from: call.from, rel };
-    q.melds.push(meld);
-    H.uninterrupted = false;
     for (const p of H.players) p.ippatsu = false;
     // kuikae: no swapping the called tile straight back
     const kk = new Set([t]);
@@ -451,7 +336,6 @@ export class Game {
       if (isWind(t) && trips.filter(isWind).length === 4) q.pao.winds = call.from;
     }
     if (call.type === 'minkan') {
-      H.kans++;
       H.kanSeats.push(seat);
       H.pendingDora++;
     }
@@ -460,27 +344,9 @@ export class Game {
 
   // Closed kan or added kan. Returns a settled hand if someone robs it.
   async doKan(seat, kind, t) {
-    const H = this.h, p = H.players[seat];
-    H.uninterrupted = false;
+    const H = this.h;
+    const { meld, robTile } = this.takeKan(seat, kind, t);
     for (const q of H.players) q.ippatsu = false;
-    let meld;
-    let robTile = null;
-    if (kind === 'ankan') {
-      const ids = p.hand.filter((id) => typeOf(id) === t);
-      for (const id of ids) p.hand.splice(p.hand.indexOf(id), 1);
-      meld = { kind: 'ankan', tiles: ids, from: seat, rel: 0 };
-      p.melds.push(meld);
-      robTile = ids[0];
-    } else {
-      const id = p.hand.find((x) => typeOf(x) === t);
-      p.hand.splice(p.hand.indexOf(id), 1);
-      meld = p.melds.find((m) => m.kind === 'pon' && typeOf(m.tiles[0]) === t);
-      meld.kind = 'kakan';
-      meld.added = id;
-      meld.tiles = meld.tiles.concat(id).sort((a, b) => a - b);
-      robTile = id;
-    }
-    H.kans++;
     H.kanSeats.push(seat);
     await this.emit('kan', { seat, kind, meld });
     const res = await this.reactions(seat, robTile, kind === 'ankan' ? { ankan: true } : { chankan: true });
@@ -545,7 +411,7 @@ export class Game {
       entries.push({
         seat: w.seat, from: w.from, tile: w.tile, han: r.han, fu: r.fu, yakuman: r.yakuman, limit: r.limit,
         yaku: r.yaku, points: gained, pao: pao !== undefined ? pao : null,
-        hand: (tsumo ? hand.filter((id) => id !== w.tile) : p.hand.slice()).sort((a, b) => a - b), melds: p.melds.map(meldRecord),
+        hand: this.concealedAtWin(w.seat, w.tile, tsumo), melds: p.melds.map(meldRecord),
         riichi: p.riichi, ura: p.riichi ? H.uraInd.slice(0, H.doraShown) : [],
       });
     });
@@ -592,7 +458,7 @@ export class Game {
     for (let s = 0; s < 4; s++) this.scores[s] += deltas[s];
     const record = {
       round: this.round, honba: this.honba, dealer: this.dealer, kind: 'draw', tenpai, nagashi, deltas, scores: this.scores.slice(),
-      hands: tenpai.map((s) => ({ seat: s, hand: H.players[s].hand.slice(), melds: H.players[s].melds.map(meldRecord), waits: this.waits(s) })),
+      hands: tenpai.map((s) => ({ ...this.handRecord(s), waits: this.waits(s) })),
     };
     return this.finishHand(record, tenpai.includes(this.dealer), false);
   }
@@ -600,62 +466,44 @@ export class Game {
   // `seat` is the player who called the draw, when one did (nine terminals); their hand is kept for the summary.
   async abort(reason, seat = null) {
     const record = { round: this.round, honba: this.honba, dealer: this.dealer, kind: 'abort', reason, deltas: [0, 0, 0, 0], scores: this.scores.slice() };
-    if (seat !== null) {
-      const p = this.h.players[seat];
-      record.caller = { seat, hand: p.hand.slice(), melds: p.melds.map(meldRecord) };
-    }
+    if (seat !== null) record.caller = this.handRecord(seat);
     return this.finishHand(record, true, false);
   }
 
-  ranking() {
-    return rankSeats(this.scores, this.firstDealer);
-  }
-
-  async finishHand(record, dealerContinues, nonDealerWon) {
-    const P = this.h ? this.h.players : [];
+  handNotes(record, P) {
     record.riichi = [0, 1, 2, 3].filter((s) => P[s] && P[s].riichi);
-    record.open = [0, 1, 2, 3].filter((s) => P[s] && P[s].melds.some((m) => m.kind !== 'ankan'));
     // the whole indicator set, flipped and not, for the result sheet
     if (this.h) record.indicators = { dora: this.h.doraInd.slice(), ura: this.h.uraInd.slice(), shown: this.h.doraShown };
-    this.log.push(record);
-    this.handNo++;
-    const wasDealer = this.dealer;
-    const honba = nonDealerWon ? 0 : this.honba + 1;
-    const dealer = dealerContinues ? this.dealer : (this.dealer + 1) % 4;
-    const round = dealerContinues ? this.round : this.round + 1;
+  }
 
-    // does the game end?
-    let end = false;
-    if (this.endless) end = this.scores[0] <= 0;
-    else if (this.scores.some((s) => s < 0)) end = true;
-    else if (round > this.lastRound + 4) end = true; // the extra round is over too
-    else if (round > this.lastRound) {
-      if (Math.max(...this.scores) >= RULES.returnPoints) end = true;
-    } else if (round === this.lastRound && dealerContinues && record.kind !== 'abort') {
+  // After the last scheduled round, play goes on into the next wind until someone has
+  // returnPoints, and stops after that wind in any case. Anyone below zero ends it at once.
+  gameEnds(record, dealerContinues) {
+    const { round } = this.nextDeal(dealerContinues);
+    if (this.scores.some((s) => s < 0)) return true;
+    if (round > this.lastRound + 4) return true; // the extra round is over too
+    if (round > this.lastRound) return Math.max(...this.scores) >= RULES.returnPoints;
+    if (round === this.lastRound && dealerContinues && record.kind !== 'abort') {
       // all-last: a dealer who wins or is ready while in first place, on 30000 or more, stops
-      const top = this.ranking()[0];
-      if (top === wasDealer && this.scores[wasDealer] >= RULES.returnPoints) end = true;
+      return this.ranking()[0] === this.dealer && this.scores[this.dealer] >= RULES.returnPoints;
     }
-    record.last = end;
-    await this.emit('handEnd', record);
-    Object.assign(this, { honba, dealer, round });
-    if (end || (this.endless && this.cashOut)) await this.endGame();
+    return false;
+  }
+
+  nextHand(dealerContinues, nonDealerWon) {
+    this.honba = nonDealerWon ? 0 : this.honba + 1;
+    Object.assign(this, this.nextDeal(dealerContinues));
   }
 
   async endGame() {
-    const order = this.ranking();
     // endless: riichi sticks still on the table stay there; points are what each seat won or lost
-    if (this.sticks && !this.endless) { this.scores[order[0]] += this.sticks * 1000; this.sticks = 0; }
-    const start = this.startScores || [RULES.startPoints, RULES.startPoints, RULES.startPoints, RULES.startPoints];
-    const final = [0, 1, 2, 3].map((s) => {
-      const place = order.indexOf(s);
-      const pts = this.endless ? (this.scores[s] - start[s]) / 1000
-        : (this.scores[s] - RULES.returnPoints) / 1000 + RULES.uma[place] + (place === 0 ? RULES.oka : 0);
-      return { seat: s, score: this.scores[s], place: place + 1, points: Math.round(pts * 10) / 10 };
-    });
-    this.over = true;
-    this.result = { final, order, log: this.log, length: this.length, firstDealer: this.firstDealer, ...(this.endless ? { endless: true, cashedOut: this.scores[0] > 0 } : {}) };
-    await this.emit('gameEnd', this.result);
+    if (this.sticks && !this.endless) { this.scores[this.ranking()[0]] += this.sticks * 1000; this.sticks = 0; }
+    return super.endGame();
+  }
+
+  finalPoints(s, place, start) {
+    if (this.endless) return super.finalPoints(s, place, start);
+    return (this.scores[s] - RULES.returnPoints) / 1000 + RULES.uma[place] + (place === 0 ? RULES.oka : 0);
   }
 }
 
