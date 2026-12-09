@@ -22,13 +22,12 @@ export function applyLooks() {
   document.body.classList.toggle('focus', focus && !hud);
   document.body.classList.toggle('hud', hud);
   setTileStyle(settings.tileStyle);
-  syncSortBtn();
   syncTableBtns();
   dockFocusBtns();
   placeFocusBtn();
 }
 
-// The table buttons: discard hints, Sort and ◎ (focus mode). Each one can be hidden in
+// The table buttons: discard hints and ◎ (focus mode). Each one can be hidden in
 // Settings. The hint button also hides when the hints are on anyway: always, or in focus mode
 // when that's the setting. In American the hint is tile strength.
 // Focus mode and discard hints aren't built for Hong Kong games yet: there, both buttons hide
@@ -38,7 +37,6 @@ export function syncTableBtns() {
   const focusOn = !!settings.focus;
   const auto = settings.discardHint === 'always' || (focusOn && settings.discardHint === 'focus');
   $('#hintBtn').hidden = settings.hintBtn === false || auto || !focusAllowed();
-  $('#sortBtn').hidden = settings.sortBtn === false;
   $('#focusBtn').hidden = settings.focusBtn === false || !focusAllowed();
   const f = $('#focusBtn');
   f.setAttribute('aria-pressed', String(focusOn));
@@ -49,7 +47,7 @@ export function syncTableBtns() {
 // they float over the table (#tableBtns).
 function dockFocusBtns() {
   const to = document.body.classList.contains('focus') ? $('#focus .fx-btns') : $('#tableBtns');
-  for (const id of ['#hintBtn', '#sortBtn', '#focusBtn']) {
+  for (const id of ['#hintBtn', '#focusBtn']) {
     const b = $(id);
     if (b.parentNode !== to) to.appendChild(b);
   }
@@ -100,14 +98,6 @@ matchMedia(PORTRAIT).addEventListener('change', placeFocusBtn);
 if (window.ResizeObserver) {
   const ro = new ResizeObserver(placeFocusBtn);
   for (const s of ['#dock', '#hand', '#actions', '#waits', '#focus .fx-head']) { const e = document.querySelector(s); if (e) ro.observe(e); }
-}
-
-export function syncSortBtn() {
-  const on = settings.autoSort !== false;
-  const b = $('#sortBtn');
-  b.classList.toggle('on', on);
-  b.setAttribute('aria-pressed', String(on));
-  b.title = on ? 'Sorting is on, so your hand stays in order. Drag a tile to arrange the hand yourself.' : 'Sorting is off, so your tiles stay where you put them. Tap to sort your hand.';
 }
 
 export function setFocus(on) {

@@ -9,7 +9,6 @@ import { createRiichiLayouts, LAYOUTS } from './focus-riichi.js';
 import { dangerReport } from './bots.js';
 import { morph } from './morph.js';
 
-export { LAYOUTS };
 
 export function createFocus(d) {
   const { $, el, settings, ui } = d;
@@ -41,7 +40,7 @@ export function createFocus(d) {
     for (const e of document.querySelectorAll('#hand .rx-kp, #hand .rx-dgs')) e.remove();
     // Discard hints (a setting): the same numbers on your tiles at the table or in any layout
     const shown = hintShown();
-    // lit, like Sort, while a tap on it is showing the hints for this turn
+    // lit while a tap on it is showing the hints for this turn
     const hb = $('#hintBtn');
     hb.classList.toggle('on', shown && ui.peek === true);
     hb.setAttribute('aria-pressed', String(shown && ui.peek === true));

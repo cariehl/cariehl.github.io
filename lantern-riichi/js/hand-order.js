@@ -1,7 +1,8 @@
-// Your hand's order. With Sort on (settings.autoSort, the default) the hand is sorted on every
-// redraw. Drag a tile to move it and Sort turns off: from then on the hand keeps your order
-// (ui.order), dropping tiles that leave it and adding new ones on the right, until Sort goes
-// back on. Used by the riichi table (ui/table.js) and the American one (american/table.js).
+// Your hand's order. The hand is sorted on every redraw until you drag a tile to move it (with
+// the Drag to sort setting on, the default): from then on it keeps your order (ui.order), dropping
+// tiles that leave it and adding new ones on the right, until the next hand is dealt (play.js
+// clears ui.order on handStart). Used by the riichi table (ui/table.js) and the American one
+// (american/table.js).
 
 // `prev` in the order of the tiles still in `ids`, then the new ones in `ids` order.
 export function orderHand(ids, prev) {
@@ -13,10 +14,11 @@ export function orderHand(ids, prev) {
 }
 
 // What the hand shows: `sorted` is the whole hand in sorted order, `drawn` the freshly drawn tile
-// that sits apart on the right (or null). With Sort off, the drawn tile stays apart unless you
-// dragged it into place.
+// that sits apart on the right (or null). Once you've arranged the hand, the drawn tile stays
+// apart unless you dragged it into place. With Drag to sort off the hand is always sorted.
 export function arrangeHand(sorted, drawn, settings, ui) {
-  if (settings.autoSort !== false) { ui.order = null; return { ids: drawn === null ? sorted : sorted.filter((x) => x !== drawn), drawn }; }
+  if (settings.dragSort === false) ui.order = null;
+  if (!ui.order) return { ids: drawn === null ? sorted : sorted.filter((x) => x !== drawn), drawn };
   if (drawn !== null && ui.order && ui.order.includes(drawn)) drawn = null;
   const ids = drawn === null ? sorted : sorted.filter((x) => x !== drawn);
   ui.order = orderHand(ids, ui.order || ids);

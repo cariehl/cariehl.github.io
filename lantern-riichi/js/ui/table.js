@@ -8,7 +8,7 @@ import { scoreWin } from '../score.js';
 import { shanten, waitsOf } from '../shanten.js';
 import { WIND_KANJI, WIND_NAMES, counts, doraOf, typeOf } from '../tiles.js';
 import { $, btn, el, esc, fmt } from './dom.js';
-import { placeDora, setFocus, syncSortBtn, syncTableBtns } from './looks.js';
+import { placeDora, setFocus, syncTableBtns } from './looks.js';
 import { AM, FOCUS } from './play.js';
 import { discardStyle, game, latinWinds, saveSettings, seats, settings, shownScores, shownSticks, ui } from './state.js';
 import { flowersEl, meldEl, setDoraTypes, tType, tileEl, typeTile } from './tile-els.js';
@@ -26,15 +26,11 @@ $('#center').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key
 $('#opps').addEventListener('click', () => showOpps(false));
 $('#cardFab').onclick = () => AM.cardSheet();
 
-// Sort (on by default) keeps your hand sorted; dragging a tile to a new place turns it off,
-// unless the Drag to sort setting is off.
-$('#sortBtn').onclick = () => { settings.autoSort = settings.autoSort === false; ui.order = null; saveSettings(); syncSortBtn(); if (game) render(); };
+// Your hand stays sorted until you drag a tile to a new place (when the Drag to sort setting is
+// on); then it keeps your order until the next hand.
 dragToArrange($('#hand'), (order) => {
   if (!game || !game.h) return;
-  settings.autoSort = false;
   ui.order = order;
-  saveSettings();
-  syncSortBtn();
   render();
 }, () => settings.dragSort !== false);
 // Discard hints: a tap shows them on your tiles until your next discard, and another tap hides them.

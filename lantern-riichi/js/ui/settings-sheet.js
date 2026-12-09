@@ -1,6 +1,5 @@
 // The Settings panel (also shown, for one game type, in the pause menu).
 
-import { LAYOUTS } from '../focus.js';
 import { faceUrl } from '../tileart.js';
 import { isRed, typeOf } from '../tiles.js';
 import { dataControls } from './data.js';
@@ -14,7 +13,10 @@ import { tileEl } from './tile-els.js';
 // Settings in sections: General, then the ones for each mode. only: 'riichi', 'american' or 'chinese'
 // shows General and that mode's section (the pause menu, during a game of that mode).
 export function settingToggles(card, only = null) {
-  const onChange = () => { saveSettings(); applyLooks(); if (game) render(); };
+  // Rows whose hint or visibility depends on another setting refresh after every change.
+  const refreshers = [];
+  const refresh = () => { for (const f of refreshers) f(); };
+  const onChange = () => { refresh(); saveSettings(); applyLooks(); if (game) render(); };
   const section = (title, blurb) => {
     const h = el('h3', 'set-head', title);
     if (blurb) h.appendChild(el('small', '', blurb));
@@ -22,9 +24,17 @@ export function settingToggles(card, only = null) {
   };
   // A hint is a sentence or a list of short paragraphs.
   const hintHTML = (h) => [].concat(h).map((p) => `<small>${p}</small>`).join('');
-  // then: runs after the switch changes, before the settings are saved
-  const tog = (key, label, hint, then) => {
-    const row = el('label', 'toggle', `<span>${label}${hintHTML(hint)}</span>`);
+  // then: runs after the switch changes, before the settings are saved.
+  // hint can be a function of the settings; when (also a function) hides the row while it says no.
+  const tog = (key, label, hint, then, when) => {
+    const row = el('label', 'toggle', `<span>${label}<span class="hint"></span></span>`);
+    const text = row.querySelector('.hint');
+    const say = () => {
+      text.innerHTML = hintHTML(typeof hint === 'function' ? hint() : hint);
+      if (when) row.hidden = !when();
+    };
+    say();
+    if (typeof hint === 'function' || when) refreshers.push(say);
     const input = el('input');
     input.type = 'checkbox';
     input.checked = !!settings[key];
@@ -64,12 +74,11 @@ export function settingToggles(card, only = null) {
     two: 'Select a tile to lift it, then select it again to discard it.',
     button: 'Select a tile to lift it, then press Discard.',
   })[v], [['one', 'One tap'], ['two', 'Two taps'], ['button', 'Discard button']]);
+  tog('dragSort', 'Drag to sort', 'Lets you drag tiles to rearrange them in your hand. Your order stays until the next hand is dealt. When off, your hand always stays sorted.');
   // focus mode and discard hints aren't built for Hong Kong games yet, so its pause menu leaves them out
   if (only === 'chinese') return;
   // the ◎ button is the only way in and out of focus mode, so hiding it also turns focus mode off
   tog('focusBtn', 'Show focus mode button', 'Show the ◎ <b>Focus mode</b> button at the table. <b>Focus mode</b> lets you focus on your hand and see which tiles are best for you.', (on) => { if (!on) settings.focus = false; });
-  tog('sortBtn', 'Show sort button', 'Show the Sort button at the table. Sorting stays as you last left it.');
-  tog('dragSort', 'Drag to sort', 'Lets you drag tiles to rearrange them in your hand. When off, the hand automatically sorts itself.');
   const HINT_NUMS = {
     riichi: ['In riichi, the number on each tile is how many ready hands you can still reach if you discard it, or how many tiles would help when none are in reach. The best discards are green.',
       'An ↑ means that discard sets you back a step. Once someone is close to winning, dangerous tiles get a striped edge.'],
@@ -80,18 +89,14 @@ export function settingToggles(card, only = null) {
     focus: 'Discard hints appear in focus mode, or when you tap the hint button at the table.',
     always: 'Discard hints are always on your tiles.',
   })[v], ...(only ? HINT_NUMS[only] : [...HINT_NUMS.riichi, ...HINT_NUMS.american])], [['never', 'Never'], ['focus', 'Focus mode'], ['always', 'Always']]);
-  tog('hintBtn', 'Show discard hint button', 'Shows the lightbulb button that turns on discard hints until you discard. It hides itself whenever the hints are already on.');
+  // with the hints always on there's nothing for the button to do, so the switch hides too
+  tog('hintBtn', 'Show discard hint button', 'Shows the lightbulb button that turns on discard hints until you discard. It hides itself whenever the hints are already on.', null, () => settings.discardHint !== 'always');
 
   if (!only || only === 'riichi') {
     section('Riichi');
     tog('redTint', 'Red five shading', '"Red Five" tiles get a red tint.');
-    tog('doraTint', 'Dora shading', 'Tints dora tiles gold. A red five that’s also dora gets gold and red stripes.');
+    tog('doraTint', 'Dora shading', () => (settings.redTint ? 'Tints dora tiles gold. A red five that’s also dora gets gold and red stripes.' : 'Tints dora tiles gold.'));
     tog('riichiAutoDiscard', 'Auto-discard in riichi', 'After you declare riichi, each tile you draw is discarded for you, as quickly as the bots take their turns. Turn this off to discard each one yourself.');
-    sel('focusLayout', 'Focus layout', (v) => ({
-      split: 'Focus mode shows the tiles that would help you, your best discards, and the ready hands in reach, one at a time.',
-      waits: 'Focus mode lists every tile you could win on, how to get there and what each win is worth. Discard numbers show on your tiles.',
-      matrix: 'Focus mode shows every tile in a grid.',
-    })[v], LAYOUTS);
   }
 }
 

@@ -1,5 +1,5 @@
 // Riichi focus mode: the numbers behind your hand and three ways to lay them out on one screen,
-// picked in Settings (Focus layout):
+// picked from the tab row at the top of the focus panel (settings.focusLayout):
 //   split   shanten by hand type, Tiles that help | Discards, and a carousel of target hands
 //   waits   a carousel of the wait shapes you could win on (3m6m), the tiles that lead to each, its value,
 //           and on your hand tiles how many waits each cut keeps and how dangerous it is

@@ -158,7 +158,6 @@ function tableBtnLines(mode) {
   const lines = [];
   const shown = (id) => { const b = $(`#${id}`); return b && !b.hidden; };
   if (shown('hintBtn')) lines.push([SVG('hintBtn'), mode === 'american' ? 'Shows how useful each of your tiles is. Low numbers are the safest to let go.' : 'Shows which tiles are best to discard.']);
-  if (shown('sortBtn')) lines.push([SVG('sortBtn'), settings.dragSort === false ? 'Sorts your hand.' : 'Sorts your hand. You can also drag a tile to put it where you like.']);
   if (shown('focusBtn')) lines.push(['◎', `Turns on ${FM}, which swaps the table for a big view of your hand and helpful numbers about it.`]);
   return lines.map(([ico, t]) => `<div class="tour-row"><span class="tour-ico">${ico}</span><p>${t}</p></div>`);
 }
@@ -200,8 +199,8 @@ function tableSteps(mode) {
       target: () => [$('#hand')],
       title: 'Your hand',
       text: am
-        ? `<p>These are your tiles. At the start of the game, you will pass them around to other players during the Charleston. After that, you draw one tile per turn and discard one (unless you get a Mah Jongg!).</p><p>${tapText()} (can be changed in Settings)</p>`
-        : `<p>These are your tiles. ${tapText()} (can be changed in Settings)</p><p>When you can ${cn ? 'call a tile or win' : 'call a tile, declare riichi or win'}, buttons for it appear just above your hand.</p><p>If you’re one tile away from winning, the tiles you’re waiting for will also show above your hand (can be changed in Settings).</p>`,
+        ? `<p>These are your tiles. At the start of the game, you will pass them around to other players during the Charleston. After that, you draw one tile per turn and discard one (unless you get a Mah Jongg!).</p><p>${tapText()} (can be changed in Settings)</p>${settings.dragSort === false ? '' : '<p>You can drag a tile to put it anywhere in your hand.</p>'}`
+        : `<p>These are your tiles. ${tapText()} (can be changed in Settings)</p>${settings.dragSort === false ? '' : '<p>You can drag a tile to put it anywhere in your hand.</p>'}<p>When you can ${cn ? 'call a tile or win' : 'call a tile, declare riichi or win'}, buttons for it appear just above your hand.</p><p>If you’re one tile away from winning, the tiles you’re waiting for will also show above your hand (can be changed in Settings).</p>`,
     },
     {
       when: () => am,

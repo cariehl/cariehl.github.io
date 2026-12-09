@@ -135,13 +135,13 @@ export function createHelp(d) {
       ['<span class="help-ico">⚙</span>', 'Pauses the game and opens the settings. You can also leave the table from here.'],
       [`<span class="help-ico">${EXIT_ICON}</span>`, 'Leaves the table. Your game is saved, and play picks up again from the start of this hand.'],
       [`<span class="help-ico">${HINT_ICON}</span>`, HINT_BTN_TEXT],
-      [`<span class="help-ico">${SORT_ICON}</span>`, SORT_TEXT()],
       ['<span class="help-ico">◎</span>', FOCUS_TEXT],
     ])}
     <p>${BTN_SETTINGS_TEXT}</p>
 
     <h3>Your turn</h3>
     <p>${tapText()} When you can call a tile, declare riichi or win, buttons for it appear above your hand. Press <b>Skip</b> to let a tile go by.</p>
+    <p>${SORT_TEXT()}</p>
     <p>After you declare riichi, each tile you draw that doesn’t win is discarded for you, at the same pace as the bots. You can turn this off in Settings, under Auto-discard in riichi, and discard each tile yourself.</p>
     <p>Once your hand is one tile from winning, the tiles you’re waiting on show above your hand, with how many of each are still unseen. A crossed-out wait has no yaku, so it can’t win. While you’re choosing a discard, lift a tile to see what you would be waiting on without it.</p>
 
@@ -156,7 +156,7 @@ export function createHelp(d) {
     <p>You can choose when the hints show in Settings, under Show discard hint. Set it to Focus mode and they show whenever focus mode is on, or set it to Always to keep them on at the table too.</p>
 
     <h3>Focus mode</h3>
-    <p>Focus mode swaps the table for a large view of your hand and a panel of numbers about it. The tabs at the top of the panel lay those numbers out as Split, Waits or Matrix, and Settings remembers your choice under Focus layout.</p>
+    <p>Focus mode swaps the table for a large view of your hand and a panel of numbers about it. The tabs at the top of the panel lay those numbers out as Split, Waits or Matrix, and the layout you pick stays for next time.</p>
     <p>On a wide screen the table stays in the middle, and a second panel beside it has two more tabs.</p>
     ${rows([
       ['<b>Tiles</b>', 'How many of each tile you haven’t seen yet, in your hand, the discards or anyone’s calls.'],
@@ -248,12 +248,12 @@ export function createHelp(d) {
       [`<span class="help-ico">${EXIT_ICON}</span>`, 'Leaves the table. Your game is saved, and play picks up again from the start of this hand.'],
       ['<span class="help-ico help-word">Card</span>', 'Shows every hand on the card and how many tiles you are from each one.'],
       [`<span class="help-ico">${HINT_ICON}</span>`, HINT_BTN_TEXT],
-      [`<span class="help-ico">${SORT_ICON}</span>`, SORT_TEXT()],
       ['<span class="help-ico">◎</span>', FOCUS_TEXT],
     ])}
     <p>${BTN_SETTINGS_TEXT}</p>
     <h3>Your turn</h3>
     <p>${tapText()} During the Charleston, pick the tiles to pass and press <b>Pass</b>. When you can call a tile, swap for a joker or call Mahjong, buttons for it appear above your hand. Press <b>Skip</b> to let a tile go by.</p>
+    <p>${SORT_TEXT()}</p>
     <p>With Show waits on, the hand on the card you’re closest to shows above your tiles, with how many tiles away you are.</p>
     <h3>Discard hints</h3>
     <p>With discard hints on, each of your tiles shows its strength, a number from 0 to 99 for how much the hands on your card want it. Hands you’re close to count the most. Your most useful tile is 99, and a 0 means no hand on your card can use it, so low numbers are the safest to let go. When it’s your turn to discard or pass, the weakest tiles you can give up are green.</p>
@@ -357,12 +357,12 @@ export function createHelp(d) {
       ['<span class="help-ico">?</span>', 'Opens this help.'],
       ['<span class="help-ico">⚙</span>', 'Pauses the game and opens the settings. You can also leave the table from here.'],
       [`<span class="help-ico">${EXIT_ICON}</span>`, 'Leaves the table. Your game is saved, and play picks up again from the start of this hand.'],
-      [`<span class="help-ico">${SORT_ICON}</span>`, SORT_TEXT],
     ])}
     <p>Focus mode and discard hints aren’t available in Hong Kong games yet, so their buttons stay hidden at this table.</p>
 
     <h3>Your turn</h3>
     <p>${tapText()} When you can call a tile or win, buttons for it appear above your hand: <b>Chow</b>, <b>Pung</b>, <b>Kong</b> and <b>Mahjong</b>. Press <b>Skip</b> to let a tile go by. A Mahjong button only appears when your hand reaches ${min} faan.</p>
+    <p>${SORT_TEXT()}</p>
     <p>Flowers and seasons you draw move beside your sets on their own, and a replacement tile takes their place in your hand. Everyone’s flowers show beside their sets on the table.</p>
     <p>Once your hand is one tile from winning, the tiles you’re waiting on show above your hand, with how many of each are still unseen. A crossed-out wait can’t reach ${min} faan, so it can’t win. Some waits only reach ${min} faan with the extra faan for drawing the tile yourself, and the strip says so. While you’re choosing a discard, lift a tile to see what you would be waiting on without it.</p>
 
@@ -376,14 +376,14 @@ export function createHelp(d) {
   // ------------------------------------------------------------ shared
 
   const EXIT_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h5v16h-5"/><path d="M15 12H4"/><path d="M8 8l-4 4 4 4"/></svg>';
-  const SORT_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="1.5" y="12.5" width="6" height="9" rx="1.2"/><rect x="16.5" y="12.5" width="6" height="9" rx="1.2"/><rect x="9" y="1.5" width="6" height="7.5" rx="1.2" fill="currentColor" fill-opacity="0.25"/><path d="M12 11v10"/><path d="M9.2 18.2L12 21l2.8-2.8"/></svg>';
   const HINT_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>';
   const HINT_BTN_TEXT = 'Shows discard hints on your tiles until you discard. Tap it again to hide them. It hides itself when the hints are already on.';
+  // Your hand is sorted for you; with Drag to sort on you can rearrange it for the rest of the hand.
   const SORT_TEXT = () => d.settings.dragSort === false
-    ? 'Sorts your hand. Dragging tiles is turned off in Settings, under Drag to sort.'
-    : 'Sorts your hand. Drag a tile to put it where you like, and sorting turns off until you press this again.';
+    ? 'Your hand always stays sorted. To arrange it yourself, turn on Drag to sort in Settings.'
+    : 'Your hand starts each deal sorted. Drag a tile to put it where you like, and your order stays until the next hand.';
   const FOCUS_TEXT = 'Turns focus mode on, and a second tap turns it off.';
-  const BTN_SETTINGS_TEXT = 'At the table these three buttons sit together beside your hand, and in focus mode they move to the end of the row of tabs. You can hide any of them in Settings, under General. Hiding the ◎ button also turns focus mode off.';
+  const BTN_SETTINGS_TEXT = 'At the table these two buttons sit together beside your hand, and in focus mode they move to the end of the row of tabs. You can hide any of them in Settings, under General. Hiding the ◎ button also turns focus mode off.';
   const tapText = () => ({
     one: 'Tap a tile to discard it.',
     two: 'Tap a tile to lift it, then tap it again to discard it.',
