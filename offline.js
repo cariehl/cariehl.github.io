@@ -2,6 +2,9 @@
 // install the site as an app, and adds a "Play offline" panel where people save
 // games onto their device. Saved games refresh themselves when a new version is
 // deployed. offline.json (from scripts/offline-manifest.mjs) lists each game's files.
+// The saved list is mirrored into the 'offline-meta' cache so sw.js can serve saved
+// games straight from the cache, and a small "Reload" note appears when a new
+// version of the front page has been installed in the background.
 //
 // A card with data-online="..." is a game whose online play needs a connection;
 // the text is shown in the panel and on the card while offline.
@@ -12,10 +15,33 @@
   const CACHE = 'site-v1'; // must match SITE in sw.js
   const SAVED = 'offline.saved';
   const load = () => { try { return JSON.parse(localStorage.getItem(SAVED)) || {}; } catch (e) { return {}; } };
-  const store = v => { try { localStorage.setItem(SAVED, JSON.stringify(v)); } catch (e) {} };
+  const store = v => { try { localStorage.setItem(SAVED, JSON.stringify(v)); } catch (e) {} tellWorker(v); };
+
+  // sw.js reads this to answer saved games from the cache without waiting on the network.
+  async function tellWorker(v) {
+    try {
+      const meta = await caches.open('offline-meta'); // must match META in sw.js
+      await meta.put('offline-saved.json', new Response(JSON.stringify(v), { headers: { 'Content-Type': 'application/json' } }));
+      const reg = await navigator.serviceWorker.ready;
+      if (reg.active) reg.active.postMessage({ type: 'saved', saved: v });
+    } catch (e) { /* not fatal: saved games then load network-first */ }
+  }
   const mb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 
   navigator.serviceWorker.register('sw.js').catch(err => console.warn('Offline support is off:', err));
+
+  // The page came from the cache; once a newer front page is installed, offer it.
+  if (navigator.serviceWorker.controller) {
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (document.querySelector('.sw-update')) return;
+      const note = document.createElement('button');
+      note.type = 'button';
+      note.className = 'sw-update';
+      note.textContent = 'New version ready · Reload';
+      note.addEventListener('click', () => location.reload());
+      document.body.appendChild(note);
+    });
+  }
 
   const cards = [...document.querySelectorAll('.games a.game')];
   const games = cards.map(card => ({
@@ -27,6 +53,7 @@
 
   let manifest = null;
   let saved = load();
+  tellWorker(saved);
   const busy = new Set();
 
   // ---- panel ---------------------------------------------------------------
@@ -55,6 +82,11 @@
     .game.unavailable { opacity: .45; }
     .tags span.saved { border-color: #6bd49a; color: #6bd49a; }
     .tags span.online-note { border-style: dashed; }
+    .sw-update {
+      position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 10;
+      font: inherit; font-size: .9rem; font-weight: 600; color: var(--bg); background: var(--accent);
+      border: 0; border-radius: 999px; padding: 8px 16px; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,.4);
+    }
   `;
   document.head.appendChild(style);
 
