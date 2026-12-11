@@ -81,7 +81,7 @@ export function settingToggles(card, only = null) {
   tog('focusBtn', 'Show focus mode button', 'Show the ◎ <b>Focus mode</b> button at the table. <b>Focus mode</b> lets you focus on your hand and see which tiles are best for you.', (on) => { if (!on) settings.focus = false; });
   const HINT_NUMS = {
     riichi: ['In riichi, the number on each tile is how many ready hands you can still reach if you discard it, or how many tiles would help when none are in reach. The best discards are green.',
-      'An ↑ means that discard sets you back a step. Once someone is close to winning, dangerous tiles get a striped edge.'],
+      'A dash (–) means that discard sets you back a step. Once someone is close to winning, dangerous tiles get a striped edge.'],
     american: ['In American, the number on each tile is its strength, from 0 to 99. The more the hands on your card want a tile, the higher its number, and hands you’re close to count the most. Your most useful tile is 99, and 0 means no hand on your card can use it. When you’re choosing tiles to discard or pass, the weakest ones are green.'],
   };
   sel('discardHint', 'Show discard hint', (v) => [({

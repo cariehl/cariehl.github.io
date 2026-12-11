@@ -150,7 +150,7 @@ export function createHelp(d) {
     ${rows([
       [kp(12, 'best'), 'The best discards are green. The number is how many ready hands you can still reach after discarding that tile, or how many tiles would help when no ready hand is in reach yet.'],
       [kp(7), 'The same count for a tile that isn’t one of the best discards.'],
-      [kp('↑', 'back'), 'Discarding this tile takes you a step further from a ready hand.'],
+      [kp('–', 'back'), 'Discarding this tile takes you a step further from a ready hand.'],
       ['<i class="rx-ks"></i>', 'Once another player is close to winning, a bar under each tile shows how dangerous it is to discard, from green for safe to red for risky.'],
     ])}
     <p>You can choose when the hints show in Settings, under Show discard hint. Set it to Focus mode and they show whenever focus mode is on, or set it to Always to keep them on at the table too.</p>
