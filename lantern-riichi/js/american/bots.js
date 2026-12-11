@@ -11,6 +11,7 @@ import { amType, amCounts, isJoker, JOKER, FLOWER, NTYPES } from './tiles.js';
 import { missing, exposuresFit } from './hands.js';
 
 const K = 1.5;
+const BLIND_KEEP = 0.8; // see amBotPass
 const avail = (t) => (t === FLOWER || t === JOKER ? 8 : 4);
 
 // Tiles the bot can't get any more: every copy it can see outside its own hand.
@@ -165,16 +166,21 @@ export function amBotReaction(game, seat, tile, from, opts, persona) {
   return best ? { type: 'call', n: best.n } : { type: 'pass' };
 }
 
-// Charleston: pass the tiles the hand misses least. Never jokers.
-export function amBotPass(game, seat, count, persona) {
+// Charleston: pass the tiles the hand misses least. Never jokers. When the pass may go blind
+// (blind true), stop once giving up the next tile would cost more than a fifth of the hand's
+// score: the rest go on blind, so the bot keeps the tiles it wants.
+export function amBotPass(game, seat, count, persona, blind = false) {
   const p = game.h.players[seat];
   const ctx = context(game, seat, persona, []);
   const c = amCounts(p.hand);
   const out = [];
   const hand = p.hand.slice();
+  let s0 = blind ? score(ctx, c).s : 0;
   for (let i = 0; i < count; i++) {
-    const { t: bestT } = bestToPass(ctx, c);
+    const { t: bestT, s: bestS } = bestToPass(ctx, c);
     if (bestT < 0) break;
+    if (blind && bestS < s0 * BLIND_KEEP) break;
+    s0 = bestS;
     c[bestT]--;
     const id = hand.find((x) => amType(x) === bestT);
     hand.splice(hand.indexOf(id), 1);
@@ -223,7 +229,7 @@ export function amBotCourtesy(game, seat, persona) {
 export function makeAmBot(persona) {
   return {
     persona,
-    decideCharleston: (game, seat, { count }) => amBotPass(game, seat, count, persona),
+    decideCharleston: (game, seat, { count, blind }) => amBotPass(game, seat, count, persona, blind),
     decideVote: (game, seat) => amBotVote(game, seat, persona),
     decideCourtesy: (game, seat) => amBotCourtesy(game, seat, persona),
     decideTurn: (game, seat, opts) => amBotTurn(game, seat, opts, persona),

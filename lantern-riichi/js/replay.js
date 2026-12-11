@@ -14,6 +14,8 @@
 //                                         n tiles in the set, the called one last
 //   k s a 4 T…  closed kan                k s k 1 T kan added to a pon
 //   p d n T… ×4 Charleston pass in direction d (1 right, 2 across, 3 left): each seat's count and tiles
+//   b d n T… ×4 m T… ×4  a pass with blind passes: the tiles each seat gave from its hand, then
+//                        the tiles each seat kept (they may come from further round the table)
 //   w s o i n T… joker swap: seat s swapped into exposure i of seat o, which now holds these n tiles
 //   f s n T… m T… Hong Kong bonus tiles: seat s set n flowers aside and drew m replacements
 
@@ -77,9 +79,11 @@ export function createRecorder(previous = []) {
           if (d.kind === 'ankan') push(`k${d.seat}a${d.meld.tiles.length}${encAll(d.meld.tiles)}`);
           else push(`k${d.seat}k1${enc(d.meld.added)}`);
           break;
-        case 'charleston':
-          push(`p${d.dir}${d.passed.map((ids) => `${ids.length}${encAll(ids)}`).join('')}`);
+        case 'charleston': {
+          const list = (all) => all.map((ids) => `${ids.length}${encAll(ids)}`).join('');
+          push(d.got ? `b${d.dir}${list(d.passed)}${list(d.got)}` : `p${d.dir}${list(d.passed)}`);
           break;
+        }
         case 'flower':
           push(`f${d.seat}${d.tiles.length}${encAll(d.tiles)}${d.replaced.length}${encAll(d.replaced)}`);
           break;
@@ -121,6 +125,11 @@ export function parseMoves(ev) {
       const dir = num();
       const passed = [0, 1, 2, 3].map(() => tiles(num()));
       out.push({ type: 'pass', dir, passed });
+    } else if (c === 'b') {
+      const dir = num();
+      const passed = [0, 1, 2, 3].map(() => tiles(num()));
+      const got = [0, 1, 2, 3].map(() => tiles(num()));
+      out.push({ type: 'pass', dir, passed, got });
     } else if (c === 'w') {
       const seat = num(), owner = num(), idx = num(), n = num();
       out.push({ type: 'swap', seat, owner, idx, tiles: tiles(n) });
@@ -219,7 +228,8 @@ export function replayStates(rep) {
         break;
       case 'pass':
         for (let s = 0; s < 4; s++) for (const id of m.passed[s]) take(n.hands[s], id);
-        for (let s = 0; s < 4; s++) n.hands[(s + m.dir) % 4].push(...m.passed[s]);
+        if (m.got) for (let s = 0; s < 4; s++) n.hands[s].push(...m.got[s]);
+        else for (let s = 0; s < 4; s++) n.hands[(s + m.dir) % 4].push(...m.passed[s]);
         n.passes++;
         break;
       case 'swap': {

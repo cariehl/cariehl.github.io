@@ -2,7 +2,10 @@
 //
 // Seats are 0-3 and never move; the deal (East) passes to the right after every hand.
 // Each seat has an agent with these (possibly async) methods:
-//   decideCharleston(game, seat, { count, dir, stage })  -> array of `count` tile ids to pass
+//   decideCharleston(game, seat, { count, dir, stage, blind })
+//                                      -> array of `count` tile ids to pass. When blind is true
+//                                         (the first left and the last right), it may hold fewer:
+//                                         the rest are passed blind (see routePass)
 //   decideVote(game, seat)                                -> true to play the second Charleston
 //   decideCourtesy(game, seat)                            -> 0..3 tiles to offer across
 //   decideTurn(game, seat, opts)       -> { type: 'discard', tile } | { type: 'mahjong' }
@@ -107,23 +110,39 @@ export class AmericanGame extends TableGame {
 
   // ---------------------------------------------------------------- the Charleston
 
+  // The last pass of each Charleston (the first left, the second's right) may be passed blind.
+  static blindAllowed(stage, dir) {
+    return (stage === 'first' && dir === 3) || (stage === 'second' && dir === 1);
+  }
+
   async collectPasses(dir, stage, counts) {
     const H = this.h;
     H.charleston = { stage, dir };
+    const blind = AmericanGame.blindAllowed(stage, dir);
     const picks = await Promise.all([0, 1, 2, 3].map((s) => (counts[s]
-      ? Promise.resolve(this.agents[s].decideCharleston(this, s, { count: counts[s], dir, stage }))
+      ? Promise.resolve(this.agents[s].decideCharleston(this, s, { count: counts[s], dir, stage, blind }))
       : [])));
-    const out = picks.map((pick, s) => this.validPass(s, pick, counts[s]));
+    const out = picks.map((pick, s) => this.validPass(s, pick, counts[s], blind));
+    const ev = { stage, dir, passed: out, counts };
     for (let s = 0; s < 4; s++) for (const id of out[s]) H.players[s].hand.splice(H.players[s].hand.indexOf(id), 1);
-    for (let s = 0; s < 4; s++) H.players[(s + dir) % 4].hand.push(...out[s]);
-    await this.emit('charleston', { stage, dir, passed: out, counts });
+    const blinds = out.map((ids, s) => counts[s] - ids.length);
+    if (blinds.some(Boolean)) {
+      ev.blind = blinds;
+      ev.got = routePass(out, blinds, dir);
+      for (let s = 0; s < 4; s++) H.players[s].hand.push(...ev.got[s]);
+    } else {
+      for (let s = 0; s < 4; s++) H.players[(s + dir) % 4].hand.push(...out[s]);
+    }
+    await this.emit('charleston', ev);
     H.charleston = null;
   }
 
-  // a pass must be `count` different tiles from the hand, none of them jokers
-  validPass(seat, pick, count) {
+  // A pass must be `count` different tiles from the hand, none of them jokers. On a blind
+  // pass it may be fewer (even none): the rest are passed blind.
+  validPass(seat, pick, count, blind = false) {
     const hand = this.h.players[seat].hand;
-    const ok = Array.isArray(pick) && pick.length === count && new Set(pick).size === count && pick.every((id) => hand.includes(id) && !isJoker(id));
+    const ok = Array.isArray(pick) && (blind ? pick.length <= count : pick.length === count)
+      && new Set(pick).size === pick.length && pick.every((id) => hand.includes(id) && !isJoker(id));
     if (ok) return pick.slice();
     return hand.filter((id) => !isJoker(id)).slice(-count);
   }
@@ -280,3 +299,25 @@ export class AmericanGame extends TableGame {
 }
 
 export { DIRS, JOKER };
+
+// A blind pass: seat s gives own[s] from its hand and then sends on, unseen, the first blind[s]
+// tiles that reach it, so it still passes three. Tiles move a seat at a time until each one
+// stops with a seat that has no blind passes left. Returns the tiles each seat keeps; every
+// seat keeps as many as it gave from its hand. (A blind-passed tile may be a joker: the
+// passer never saw it.)
+export function routePass(own, blind, dir) {
+  const left = blind.slice();
+  const got = [[], [], [], []];
+  let moving = own.map((ids) => ids.slice());
+  while (moving.some((ids) => ids.length)) {
+    const next = [[], [], [], []];
+    for (let s = 0; s < 4; s++) {
+      const to = (s + dir) % 4;
+      for (const id of moving[s]) {
+        if (left[to] > 0) { left[to]--; next[to].push(id); } else got[to].push(id);
+      }
+    }
+    moving = next;
+  }
+  return got;
+}

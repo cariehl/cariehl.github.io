@@ -128,7 +128,12 @@ function logEvent(type, d, g) {
   const say = (x) => { FOCUS.note(x); };
   switch (type) {
     case 'handStart': FOCUS.reset(); ui.peek = null; ui.order = null; lastCaller = null; say(am ? g.handName() : !cn && g.isAllLast ? `${roundName(g.round)}, All Last` : roundName(g.round)); break;
-    case 'charleston': say(`Everyone passed tiles to the ${{ 1: 'right', 2: 'across', 3: 'left' }[d.dir].replace('across', 'player across')}.`); break;
+    case 'charleston': {
+      say(`Everyone passed tiles to the ${{ 1: 'right', 2: 'across', 3: 'left' }[d.dir].replace('across', 'player across')}.`);
+      // who passed blind, and how many
+      if (d.blind) d.blind.forEach((k, s) => { if (k) say(`${s === 0 ? 'You' : names[s]} passed ${k === 1 ? '1 tile' : `${k} tiles`} blind.`); });
+      break;
+    }
     case 'courtesy': say(`You passed ${d.counts[0] === 1 ? '1 tile' : `${d.counts[0]} tiles`} across in the courtesy pass.`); break;
     case 'discard':
       // "Rin called 5 Bam from Kuma (pung), discarded Flower" reads as one move

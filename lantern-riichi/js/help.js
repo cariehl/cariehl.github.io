@@ -203,6 +203,7 @@ export function createHelp(d) {
     ], null, 'defs')}
     <h3>The Charleston</h3>
     <p>Before play starts, everyone passes three tiles to the right, then three across, then three to the left. If all four players agree, a second Charleston passes left, across and then right. Last comes an optional courtesy pass with the player across, of up to three tiles. You both pass as many as the smaller offer. Jokers can never be passed.</p>
+    <p>The last pass of each Charleston (the first one to the left, and the second Charleston’s pass to the right) can be a <b class="blind-word">blind</b> pass. If you don’t want to give up three tiles from your hand, you can pass fewer and make up the rest with tiles being passed to you, sent straight on without looking at them.</p>
     <h3>Play</h3>
     <ul>
       <li>East starts with 14 tiles and discards first, and play moves to the right.</li>
@@ -252,7 +253,7 @@ export function createHelp(d) {
     ])}
     <p>${BTN_SETTINGS_TEXT}</p>
     <h3>Your turn</h3>
-    <p>${tapText()} During the Charleston, pick the tiles to pass and press <b>Pass</b>. When you can call a tile, swap for a joker or call Mahjong, buttons for it appear above your hand. Press <b>Skip</b> to let a tile go by.</p>
+    <p>${tapText()} During the Charleston, pick the tiles to pass and press <b>Pass</b>. On a <b class="blind-word">blind</b> pass you can pick fewer than three, and the <b>Pass</b> button shows a face-down tile for each one that will go blind. When you can call a tile, swap for a joker or call Mahjong, buttons for it appear above your hand. Press <b>Skip</b> to let a tile go by.</p>
     <p>${SORT_TEXT()}</p>
     <p>With Show waits on, the hand on the card you’re closest to shows above your tiles, with how many tiles away you are.</p>
     <h3>Discard hints</h3>

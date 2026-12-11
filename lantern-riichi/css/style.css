@@ -595,6 +595,12 @@ body.american .layer > .melds { gap: 0.6cqw; }
 .card-note { color: var(--accent) !important; margin: 4px 0 0 !important; }
 /* American prompts: the instruction gets its own line, the hint strip clears every button row */
 body.american #actions .note { flex-basis: 100%; text-align: center; text-shadow: 0 1px 2px #000; }
+/* blind passes (first left, last right): the word "blind" and the face-down tiles share one colour */
+.blind-word { color: #8fc1ff; font-weight: 750; }
+#actions .btn.blind-pass { display: flex; align-items: center; gap: 6px; padding: 6px 14px; min-height: 40px; }
+#actions .btn.blind-pass .blind-word { color: #1d4f8c; }
+#actions .blind-backs { display: inline-flex; gap: 2px; }
+#actions .blind-backs .tile { --w: 18px; box-shadow: 0 0 0 1.5px #8fc1ff; border-radius: 3px; }
 body.american #actions .btn.num { min-width: 52px; padding-left: 12px; padding-right: 12px; }
 body.american #dock.acting #waits { bottom: calc(100% + var(--actions-h, 50px)); }
 body.american #center b { font-size: 3.8cqw; }

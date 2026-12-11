@@ -37,9 +37,9 @@ export function createAmericanTable(d) {
   }
 
   const human = {
-    decideCharleston(g, seat, { count, dir, stage }) {
+    decideCharleston(g, seat, { count, dir, stage, blind = false }) {
       return new Promise((resolve) => {
-        ui.pass = { count, dir, stage, sel: [], resolve: (ids) => { ui.pass = null; resolve(ids); d.render(); } };
+        ui.pass = { count, dir, stage, blind, sel: [], resolve: (ids) => { ui.pass = null; resolve(ids); d.render(); } };
         d.render();
       });
     },
@@ -69,7 +69,7 @@ export function createAmericanTable(d) {
 
   function botAgent(persona) {
     return {
-      decideCharleston: (g, seat, o) => amBotPass(g, seat, o.count, persona),
+      decideCharleston: (g, seat, o) => amBotPass(g, seat, o.count, persona, o.blind),
       decideVote: (g, seat) => amBotVote(g, seat, persona),
       decideCourtesy: (g, seat) => amBotCourtesy(g, seat, persona),
       async decideTurn(g, seat, opts) {
@@ -113,7 +113,8 @@ export function createAmericanTable(d) {
         break;
       case 'charleston': {
         const from = (4 - ev.dir) % 4; // the seat whose tiles reach me
-        ui.fresh = new Set(ev.passed[from]);
+        // after a blind pass the tiles you keep may come from further round the table
+        ui.fresh = new Set(ev.got ? ev.got[0] : ev.passed[from]);
         render();
         if (ev.counts[0]) await sleep(350);
         break;
@@ -302,12 +303,30 @@ export function createAmericanTable(d) {
   function fillActions(box) {
     const g = game();
     if (ui.pass) {
-      const { count, dir, sel } = ui.pass;
-      box.appendChild(el('span', 'note', `Pick ${count} · pass ${DIR_NAME[dir]}`));
+      const { count, dir, sel, blind } = ui.pass;
+      const blinds = count - sel.length;
+      box.appendChild(el('span', 'note', blind
+        ? `Pass ${count} tiles ${DIR_NAME[dir]}. You can pick fewer and pass the rest <b class="blind-word">blind</b>.`
+        : `Pick ${count} · pass ${DIR_NAME[dir]}`));
       box.appendChild(btn('Suggest', 'pass', () => {
-        ui.pass.sel = amBotPass(g, 0, count, d.helperPersona());
+        ui.pass.sel = amBotPass(g, 0, count, d.helperPersona(), blind);
         render();
       }));
+      if (blind) {
+        // the button shows what goes: your picked tiles, plus a face-down tile for each blind one
+        const b = el('button', 'btn blind-pass');
+        b.appendChild(el('span', '', blinds === count ? 'Pass' : `Pass ${sel.length}`));
+        if (blinds) {
+          if (blinds < count) b.appendChild(el('span', '', '+'));
+          const backs = el('span', 'blind-backs');
+          for (let i = 0; i < blinds; i++) backs.appendChild(amTile(null, { back: true }));
+          b.appendChild(backs);
+          b.appendChild(el('span', 'blind-word', 'blind'));
+        }
+        b.onclick = () => ui.pass.resolve(sel.slice());
+        box.appendChild(b);
+        return;
+      }
       const b = btn(`Pass ${sel.length}/${count}`, '', () => ui.pass.resolve(sel.slice()));
       b.disabled = sel.length !== count;
       if (b.disabled) b.style.opacity = 0.5;

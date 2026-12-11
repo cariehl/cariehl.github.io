@@ -162,7 +162,12 @@ export function createReplayView(d) {
       }
       case 'kan': return cn() ? `${n[m.seat]} declared ${m.kind === 'ankan' ? 'a concealed kong' : 'an added kong'} of ${tn(m.tiles[0])}` : `${n[m.seat]} declared ${m.kind === 'ankan' ? 'a closed kan' : 'an added kan'} of ${tn(m.tiles[0])}`;
       case 'pass': {
-        const stage = st.passes <= 3 ? 'the first Charleston' : st.passes <= 6 && m.passed.every((x) => x.length === 3) ? 'the second Charleston' : 'the courtesy pass';
+        // blind passes only happen on the last pass of a Charleston, never the courtesy pass
+        const stage = st.passes <= 3 ? 'the first Charleston' : st.passes <= 6 && (m.got || m.passed.every((x) => x.length === 3)) ? 'the second Charleston' : 'the courtesy pass';
+        if (m.got) {
+          const blind = m.passed.map((x, s) => (x.length < 3 ? `${n[s]} ${3 - x.length} blind` : null)).filter(Boolean);
+          return `In ${stage}, everyone passed ${PASS_NAME[m.dir]} (${blind.join(', ')})`;
+        }
         const counts = m.passed.map((x) => x.length);
         return `In ${stage}, everyone passed ${PASS_NAME[m.dir]}${counts.some((c) => c !== 3) ? ` (${counts.join(', ')} tiles)` : ''}`;
       }
