@@ -9,6 +9,7 @@
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0d0b16">
+  <script src="move.js"></script>
   <style>
     :root {
       --bg: #0d0b16;
@@ -23,17 +24,99 @@
     body {
       margin: 0;
       min-height: 100vh;
+      display: flex;
+      flex-direction: column;
       background:
         radial-gradient(1200px 600px at 50% -10%, #2a1f4d 0%, transparent 60%),
         var(--bg);
       color: var(--text);
       font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
-    main { max-width: 1040px; margin: 0 auto; padding: 64px 16px 48px; }
-    header { margin-bottom: 40px; }
-    h1 { margin: 0; font-size: clamp(2rem, 5vw, 2.8rem); letter-spacing: -0.02em; }
-    header p { margin: 8px 0 0; color: var(--dim); }
+    main { width: 100%; max-width: 1040px; margin: 0 auto; padding: 24px 16px 48px; flex: 1; }
+    a { color: var(--accent); }
 
+    /* ---- top bar: handle on the left, social links on the right ---- */
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .handle { font-weight: 600; font-size: 1.05rem; color: var(--text); text-decoration: none; letter-spacing: .01em; }
+    .handle span { color: var(--accent); }
+    .social { display: flex; gap: 8px; }
+    .social a {
+      width: 40px; height: 40px; border-radius: 50%;
+      display: grid; place-items: center;
+      color: var(--dim); background: var(--panel); border: 1px solid var(--line);
+      transition: color .15s ease, border-color .15s ease, transform .15s ease;
+    }
+    .social a:hover, .social a:focus-visible { color: var(--text); border-color: var(--accent); transform: translateY(-2px); outline: none; }
+    .social svg { width: 20px; height: 20px; fill: currentColor; }
+
+    /* ---- intro ---- */
+    .intro { display: flex; align-items: center; gap: 18px; margin: 36px 0 28px; }
+    .logo { width: 72px; height: 72px; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px var(--line), 0 8px 30px rgba(242, 201, 107, .12); }
+    h1 { margin: 0; font-size: clamp(1.8rem, 5vw, 2.6rem); line-height: 1.15; letter-spacing: -0.02em; }
+    .intro p { margin: 4px 0 0; color: var(--dim); }
+
+    /* ---- tabs ---- */
+    .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 28px; overflow-x: auto; scrollbar-width: none; }
+    .tabs a {
+      position: relative;
+      padding: 10px 16px 12px;
+      color: var(--dim);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 1.05rem;
+      white-space: nowrap;
+      transition: color .15s ease;
+    }
+    .tabs a::after {
+      content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 3px;
+      border-radius: 3px 3px 0 0; background: var(--accent);
+      transform: scaleX(0); transition: transform .2s ease;
+    }
+    .tabs a:hover { color: var(--text); }
+    .tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
+    .tabs a[aria-selected="true"] { color: var(--text); }
+    .tabs a[aria-selected="true"]::after { transform: scaleX(1); }
+    .tabs .count { color: var(--dim); font-weight: 400; font-size: .85rem; margin-left: 4px; }
+
+    .panel[hidden] { display: none; }
+    .panel.enter-right { animation: from-right .25s ease both; }
+    .panel.enter-left { animation: from-left .25s ease both; }
+    @keyframes from-right { from { opacity: 0; transform: translateX(24px); } }
+    @keyframes from-left { from { opacity: 0; transform: translateX(-24px); } }
+    @media (prefers-reduced-motion: reduce) { .panel.enter-right, .panel.enter-left { animation: none; } }
+
+    /* ---- about ---- */
+    .about {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 200px 1fr;
+      gap: 8px 28px;
+    }
+    .photo {
+      width: 200px; aspect-ratio: 4 / 5; border-radius: 12px; overflow: hidden;
+      background: linear-gradient(160deg, #2a1f4d, #171425); border: 1px solid var(--line);
+      display: grid; place-items: center; color: var(--accent); font-size: 4rem; font-weight: 700;
+    }
+    .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .about h2 { margin: 0 0 8px; font-size: 1.5rem; }
+    .about p { margin: 0 0 12px; color: var(--dim); }
+    .about .more { grid-column: 1 / -1; margin-top: 12px; padding-top: 20px; border-top: 1px solid var(--line); }
+    .about .more p:last-child { margin-bottom: 0; }
+    .jump { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .jump a {
+      font-size: .95rem; font-weight: 600; text-decoration: none;
+      padding: 8px 16px; border-radius: 999px; border: 1px solid var(--accent);
+    }
+    .jump a.primary { background: var(--accent); color: var(--bg); }
+    @media (max-width: 600px) {
+      .about { grid-template-columns: 1fr; padding: 18px; }
+      .photo { width: 140px; }
+    }
+
+    /* ---- game and app cards ---- */
     .games {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
@@ -83,7 +166,6 @@
       padding: 6px 14px;
       cursor: pointer;
     }
-    .filter .group { display: inline-flex; flex-wrap: wrap; gap: 8px; margin-right: 8px; }
     .filter button[aria-pressed="true"] { color: var(--bg); background: var(--accent); border-color: var(--accent); font-weight: 600; }
     .filter button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     .tags span.mobile { border-color: var(--accent); color: var(--accent); }
@@ -118,212 +200,276 @@
       text-align: center;
       padding: 24px;
     }
-    footer { margin-top: 48px; color: var(--dim); font-size: .85rem; }
-    footer a { color: var(--dim); }
+    footer { padding: 24px 16px 32px; color: var(--dim); font-size: .85rem; text-align: center; }
   </style>
 </head>
 <body>
   <main>
-    <header>
-      <h1>Games and apps</h1>
-      <p>Small games and tools that run in your browser. No install, no account. Tap ☆ on a card to keep your favorites at the top.</p>
+    <header class="top">
+      <a class="handle" href="#about"><span>@</span>cariehl</a>
+      <nav class="social" aria-label="Elsewhere">
+        <a href="https://github.com/cariehl" title="GitHub" aria-label="GitHub">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        </a>
+      </nav>
     </header>
 
-    <div class="filter">
-      <span class="filter-label">Show</span>
-      <span class="group" role="group" aria-label="Kind">
-        <button type="button" data-kind="all" aria-pressed="true">All</button>
-        <button type="button" data-kind="game" aria-pressed="false">🎮 Games</button>
-        <button type="button" data-kind="app" aria-pressed="false">🛠️ Apps</button>
-      </span>
-      <button type="button" data-mobile-toggle aria-pressed="false">📱 Mobile-friendly</button>
+    <div class="intro">
+      <img class="logo" src="icons/icon.svg" alt="" width="72" height="72">
+      <div>
+        <h1>Games and apps</h1>
+        <p>Small games and tools that run in your browser. No install, no account.</p>
+      </div>
     </div>
 
-    <section class="games">
-      <!-- To add a game: put its build in a folder (like orbs/) and copy this <a> block.
-           Add data-mobile and a <span class="mobile">Mobile-friendly</span> tag if it plays well on a phone.
-           For an app or tool rather than a game, add data-kind="app" and an <span>App</span> tag, and say "Open →".
-           If part of it needs the internet (online matches, a server), add data-online="what needs a connection";
-           the offline panel shows it. Then regenerate offline.json with offline-manifest.mjs so the game can be saved for offline. -->
-      <a class="game" href="orbs/" data-online="Online matches need a connection">
-        <img src="img/orbs.jpg" alt="The Orbs of Magic hex battlefield" width="800" height="450">
-        <div class="body">
-          <h2>🔮 Orbs of Magic</h2>
-          <p>A tactical card battler. Summon units onto a hex battlefield, give them orders, and shatter the enemy Sanctum.</p>
-          <div class="tags"><span>Card game</span><span>Tactics</span><span>vs AI</span></div>
-          <span class="play">Play →</span>
-        </div>
-      </a>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <a href="#about" id="tab-about" role="tab" aria-controls="panel-about" aria-selected="true">About me</a>
+      <a href="#games" id="tab-games" role="tab" aria-controls="panel-games" aria-selected="false">🎮 Games<span class="count"></span></a>
+      <a href="#apps" id="tab-apps" role="tab" aria-controls="panel-apps" aria-selected="false">🛠️ Apps<span class="count"></span></a>
+    </nav>
 
-      <a class="game" href="guidle/" data-mobile>
-        <img src="img/guidle.jpg" alt="A GUIDle roll with its matched characters lit up and badges below" width="800" height="450">
-        <div class="body">
-          <h2>🔢 GUIDle</h2>
-          <p>One random UUID a day. Collect badges for the patterns hiding inside it, each worth its odds, and see how your roll ranks.</p>
-          <div class="tags"><span class="mobile">Mobile-friendly</span><span>Daily</span><span>Luck</span><span>Collecting</span></div>
-          <span class="play">Play →</span>
+    <!-- Panels use ids without the "#about"/"#games"/"#apps" hash names, so following a tab link doesn't scroll. -->
+    <section class="panel" id="panel-about" role="tabpanel" aria-labelledby="tab-about">
+      <!-- About me: swap the .photo letter for <img src="img/me.jpg" alt="..."> and replace the text. -->
+      <article class="about">
+        <div class="photo" aria-hidden="true">C</div>
+        <div>
+          <h2>Hi, I'm Cooper.</h2>
+          <p>I make games and small tools that run in a web browser: tactics roguelites, mahjong, a toy train set, survival sims and the odd editor.</p>
+          <p>Everything here is free. It runs on a desktop, most of it runs on a phone too, and you can save any game for offline play.</p>
+          <div class="jump">
+            <a class="primary" href="#games">Browse the games →</a>
+            <a href="#apps">See the apps</a>
+          </div>
         </div>
-      </a>
-
-      <a class="game" href="hexbound/">
-        <img src="img/hexbound.jpg" alt="A party of four heroes facing skeletons and soul lanterns on a hex battlefield in a barrow" width="800" height="450">
-        <div class="body">
-          <h2>⬢ Hexbound Tactics</h2>
-          <p>A turn-based tactics roguelite. Build a party of four, then fight across a three-act campaign of hex battles, events and merchants.</p>
-          <div class="tags"><span>Tactics</span><span>Roguelite</span><span>Party builder</span></div>
-          <span class="play">Play →</span>
+        <div class="more">
+          <p>Each game starts as an idea I want to play myself and grows from there. Tap ☆ on any card to keep your favorites at the top, and check back: there's more on the way.</p>
         </div>
-      </a>
-
-      <a class="game" href="hexmancer/" data-mobile>
-        <img src="img/hexmancer.jpg" alt="A wizard surrounded by imps on a hex board, aiming a fireball" width="800" height="450">
-        <div class="body">
-          <h2>🧙 Hexmancer</h2>
-          <p>A turn-based wizard roguelite. Gather fire, frost and storm orbs, dodge telegraphed attacks, and level spell masteries that carry between runs.</p>
-          <div class="tags"><span class="mobile">Mobile-friendly</span><span>Roguelite</span><span>Tactics</span><span>Daily</span></div>
-          <span class="play">Play →</span>
-        </div>
-      </a>
-
-      <a class="game" href="deep-space/" data-mobile>
-        <img src="img/deep-space.jpg" alt="The battered ship Kestrel drifting through scrap and ice, a cat in its cockpit window" width="800" height="450">
-        <div class="body">
-          <h2>🛰️ Deep Space</h2>
-          <p>An idle survival game. Alone on a broken ship past the edge of the charts, salvage, keep the air flowing, grow a talent constellation and jump your way home.</p>
-          <div class="tags"><span class="mobile">Mobile-friendly</span><span>Idle</span><span>Survival</span><span>Talent tree</span></div>
-          <span class="play">Play →</span>
-        </div>
-      </a>
-
-      <a class="game" href="waybill/" data-mobile>
-        <img src="img/waybill.jpg" alt="A covered wagon and mule team crossing the plains at dusk beside a sandstone bluff" width="800" height="450">
-        <div class="body">
-          <h2>📜 Waybill</h2>
-          <p>Independence to Santa Fe, 1844. Take your missing brother's wagon down the trade road and make every small decision count: what to buy, what to carry, what to leave by the trail.</p>
-          <div class="tags"><span class="mobile">Mobile-friendly</span><span>Story</span><span>Trail</span><span>Trading</span></div>
-          <span class="play">Play →</span>
-        </div>
-      </a>
-
-      <a class="game" href="hearthwild/">
-        <img src="img/hearthwild.jpg" alt="Three settlers and a campfire in a clearing between a river and birch woods, on a hex map" width="800" height="450">
-        <div class="body">
-          <h2>🔥 Hearthwild</h2>
-          <p>Three settlers, a handcart and one season before the cold. A wilderness colony simulation where hunger, body heat, wounds, weather and wildlife are all modelled, and you guide people who decide for themselves.</p>
-          <div class="tags"><span>Colony sim</span><span>Survival</span><span>Simulation</span></div>
-          <span class="play">Play →</span>
-        </div>
-      </a>
-
-      <a class="game" href="whistlebrook/">
-        <img src="img/whistlebrook.jpg" alt="A voxel toy town with red-roofed houses, a station and a red steam train on a loop of track" width="800" height="450">
-        <div class="body">
-          <h2>🚂 Whistlebrook</h2>
-          <p>A toy train town on a tabletop. Lay track, build houses, shops and stations, and run little steam trains for the townsfolk, who ride, chatter and pay their fares.</p>
-          <div class="tags"><span>Builder</span><span>Trains</span><span>Cozy</span></div>
-          <span class="play">Play →</span>
-        </div>
-      </a>
-
-      <a class="game" href="lantern-riichi/" data-mobile>
-        <img src="img/lantern-riichi.jpg" alt="A mahjong table seen from above, with four discard ponds around a score display and a hand of tiles at the bottom" width="800" height="450">
-        <div class="body">
-          <h2>🏮 Lantern Mahjong</h2>
-          <p>Four-player riichi or American mahjong against six bots with their own habits: a caller, a wall, a closed-hand purist, a value hunter, a gambler and a steady hand. American plays a 2026 card (or your own) with the Charleston and jokers, and focus mode shows a big hand and the hands you're closest to. Win coins, borrow from the bank, and dress up your table.</p>
-          <div class="tags"><span class="mobile">Mobile-friendly</span><span>Mahjong</span><span>Tiles</span><span>Bots</span></div>
-          <span class="play">Play →</span>
-        </div>
-      </a>
-
-      <a class="game" href="faraday/">
-        <img src="img/faraday.jpg" alt="A survivor with a flashlight on a dark street at night, watched by white home robots and a searchlight drone" width="800" height="450">
-        <div class="body">
-          <h2>📡 Faraday County</h2>
-          <p>October 2034. The home robots stopped taking orders. Scavenge an isometric town, barricade a house, stay quiet, and see how long one life lasts.</p>
-          <div class="tags"><span>Survival</span><span>Sandbox</span><span>Stealth</span></div>
-          <span class="play">Play →</span>
-        </div>
-      </a>
-
-      <a class="game" href="overcharge/">
-        <img src="img/overcharge.jpg" alt="A gunner in a neon arena facing a horde at sunset" width="800" height="450">
-        <div class="body">
-          <h2>⚡ Overcharge</h2>
-          <p>A third-person, round-based roguelite shooter. Aim, dash and swap abilities as each wave of the horde hits harder, then face the boss on round 10.</p>
-          <div class="tags"><span>Shooter</span><span>Roguelite</span><span>Rounds</span></div>
-          <span class="play">Play →</span>
-        </div>
-      </a>
-
-      <a class="game" href="mechscape/" data-online="Friends' servers need a connection">
-        <img src="img/mechscape.jpg" alt="An android pilot in a walled scrapyard camp with a manufactory, workbench and storage lockers" width="800" height="450">
-        <div class="body">
-          <h2>🤖 MechScape</h2>
-          <p>A tick-based MMO-style adventure. Salvage, fight and craft as an android pilot, then build a mech together. Play alone in your browser or join a friend's server.</p>
-          <div class="tags"><span>RPG</span><span>Multiplayer</span><span>Crafting</span></div>
-          <span class="play">Play →</span>
-        </div>
-      </a>
-
-      <a class="game" href="voxel-studio/" data-kind="app">
-        <img src="img/voxel-studio.jpg" alt="The Voxel Studio editor posing the bones of a voxel adventurer mid-wave" width="800" height="450">
-        <div class="body">
-          <h2>🧊 Voxel Studio</h2>
-          <p>A voxel model editor that animates like pixel art. Draw frames by hand, or rig the model with bones, pose it and bake the poses into voxel frames. Exports sprite sheets and .glb.</p>
-          <div class="tags"><span>App</span><span>Voxel art</span><span>Animation</span><span>3D export</span></div>
-          <span class="play">Open →</span>
-        </div>
-      </a>
-
-      <div class="soon">More on the way.</div>
+      </article>
     </section>
-    <p class="empty" id="empty" hidden>Nothing matches this filter yet.</p>
 
-    <footer>
-      <a href="https://github.com/cariehl">github.com/cariehl</a>
-    </footer>
+    <section class="panel" id="panel-games" role="tabpanel" aria-labelledby="tab-games" hidden>
+      <div class="filter">
+        <span class="filter-label">Show</span>
+        <button type="button" data-mobile-toggle aria-pressed="false">📱 Mobile-friendly only</button>
+      </div>
+
+      <div class="games">
+        <!-- To add a game: put its build in a folder (like orbs/) and copy one of these <a> blocks.
+             Add data-mobile and a <span class="mobile">Mobile-friendly</span> tag if it plays well on a phone.
+             An app or tool rather than a game goes in the Apps tab below, with an <span>App</span> tag and "Open →".
+             If part of it needs the internet (online matches, a server), add data-online="what needs a connection";
+             the offline panel shows it. Then regenerate offline.json with offline-manifest.mjs so it can be saved for offline. -->
+        <a class="game" href="lantern-riichi/" data-mobile>
+          <img src="img/lantern-riichi.jpg" alt="A mahjong table seen from above, with four discard ponds around a score display and a hand of tiles at the bottom" width="800" height="450">
+          <div class="body">
+            <h2>🏮 Lantern Mahjong</h2>
+            <p>Four-player riichi or American mahjong against six bots with their own habits: a caller, a wall, a closed-hand purist, a value hunter, a gambler and a steady hand. American plays a 2026 card (or your own) with the Charleston and jokers, and focus mode shows a big hand and the hands you're closest to. Win coins, borrow from the bank, and dress up your table.</p>
+            <div class="tags"><span class="mobile">Mobile-friendly</span><span>Mahjong</span><span>Tiles</span><span>Bots</span></div>
+            <span class="play">Play →</span>
+          </div>
+        </a>
+
+        <a class="game" href="orbs/" data-online="Online matches need a connection">
+          <img src="img/orbs.jpg" alt="The Orbs of Magic hex battlefield" width="800" height="450">
+          <div class="body">
+            <h2>🔮 Orbs of Magic</h2>
+            <p>A tactical card battler. Summon units onto a hex battlefield, give them orders, and shatter the enemy Sanctum.</p>
+            <div class="tags"><span>Card game</span><span>Tactics</span><span>vs AI</span></div>
+            <span class="play">Play →</span>
+          </div>
+        </a>
+
+        <a class="game" href="hexbound/">
+          <img src="img/hexbound.jpg" alt="A party of four heroes facing skeletons and soul lanterns on a hex battlefield in a barrow" width="800" height="450">
+          <div class="body">
+            <h2>⬢ Hexbound Tactics</h2>
+            <p>A turn-based tactics roguelite. Build a party of four, then fight across a three-act campaign of hex battles, events and merchants.</p>
+            <div class="tags"><span>Tactics</span><span>Roguelite</span><span>Party builder</span></div>
+            <span class="play">Play →</span>
+          </div>
+        </a>
+
+        <a class="game" href="hexmancer/" data-mobile>
+          <img src="img/hexmancer.jpg" alt="A wizard surrounded by imps on a hex board, aiming a fireball" width="800" height="450">
+          <div class="body">
+            <h2>🧙 Hexmancer</h2>
+            <p>A turn-based wizard roguelite. Gather fire, frost and storm orbs, dodge telegraphed attacks, and level spell masteries that carry between runs.</p>
+            <div class="tags"><span class="mobile">Mobile-friendly</span><span>Roguelite</span><span>Tactics</span><span>Daily</span></div>
+            <span class="play">Play →</span>
+          </div>
+        </a>
+
+        <a class="game" href="guidle/" data-mobile>
+          <img src="img/guidle.jpg" alt="A GUIDle roll with its matched characters lit up and badges below" width="800" height="450">
+          <div class="body">
+            <h2>🔢 GUIDle</h2>
+            <p>One random UUID a day. Collect badges for the patterns hiding inside it, each worth its odds, and see how your roll ranks.</p>
+            <div class="tags"><span class="mobile">Mobile-friendly</span><span>Daily</span><span>Luck</span><span>Collecting</span></div>
+            <span class="play">Play →</span>
+          </div>
+        </a>
+
+        <a class="game" href="deep-space/" data-mobile>
+          <img src="img/deep-space.jpg" alt="The battered ship Kestrel drifting through scrap and ice, a cat in its cockpit window" width="800" height="450">
+          <div class="body">
+            <h2>🛰️ Deep Space</h2>
+            <p>An idle survival game. Alone on a broken ship past the edge of the charts, salvage, keep the air flowing, grow a talent constellation and jump your way home.</p>
+            <div class="tags"><span class="mobile">Mobile-friendly</span><span>Idle</span><span>Survival</span><span>Talent tree</span></div>
+            <span class="play">Play →</span>
+          </div>
+        </a>
+
+        <a class="game" href="waybill/" data-mobile>
+          <img src="img/waybill.jpg" alt="A covered wagon and mule team crossing the plains at dusk beside a sandstone bluff" width="800" height="450">
+          <div class="body">
+            <h2>📜 Waybill</h2>
+            <p>Independence to Santa Fe, 1844. Take your missing brother's wagon down the trade road and make every small decision count: what to buy, what to carry, what to leave by the trail.</p>
+            <div class="tags"><span class="mobile">Mobile-friendly</span><span>Story</span><span>Trail</span><span>Trading</span></div>
+            <span class="play">Play →</span>
+          </div>
+        </a>
+
+        <a class="game" href="hearthwild/">
+          <img src="img/hearthwild.jpg" alt="Three settlers and a campfire in a clearing between a river and birch woods, on a hex map" width="800" height="450">
+          <div class="body">
+            <h2>🔥 Hearthwild</h2>
+            <p>Three settlers, a handcart and one season before the cold. A wilderness colony simulation where hunger, body heat, wounds, weather and wildlife are all modelled, and you guide people who decide for themselves.</p>
+            <div class="tags"><span>Colony sim</span><span>Survival</span><span>Simulation</span></div>
+            <span class="play">Play →</span>
+          </div>
+        </a>
+
+        <a class="game" href="whistlebrook/">
+          <img src="img/whistlebrook.jpg" alt="A voxel toy town with red-roofed houses, a station and a red steam train on a loop of track" width="800" height="450">
+          <div class="body">
+            <h2>🚂 Whistlebrook</h2>
+            <p>A toy train town on a tabletop. Lay track, build houses, shops and stations, and run little steam trains for the townsfolk, who ride, chatter and pay their fares.</p>
+            <div class="tags"><span>Builder</span><span>Trains</span><span>Cozy</span></div>
+            <span class="play">Play →</span>
+          </div>
+        </a>
+
+        <a class="game" href="faraday/">
+          <img src="img/faraday.jpg" alt="A survivor with a flashlight on a dark street at night, watched by white home robots and a searchlight drone" width="800" height="450">
+          <div class="body">
+            <h2>📡 Faraday County</h2>
+            <p>October 2034. The home robots stopped taking orders. Scavenge an isometric town, barricade a house, stay quiet, and see how long one life lasts.</p>
+            <div class="tags"><span>Survival</span><span>Sandbox</span><span>Stealth</span></div>
+            <span class="play">Play →</span>
+          </div>
+        </a>
+
+        <a class="game" href="overcharge/">
+          <img src="img/overcharge.jpg" alt="A gunner in a neon arena facing a horde at sunset" width="800" height="450">
+          <div class="body">
+            <h2>⚡ Overcharge</h2>
+            <p>A third-person, round-based roguelite shooter. Aim, dash and swap abilities as each wave of the horde hits harder, then face the boss on round 10.</p>
+            <div class="tags"><span>Shooter</span><span>Roguelite</span><span>Rounds</span></div>
+            <span class="play">Play →</span>
+          </div>
+        </a>
+
+        <a class="game" href="mechscape/" data-online="Friends' servers need a connection">
+          <img src="img/mechscape.jpg" alt="An android pilot in a walled scrapyard camp with a manufactory, workbench and storage lockers" width="800" height="450">
+          <div class="body">
+            <h2>🤖 MechScape</h2>
+            <p>A tick-based MMO-style adventure. Salvage, fight and craft as an android pilot, then build a mech together. Play alone in your browser or join a friend's server.</p>
+            <div class="tags"><span>RPG</span><span>Multiplayer</span><span>Crafting</span></div>
+            <span class="play">Play →</span>
+          </div>
+        </a>
+        <div class="soon">More on the way.</div>
+      </div>
+      <p class="empty" hidden>No mobile-friendly games yet. Turn the filter off to see them all.</p>
+    </section>
+
+    <section class="panel" id="panel-apps" role="tabpanel" aria-labelledby="tab-apps" hidden>
+      <div class="games">
+        <a class="game" href="voxel-studio/">
+          <img src="img/voxel-studio.jpg" alt="The Voxel Studio editor posing the bones of a voxel adventurer mid-wave" width="800" height="450">
+          <div class="body">
+            <h2>🧊 Voxel Studio</h2>
+            <p>A voxel model editor that animates like pixel art. Draw frames by hand, or rig the model with bones, pose it and bake the poses into voxel frames. Exports sprite sheets and .glb.</p>
+            <div class="tags"><span>App</span><span>Voxel art</span><span>Animation</span><span>3D export</span></div>
+            <span class="play">Open →</span>
+          </div>
+        </a>
+        <div class="soon">More on the way.</div>
+      </div>
+    </section>
   </main>
+
+  <footer>© <span id="year">2026</span> cariehl. All rights reserved.</footer>
+
   <script>
     (() => {
-      const KIND = 'games.kind', MOBILE = 'games.filter', FAVS = 'games.favorites';
-      const kindButtons = document.querySelectorAll('.filter [data-kind]');
-      const mobileButton = document.querySelector('.filter [data-mobile-toggle]');
-      const grid = document.querySelector('.games');
-      const soon = grid.querySelector('.soon');
-      const cards = [...grid.querySelectorAll('a.game')];
+      const TAB = 'site.tab', MOBILE = 'games.filter', FAVS = 'games.favorites';
+      const load = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+      const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+      document.getElementById('year').textContent = Math.max(2026, new Date().getFullYear());
+
+      // ---- tabs: #about, #games, #apps; the last one opened is remembered ----
+      const TABS = ['about', 'games', 'apps'];
+      const tabLinks = Object.fromEntries(TABS.map(t => [t, document.getElementById(`tab-${t}`)]));
+      const panels = Object.fromEntries(TABS.map(t => [t, document.getElementById(`panel-${t}`)]));
+      let current = null;
+      function show(tab, animate) {
+        if (!TABS.includes(tab)) tab = 'about';
+        if (tab === current) return;
+        const from = TABS.indexOf(current);
+        for (const t of TABS) {
+          const on = t === tab;
+          tabLinks[t].setAttribute('aria-selected', String(on));
+          tabLinks[t].tabIndex = on ? 0 : -1;
+          panels[t].hidden = !on;
+          panels[t].classList.remove('enter-left', 'enter-right');
+        }
+        if (animate && from >= 0) panels[tab].classList.add(TABS.indexOf(tab) > from ? 'enter-right' : 'enter-left');
+        current = tab;
+        store(TAB, tab);
+      }
+      const fromHash = () => location.hash.slice(1);
+      window.addEventListener('hashchange', () => show(fromHash(), true));
+      document.querySelector('.tabs').addEventListener('keydown', e => {
+        const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+        if (!step) return;
+        const next = TABS[(TABS.indexOf(current) + step + TABS.length) % TABS.length];
+        location.hash = next;
+        tabLinks[next].focus();
+      });
+      show(TABS.includes(fromHash()) ? fromHash() : load(TAB), false);
+
+      // ---- mobile-friendly filter (Games tab) ----
+      const gamesGrid = panels.games.querySelector('.games');
+      const mobileButton = document.querySelector('[data-mobile-toggle]');
       const isMobile = (navigator.userAgentData && navigator.userAgentData.mobile) ||
         /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
         (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ||
         matchMedia('(pointer: coarse) and (hover: none)').matches;
-      const load = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-      const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-      const savedKind = load(KIND), savedMobile = load(MOBILE);
-      const state = {
-        kind: ['all', 'game', 'app'].includes(savedKind) ? savedKind : 'all',
-        mobile: savedMobile === 'mobile' || savedMobile === 'all' ? savedMobile === 'mobile' : isMobile,
-      };
-
-      function apply() {
+      const savedMobile = load(MOBILE);
+      let mobileOnly = savedMobile === 'mobile' || savedMobile === 'all' ? savedMobile === 'mobile' : isMobile;
+      function applyFilter() {
         let shown = 0;
-        cards.forEach(card => {
-          const kind = card.dataset.kind || 'game';
-          const hide = (state.kind !== 'all' && kind !== state.kind) || (state.mobile && !card.hasAttribute('data-mobile'));
+        for (const card of gamesGrid.querySelectorAll('a.game')) {
+          const hide = mobileOnly && !card.hasAttribute('data-mobile');
           card.parentNode.hidden = hide;
           if (!hide) shown++;
-        });
-        kindButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kind === state.kind)));
-        mobileButton.setAttribute('aria-pressed', String(state.mobile));
-        document.getElementById('empty').hidden = shown > 0;
+        }
+        mobileButton.setAttribute('aria-pressed', String(mobileOnly));
+        panels.games.querySelector('.empty').hidden = shown > 0;
       }
-      kindButtons.forEach(b => b.addEventListener('click', () => { state.kind = b.dataset.kind; store(KIND, state.kind); apply(); }));
-      mobileButton.addEventListener('click', () => { state.mobile = !state.mobile; store(MOBILE, state.mobile ? 'mobile' : 'all'); apply(); });
+      mobileButton.addEventListener('click', () => { mobileOnly = !mobileOnly; store(MOBILE, mobileOnly ? 'mobile' : 'all'); applyFilter(); });
+      for (const t of ['games', 'apps']) {
+        tabLinks[t].querySelector('.count').textContent = panels[t].querySelectorAll('a.game').length;
+      }
 
-      // Favorites: a star on each card; starred cards sort to the top, in page order.
+      // ---- favorites: a star on each card; starred cards sort first, in page order ----
       // Saved as a list of card folders (like "orbs") so renaming a game keeps it.
-      const slug = card => card.getAttribute('href').replace(/\/$/, '');
       const loadFavs = () => { try { const v = JSON.parse(load(FAVS)); return new Set(Array.isArray(v) ? v : []); } catch (e) { return new Set(); } };
       let favs = loadFavs();
-      const entries = cards.map(card => {
+      const entries = [...document.querySelectorAll('.games a.game')].map(card => {
+        const grid = card.closest('.games');
         const wrap = document.createElement('div');
         wrap.className = 'card';
         card.before(wrap);
@@ -332,7 +478,11 @@
         star.type = 'button';
         star.className = 'fav';
         wrap.appendChild(star);
-        const entry = { card, wrap, star, slug: slug(card), name: card.querySelector('h2').textContent.replace(/^[^\p{L}\p{N}]+/u, '').trim() };
+        const entry = {
+          card, wrap, star, grid,
+          slug: card.getAttribute('href').replace(/\/$/, ''),
+          name: card.querySelector('h2').textContent.replace(/^[^\p{L}\p{N}]+/u, '').trim(),
+        };
         star.addEventListener('click', () => {
           favs = loadFavs();
           if (favs.has(entry.slug)) favs.delete(entry.slug); else favs.add(entry.slug);
@@ -352,11 +502,11 @@
           e.star.setAttribute('aria-label', `Favorite ${e.name}`);
         }
         const ordered = [...entries.filter(e => favs.has(e.slug)), ...entries.filter(e => !favs.has(e.slug))];
-        for (const e of ordered) grid.insertBefore(e.wrap, soon);
+        for (const e of ordered) e.grid.insertBefore(e.wrap, e.grid.querySelector('.soon'));
       }
       window.addEventListener('storage', e => { if (e.key === FAVS) { favs = loadFavs(); sortFavs(); } });
       sortFavs();
-      apply();
+      applyFilter();
     })();
   </script>
   <script src="offline.js"></script>
