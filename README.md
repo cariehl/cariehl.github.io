@@ -1,11 +1,5 @@
 # cariehl.github.io
 
-A collection of browser games and apps, hosted at https://cariehl.github.io/.
+The site moved to **https://cariehl.com/**, served from the cariehl.com repo.
 
-Mostly "vibe-coded", and primarily serving as tech demos/prototypes for project ideas that I want to explore and test out. Some of them are mobile-friendly.
-
-Games are built from private source (well, as private as game source can be when it's all coded in TS/JS) and then uploaded here to serve.
-
-## Offline play
-
-The site installs as an app and works offline. `sw.js` is the service worker, `offline.js` adds the front page's **Play offline** panel, and `offline.json` lists each game's files. After changing any game's files, run `node tools/offline-manifest.mjs .` to regenerate `offline.json` and stamp a new `sw.js` version.
+This repo only forwards old links: `index.html` and `404.html` load `forward.js`, which opens the same path at cariehl.com and carries the old address's saves (localStorage) along in the URL fragment. `sw.js` replaces the old offline service worker: it clears its caches and removes itself, so installed copies stop serving the old games.
