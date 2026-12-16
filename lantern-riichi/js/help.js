@@ -66,7 +66,7 @@ export function createHelp(d) {
     const R = d.RULES;
     const umaTable = rows(R.uma.map((u, i) => [txt(`common.place${i + 1}`), `<b class="${u > 0 ? 'pos' : 'neg'}">${u > 0 ? '+' : '−'}${Math.abs(u)}</b>`]), [txt('help.riichi.place'), txt('help.riichi.bonus')]);
     return [
-      sec('help.riichi.goal'), sec('help.riichi.tiles'), sec('help.riichi.winning'), sec('help.riichi.calling'),
+      sec('help.riichi.overview'), sec('help.riichi.goal'), sec('help.riichi.tiles'), sec('help.riichi.winning'), sec('help.riichi.calling'),
       sec('help.riichi.riichi'), sec('help.riichi.dora'), sec('help.riichi.furiten'), sec('help.riichi.scoring'),
       sec('help.riichi.rounds', { start: S(fmt(R.startPoints)), target: S(fmt(R.returnPoints)) }),
       sec('help.riichi.results', { returnPoints: fmt(R.returnPoints), oka: S(R.oka), umaTable }),
@@ -101,7 +101,7 @@ export function createHelp(d) {
   function amRules() {
     const A = d.AM_RULES;
     return [
-      sec('help.am.goal'), sec('help.am.tiles'), sec('help.am.charleston'), sec('help.am.play'),
+      sec('help.am.overview'), sec('help.am.goal'), sec('help.am.tiles'), sec('help.am.charleston'), sec('help.am.play'),
       sec('help.am.paying', { east: A.hands.east, south: A.hands.south, pointsPer: A.pointsPer }),
       coinsHtml(), botsHtml(d.AM_PERSONAS, 'amBlurb'),
     ].join('\n');
@@ -117,7 +117,7 @@ export function createHelp(d) {
     const baseTable = rows(C.base.map((b, f) => [f, b]).filter(([f]) => f >= C.minFaan).map(([f, b]) => [txt('results.cn.faan', { n: f }), fmt(b)]), [txt('help.hk.faanCol'), txt('help.hk.baseCol')]);
     const v = { min: C.minFaan, minBold: S(C.minFaan), max: C.maxFaan };
     return [
-      sec('help.hk.intro', v), sec('help.hk.goal', v), sec('help.hk.tiles'), sec('help.hk.flowers'), sec('help.hk.calling'),
+      sec('help.hk.overview', v), sec('help.hk.goal', v), sec('help.hk.tiles'), sec('help.hk.flowers'), sec('help.hk.calling'),
       sec('help.hk.paying', { ...v, baseTable }), sec('help.hk.rounds', { pointsPer: C.pointsPer }), sec('help.hk.differs'),
       coinsHtml(), botsHtml(d.CN_PERSONAS, 'cnBlurb'),
     ].join('\n');
