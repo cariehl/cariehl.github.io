@@ -7,6 +7,7 @@ import { renderMenu } from './menu.js';
 import { ask, openSheet, sheetHead } from './sheets.js';
 import { saveSettings, saveWallet, settings, wallet } from './state.js';
 import { tileEl } from './tile-els.js';
+import { txt } from '../text.js';
 
 const AV_COLORS = ['#5d7f74', '#3f8f6b', '#4a6fa5', '#2f8a8a', '#7a6bb0', '#a85d7a', '#c4553a', '#d9822b', '#c98b3f', '#8a6a4a', '#56606a', '#b23a48'];
 
@@ -29,27 +30,27 @@ export function profileSheet() {
       done();
       renderMenu();
     };
-    sheetHead(card, first ? 'Welcome!' : 'Your profile', first ? {} : { close: () => { done(); renderMenu(); } });
-    if (first) card.appendChild(el('p', 'sub', 'What should we call you? Pick a name and an icon. You can change them any time by tapping your icon on the menu.'));
+    sheetHead(card, first ? txt('profile.welcome') : txt('profile.title'), first ? {} : { close: () => { done(); renderMenu(); } });
+    if (first) card.appendChild(el('p', 'sub', txt('profile.intro')));
     const top = el('div', 'profile-top');
     const prev = el('span', 'av');
     top.appendChild(prev);
-    const lab = el('label', '', 'Name');
+    const lab = el('label', '', txt('profile.name'));
     const input = el('input');
-    Object.assign(input, { type: 'text', maxLength: 16, value: name, placeholder: 'Your name', autocomplete: 'nickname', enterKeyHint: 'done' });
+    Object.assign(input, { type: 'text', maxLength: 16, value: name, placeholder: txt('profile.namePlaceholder'), autocomplete: 'nickname', enterKeyHint: 'done' });
     lab.appendChild(input);
     top.appendChild(lab);
     card.appendChild(top);
-    card.appendChild(el('h3', 'shop-h', 'Icon'));
+    card.appendChild(el('h3', 'shop-h', txt('profile.icon')));
     const grid = el('div', 'icon-grid');
     card.appendChild(grid);
-    card.appendChild(el('h3', 'shop-h', 'Background'));
+    card.appendChild(el('h3', 'shop-h', txt('profile.background')));
     const sw = el('div', 'swatches');
     card.appendChild(sw);
     const locked = W.COSMETICS.filter((c) => c.kind === 'avatar' && !W.owns(wallet, c.id)).length;
-    if (locked) card.appendChild(el('p', 'profile-more', `${locked} more icon${locked === 1 ? '' : 's'} in Customize.`));
+    if (locked) card.appendChild(el('p', 'profile-more', txt('profile.more', { n: locked })));
     const btns = el('div', 'sheet-btns');
-    const ok = btn(first ? 'Let’s play' : 'Save', '', save);
+    const ok = btn(first ? txt('profile.letsPlay') : txt('profile.save'), '', save);
     btns.appendChild(ok);
     card.appendChild(btns);
     const draw = () => {
@@ -67,7 +68,7 @@ export function profileSheet() {
       for (const col of AV_COLORS) {
         const b = el('button', (color || c.color) === col ? 'on' : '');
         b.style.setProperty('--c', col);
-        b.setAttribute('aria-label', `Background ${col}`);
+        b.setAttribute('aria-label', txt('profile.colorAria', { color: col }));
         b.onclick = () => { color = col; draw(); };
         sw.appendChild(b);
       }
@@ -85,34 +86,34 @@ export function bankSheet() {
   return openSheet((card, done) => {
     const draw = () => {
       card.innerHTML = '';
-      sheetHead(card, 'The bank', { close: () => { done(); renderMenu(); } });
-			card.appendChild(el('p', 'sub', `The bank can grant you loans for ${coins(W.LOAN.amount)} each, but you'll have to pay them back with ${Math.round(W.LOAN.interest * 100)}% interest.`));
-			card.appendChild(el('p', 'sub', `You can have up to four loans at a time (up to ${coins(W.LOAN.maxBorrow)}). While you have a loan, half of all your winnings will go to the bank until it's paid off.`))
+      sheetHead(card, txt('bank.title'), { close: () => { done(); renderMenu(); } });
+			card.appendChild(el('p', 'sub', txt('bank.intro', { loan: coins(W.LOAN.amount), interest: Math.round(W.LOAN.interest * 100) })));
+			card.appendChild(el('p', 'sub', txt('bank.limits', { max: coins(W.LOAN.maxBorrow) })))
       const grid = el('div', 'stat-grid');
-      grid.appendChild(el('div', 'stat', `<b>${coins(wallet.coins)}</b><small>coins</small>`));
-      grid.appendChild(el('div', 'stat', `<b class="${wallet.debt ? 'neg' : ''}">${coins(wallet.debt)}</b><small>owed</small>`));
-      grid.appendChild(el('div', 'stat', `<b>${coins(W.LOAN.maxBorrow - W.onLoan(wallet))}</b><small>left to borrow</small>`));
+      grid.appendChild(el('div', 'stat', `<b>${coins(wallet.coins)}</b><small>${txt('bank.coins')}</small>`));
+      grid.appendChild(el('div', 'stat', `<b class="${wallet.debt ? 'neg' : ''}">${coins(wallet.debt)}</b><small>${txt('bank.owed')}</small>`));
+      grid.appendChild(el('div', 'stat', `<b>${coins(W.LOAN.maxBorrow - W.onLoan(wallet))}</b><small>${txt('bank.left')}</small>`));
       card.appendChild(grid);
       const btns = el('div', 'sheet-btns');
       const next = W.nextLoan(wallet);
-      const b1 = btn(`Borrow ${coins(next || W.LOAN.amount)}`, '', () => { W.borrow(wallet); saveWallet(); draw(); });
+      const b1 = btn(txt('bank.borrow', { coins: coins(next || W.LOAN.amount) }), '', () => { W.borrow(wallet); saveWallet(); draw(); });
       b1.disabled = !next;
       if (b1.disabled) b1.style.opacity = 0.5;
       btns.appendChild(b1);
       const amt = Math.min(wallet.debt, wallet.coins);
-      const b2 = btn(amt ? `Repay ${coins(amt)}` : 'Repay', 'ghost', () => { W.repay(wallet, amt); saveWallet(); draw(); });
+      const b2 = btn(amt ? txt('bank.repayAmount', { coins: coins(amt) }) : txt('bank.repay'), 'ghost', () => { W.repay(wallet, amt); saveWallet(); draw(); });
       b2.disabled = !amt;
       if (!amt) b2.style.opacity = 0.5;
       btns.appendChild(b2);
       card.appendChild(btns);
       card.appendChild(el('h3', 'shop-h', ''));
       const bk = el('div', 'bankrupt');
-      bk.appendChild(btn('Declare bankruptcy', 'danger', async () => {
+      bk.appendChild(btn(txt('bank.bankrupt'), 'danger', async () => {
         const lost = wallet.owned.filter((id) => W.cosmeticById(id)?.price > 0).length;
         const ok = await ask({
-          title: 'Go bankrupt?',
-          body: `Your debt of ${coins(wallet.debt)} will be cleared, and you will start over with ${coins(W.START_COINS)}. <b>You will lose ${lost ? `all ${lost} cosmetic${lost === 1 ? '' : 's'} you have bought` : 'any cosmetics you have bought'}</b>. This can’t be undone.`,
-          ok: 'Go bankrupt',
+          title: txt('bank.bankruptTitle'),
+          body: txt('bank.bankruptBody', { debt: coins(wallet.debt), start: coins(W.START_COINS), lose: lost ? txt('bank.loseSome', { n: lost }) : txt('bank.loseAny') }),
+          ok: txt('bank.bankruptOk'),
           danger: true,
         });
         if (!ok) return;
@@ -121,7 +122,7 @@ export function bankSheet() {
         applyLooks();
         draw();
 			}));
-			bk.appendChild(el('p', 'sub', `Going bankrupt will wipe your debt. You will start over with ${coins(W.START_COINS)}, <b>but the bank will take every cosmetic you have bought</b>.`));
+			bk.appendChild(el('p', 'sub', txt('bank.bankruptNote', { start: coins(W.START_COINS) })));
       card.appendChild(bk);
     };
     draw();
@@ -133,8 +134,8 @@ export function shopSheet() {
     const draw = () => {
       const scroll = card.scrollTop;
       card.innerHTML = '';
-      sheetHead(card, 'Customize', { close: () => { done(); renderMenu(); } });
-      card.appendChild(el('p', 'sub', `You can spend your ${coins(wallet.coins)} here to buy cosmetics. Select any owned cosmetic to equip it.`));
+      sheetHead(card, txt('menu.customize'), { close: () => { done(); renderMenu(); } });
+      card.appendChild(el('p', 'sub', txt('shop.intro', { coins: coins(wallet.coins) })));
       for (const [kind, label] of W.KINDS) {
         card.appendChild(el('h3', 'shop-h', label));
         const grid = el('div', 'shop-grid');
@@ -145,12 +146,12 @@ export function shopSheet() {
           const b = el('button', 'shop-item' + (owned ? '' : ' locked') + (on ? ' on' : '') + (short ? ' short' : ''));
           b.appendChild(previewEl(c));
           b.appendChild(el('span', 'nm', c.name));
-          b.appendChild(el('span', 'fl', short ? 'Too expensive!' : c.flavor));
-          b.appendChild(el('span', 'pr', on ? 'In use' : owned ? 'Owned' : coins(c.price)));
+          b.appendChild(el('span', 'fl', short ? txt('shop.tooExpensive') : c.flavor));
+          b.appendChild(el('span', 'pr', on ? txt('shop.inUse') : owned ? txt('shop.owned') : coins(c.price)));
           b.onclick = () => {
             if (owned) W.equip(wallet, c.id);
             else if (wallet.coins >= c.price) {
-              ask({ title: `Buy ${c.name}?`, body: `It costs ${coins(c.price)}. You have ${coins(wallet.coins)}.`, ok: 'Buy' }).then((yes) => {
+              ask({ title: txt('shop.buyTitle', { name: c.name }), body: txt('shop.buyBody', { price: coins(c.price), coins: coins(wallet.coins) }), ok: txt('shop.buy') }).then((yes) => {
                 if (!yes) return;
                 W.buy(wallet, c.id);
                 saveWallet();

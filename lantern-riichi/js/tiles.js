@@ -2,7 +2,9 @@
 //   0-8 man 1-9, 9-17 pin 1-9, 18-26 sou 1-9, 27-30 winds E S W N, 31-33 dragons white green red.
 // The first copy of each five (ids 16, 52, 88) is the red five.
 
-export const WIND_NAMES = ['East', 'South', 'West', 'North'];
+import { txt } from './text.js';
+
+export const WIND_NAMES = [txt('tiles.east'), txt('tiles.south'), txt('tiles.west'), txt('tiles.north')];
 export const WIND_KANJI = ['東', '南', '西', '北'];
 
 export const typeOf = (id) => id >> 2;
@@ -28,15 +30,15 @@ export function counts(ids) {
   return c;
 }
 
-const SUIT_LETTER = ['m', 'p', 's'];
-const HONOR_SHORT = ['E', 'S', 'W', 'N', 'Wh', 'G', 'R'];
+const SUIT_LETTER = [txt('tiles.short.m'), txt('tiles.short.p'), txt('tiles.short.s')];
+const HONOR_SHORT = ['east', 'south', 'west', 'north', 'white', 'green', 'red'].map((k) => txt(`tiles.short.${k}`));
 export function tileName(t) {
   return t < 27 ? `${numOf(t)}${SUIT_LETTER[suitOf(t)]}` : HONOR_SHORT[t - 27];
 }
-const HONOR_LONG = ['East wind', 'South wind', 'West wind', 'North wind', 'White dragon', 'Green dragon', 'Red dragon'];
-const SUIT_LONG = ['Characters', 'Circles', 'Bamboo'];
+const HONOR_LONG = ['east', 'south', 'west', 'north', 'white', 'green', 'red'].map((k) => txt(`tiles.long.${k}`));
+const SUIT_LONG = [txt('tiles.long.m'), txt('tiles.long.p'), txt('tiles.long.s')];
 export function tileLongName(t) {
-  return t < 27 ? `${numOf(t)} ${SUIT_LONG[suitOf(t)]}` : HONOR_LONG[t - 27];
+  return t < 27 ? txt('tiles.long.number', { n: numOf(t), suit: SUIT_LONG[suitOf(t)] }) : HONOR_LONG[t - 27];
 }
 
 // Notation for tests: "123m406p77z" (0 = red five, z: 1-7 = E S W N Wh G R).

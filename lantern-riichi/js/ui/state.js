@@ -6,6 +6,7 @@ import * as W from '../wallet.js';
 import { AM_RULES } from '../american/game.js';
 import { AM_PERSONAS, CN_PERSONAS, PERSONAS, SECRET_PERSONA } from '../bots.js';
 import { CN_RULES } from '../chinese/game.js';
+import { txt } from '../text.js';
 
 // ---------------------------------------------------------------- settings & saves
 
@@ -63,7 +64,7 @@ export function myAvatar() {
   const c = W.cosmeticById(wallet.equipped.avatar) || W.cosmeticById('av-smile');
   return { ...c, color: settings.avatarColor || c.color };
 }
-export const myName = () => settings.playerName || 'You';
+export const myName = () => settings.playerName || txt('common.you');
 
 // ---------------------------------------------------------------- the game in play
 

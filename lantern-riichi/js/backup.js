@@ -3,6 +3,8 @@
 // device or to the Home Screen app (which on iPhone has its own storage).
 // No DOM here; ui/data.js does the downloading and file picking.
 
+import { txt } from './text.js';
+
 // Every localStorage key the game writes. A new key needs adding here to be backed up.
 export const KEYS = [
   'lantern-riichi.settings.v1',
@@ -50,17 +52,17 @@ export function summarize(data) {
 // Check a backup file's text. Returns { backup, summary } or { error } in words for the player.
 export function readBackup(text) {
   let b;
-  try { b = JSON.parse(text); } catch { return { error: 'That file isn’t a Lantern Mahjong backup (it isn’t JSON).' }; }
-  if (!b || typeof b !== 'object' || b.format !== FORMAT) return { error: 'That file isn’t a Lantern Mahjong backup.' };
-  if (typeof b.version !== 'number' || b.version > VERSION) return { error: 'That backup was made by a newer version of the game. Reload the page to update, then try again.' };
-  if (!b.data || typeof b.data !== 'object' || Array.isArray(b.data)) return { error: 'That backup has no saved data in it.' };
+  try { b = JSON.parse(text); } catch { return { error: txt('data.error.notJson') }; }
+  if (!b || typeof b !== 'object' || b.format !== FORMAT) return { error: txt('data.error.notBackup') };
+  if (typeof b.version !== 'number' || b.version > VERSION) return { error: txt('data.error.newer') };
+  if (!b.data || typeof b.data !== 'object' || Array.isArray(b.data)) return { error: txt('data.error.empty') };
   const data = {};
   for (const k of KEYS) if (k in b.data && b.data[k] !== null) data[k] = b.data[k];
-  if (!Object.keys(data).length) return { error: 'That backup has no saved data in it.' };
+  if (!Object.keys(data).length) return { error: txt('data.error.empty') };
   const h = data['lantern-riichi.history.v1'];
   const w = data['lantern-riichi.wallet.v1'];
-  if (h !== undefined && !Array.isArray(h)) return { error: 'That backup’s game history is damaged.' };
-  if (w !== undefined && (typeof w !== 'object' || Array.isArray(w) || typeof w.coins !== 'number')) return { error: 'That backup’s wallet is damaged.' };
+  if (h !== undefined && !Array.isArray(h)) return { error: txt('data.error.history') };
+  if (w !== undefined && (typeof w !== 'object' || Array.isArray(w) || typeof w.coins !== 'number')) return { error: txt('data.error.wallet') };
   return { backup: { ...b, data }, summary: summarize(data) };
 }
 

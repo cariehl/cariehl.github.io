@@ -4,7 +4,10 @@
 // scoreBadge() returns HTML, so it drops into the string templates the screens are built from,
 // and keeps the yaku in a data attribute. One set of listeners on the document opens the
 // popover for any badge, so badges redrawn by js/morph.js need no handlers of their own.
-// This module imports nothing else from the game, to keep it safe to load from anywhere.
+// This module imports only the game's text, to keep it safe to load from anywhere.
+
+import { txt } from './text.js';
+import { yakuName } from './yaku-names.js';
 
 const escHtml = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 const DORA = /^(Dora|Red Fives?|Ura Dora)$/;
@@ -15,7 +18,7 @@ export function badgeParts(w) {
   const limit = w.limit || '';
   const yakuman = w.yakuman || (/Yakuman$/.test(limit) && limit !== 'Counted Yakuman');
   if (yakuman) return { value: '', limit: limit || 'Yakuman' };
-  const value = w.han >= 5 || !w.fu ? `${w.han} han` : `${w.han} han ${w.fu} fu`;
+  const value = w.han >= 5 || !w.fu ? txt('yaku.han', { han: w.han }) : txt('yaku.hanFu', { han: w.han, fu: w.fu });
   return { value, limit: limit === 'Counted Yakuman' ? 'Yakuman' : limit };
 }
 
@@ -31,10 +34,10 @@ function yakuPairs(w) {
 // w: { han, fu, limit, yakuman?, yaku | yakuHan, points? }. opts.cls adds classes.
 export function scoreBadge(w, opts = {}) {
   const p = badgeParts(w);
-  const data = { y: yakuPairs(w), t: [w.yakuman ? '' : `${w.han} han${w.han < 5 && w.fu ? ` ${w.fu} fu` : ''}`, w.limit || ''], p: w.points || w.pts || 0 };
+  const data = { y: yakuPairs(w), t: [w.yakuman ? '' : w.han < 5 && w.fu ? txt('yaku.hanFu', { han: w.han, fu: w.fu }) : txt('yaku.han', { han: w.han }), yakuName(w.limit || '')], p: w.points || w.pts || 0 };
   ensureListeners();
   return `<button type="button" class="sbadge${p.limit ? ' lim' : ''}${opts.cls ? ' ' + opts.cls : ''}" aria-haspopup="dialog" aria-expanded="false" data-sb="${escHtml(JSON.stringify(data))}">`
-    + `${p.value ? `<span class="sb-v">${p.value}</span>` : ''}${p.limit ? `<span class="sb-l">${escHtml(p.limit)}</span>` : ''}</button>`;
+    + `${p.value ? `<span class="sb-v">${p.value}</span>` : ''}${p.limit ? `<span class="sb-l">${escHtml(yakuName(p.limit))}</span>` : ''}</button>`;
 }
 
 // ------------------------------------------------------------ the popover
@@ -42,11 +45,11 @@ export function scoreBadge(w, opts = {}) {
 let pop = null, anchor = null, pinned = false, leaveTimer = 0, shown = '', frame = 0;
 
 function popoverHtml(d) {
-  const rows = d.y.map(([n, h, some]) => `<li class="${DORA.test(n) ? 'dora' : ''}${some ? ' some' : ''}"><span>${escHtml(n)}${some ? '<i class="sb-dot"></i>' : ''}</span><b>${typeof h === 'number' ? `${h} han` : escHtml(h)}</b></li>`).join('');
+  const rows = d.y.map(([n, h, some]) => `<li class="${DORA.test(n) ? 'dora' : ''}${some ? ' some' : ''}"><span>${escHtml(yakuName(n))}${some ? '<i class="sb-dot"></i>' : ''}</span><b>${typeof h === 'number' ? txt('yaku.han', { han: h }) : escHtml(yakuName(h))}</b></li>`).join('');
   const total = [d.t[0], d.t[1]].filter(Boolean).join(', ');
   const pts = d.p ? `<span class="sb-pts">${d.p.toLocaleString('en-US')}</span>` : '';
-  const note = d.y.some((y) => y[2]) ? '<p class="sb-note"><i class="sb-dot"></i>This yaku only counts on some of the waits.</p>' : '';
-  return `<ul>${rows || '<li><span>No yaku</span></li>'}</ul><div class="sb-total"><span>${escHtml(total)}</span>${pts}</div>${note}`;
+  const note = d.y.some((y) => y[2]) ? `<p class="sb-note"><i class="sb-dot"></i>${txt('yaku.badge.some')}</p>` : '';
+  return `<ul>${rows || `<li><span>${txt('yaku.badge.none')}</span></li>`}</ul><div class="sb-total"><span>${escHtml(total)}</span>${pts}</div>${note}`;
 }
 
 function place() {
@@ -69,7 +72,7 @@ function open(b, pin) {
     pop = document.createElement('div');
     pop.className = 'sb-pop';
     pop.setAttribute('role', 'dialog');
-    pop.setAttribute('aria-label', 'Yaku in this hand');
+    pop.setAttribute('aria-label', txt('yaku.badge.aria'));
     pop.addEventListener('pointerenter', () => clearTimeout(leaveTimer));
     pop.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse' && !pinned) leaveTimer = setTimeout(close, 120); });
   }

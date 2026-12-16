@@ -8,12 +8,15 @@
 //
 // Each suit has its own dragon: Craks go with Red, Bams with Green, Dots with Soap.
 
+import { txt } from '../text.js';
+
 export const FLOWER = 34;
 export const JOKER = 35;
 export const NTYPES = 36;
 export const TILE_COUNT = 152;
 
-export const SUIT_NAMES = ['Craks', 'Dots', 'Bams'];
+export const SUIT_NAMES = [txt('tiles.am.craks'), txt('tiles.am.dots'), txt('tiles.am.bams')];
+const SUIT_ONE = [txt('tiles.am.crak'), txt('tiles.am.dot'), txt('tiles.am.bam')];
 export const SUIT_DRAGON = [33, 31, 32]; // Craks: Red, Dots: Soap, Bams: Green
 
 export const amType = (id) => (id < 136 ? id >> 2 : id < 144 ? FLOWER : JOKER);
@@ -25,16 +28,18 @@ export function amCounts(ids) {
   return c;
 }
 
-const SUIT_SHORT = ['C', 'D', 'B'];
+const SUIT_SHORT = [txt('tiles.am.short.c'), txt('tiles.am.short.d'), txt('tiles.am.short.b')];
+const WIND_SHORT = ['east', 'south', 'west', 'north'].map((k) => txt(`tiles.short.${k}`));
+const HONOR_SHORT = ['soap', 'green', 'red', 'flower', 'joker'].map((k) => txt(`tiles.am.short.${k}`));
 export function amTileName(t) {
   if (t < 27) return `${(t % 9) + 1}${SUIT_SHORT[Math.floor(t / 9)]}`;
-  if (t < 31) return 'ESWN'[t - 27];
-  return ['0', 'G', 'R', 'F', 'J'][t - 31];
+  if (t < 31) return WIND_SHORT[t - 27];
+  return HONOR_SHORT[t - 31];
 }
 
-const LONG = ['East', 'South', 'West', 'North', 'Soap (White dragon)', 'Green dragon', 'Red dragon', 'Flower', 'Joker'];
+const LONG = ['east', 'south', 'west', 'north', 'soap', 'green', 'red', 'flower', 'joker'].map((k) => txt(`tiles.am.long.${k}`));
 export function amTileLongName(t) {
-  if (t < 27) return `${(t % 9) + 1} ${SUIT_NAMES[Math.floor(t / 9)].replace(/s$/, '')}`;
+  if (t < 27) return txt('tiles.long.number', { n: (t % 9) + 1, suit: SUIT_ONE[Math.floor(t / 9)] });
   return LONG[t - 27];
 }
 

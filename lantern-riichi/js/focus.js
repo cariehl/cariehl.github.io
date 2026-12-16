@@ -8,6 +8,7 @@
 import { createRiichiLayouts, LAYOUTS } from './focus-riichi.js';
 import { dangerReport } from './bots.js';
 import { morph } from './morph.js';
+import { txt } from './text.js';
 
 
 export function createFocus(d) {
@@ -100,11 +101,11 @@ export function createFocus(d) {
   function renderHud(g, layout) {
     const L = $('#hudL'), R = $('#hudR');
     const lt = $('.fx-tabs', L);
-    if (g.mode === 'american') morph(lt, (x) => x.appendChild(el('button', 'on', 'Hands')));
+    if (g.mode === 'american') morph(lt, (x) => x.appendChild(el('button', 'on', txt('focus.tab.hands'))));
     else tabsRow(lt, LAYOUTS, layout, (k) => { settings.focusLayout = k; });
     if (g.mode === 'american' || !RL.holding()) fill($('.fx-body', L), 'hands', g, layout);
     const rtab = settings.hudTab === 'tiles' ? 'tiles' : 'table';
-    tabsRow($('.fx-tabs', R), [['table', 'Table'], ['tiles', 'Tiles']], rtab, (k) => { settings.hudTab = k; });
+    tabsRow($('.fx-tabs', R), [['table', txt('focus.tab.table')], ['tiles', txt('focus.tab.tiles')]], rtab, (k) => { settings.hudTab = k; });
     fill($('.fx-body', R), rtab, g, layout);
   }
 
@@ -117,14 +118,14 @@ export function createFocus(d) {
     if (s === null || s === undefined || !H.players[s].discards.length) return;
     const x = H.players[s].discards[H.players[s].discards.length - 1];
     const info = d.info();
-    box.appendChild(el('span', 'fx-from', ui.react ? `<b>Call?</b><small>${d.seats()[s].name}</small>` : `${d.seats()[s].name}<small>discarded</small>`));
+    box.appendChild(el('span', 'fx-from', ui.react ? `<b>${txt('focus.call')}</b><small>${d.seats()[s].name}</small>` : `${d.seats()[s].name}<small>${txt('focus.discarded')}</small>`));
     box.appendChild(info.tile(x.id, { cls: 'fx-big' }));
   }
 
   // ------------------------------------------------------------ Tiles tab
 
   function tilesTab(box, info) {
-    box.appendChild(el('div', 'fx-note', `These are the tiles you haven’t seen yet in your hand, the discards or anyone’s exposures. ${info.wall === 1 ? '1 tile is' : `${info.wall} tiles are`} left in the wall.`));
+    box.appendChild(el('div', 'fx-note', txt('focus.tilesNote', { n: info.wall })));
     const grid = el('div', 'fx-grid');
     for (const [name, types] of info.rows) {
       const row = el('div', 'fx-trow');
@@ -151,11 +152,11 @@ export function createFocus(d) {
     for (const s of [3, 2, 1]) {
       const st = seats[s];
       const row = el('div', 'fx-opp');
-      row.appendChild(el('div', 'fx-who', `<span class="av" style="--c:${st.color}">${st.emoji}</span><span><b>${st.name}</b><small>${['', 'right', 'across', 'left'][s]} · ${info.seatLine(s)}</small></span>`));
+      row.appendChild(el('div', 'fx-who', `<span class="av" style="--c:${st.color}">${st.emoji}</span><span><b>${st.name}</b><small>${txt('focus.whereLine', { dir: ['', txt('table.dir.right'), txt('table.dir.across'), txt('table.dir.left')][s], line: info.seatLine(s) })}</small></span>`));
       const ex = el('div', 'fx-exp');
       const melds = info.exposures(s);
       if (melds.length) melds.forEach((m) => ex.appendChild(m));
-      else ex.appendChild(el('span', 'muted', 'No exposures'));
+      else ex.appendChild(el('span', 'muted', txt('focus.noExposures')));
       row.appendChild(ex);
       const dis = el('div', 'tiles fx-dis');
       info.discards(s).forEach((x, i, all) => dis.appendChild(info.tile(x.id, { cls: (x.called ? 'called' : '') + (i === all.length - 1 && ui.lastDiscard === s ? ' last' : '') })));
@@ -163,7 +164,7 @@ export function createFocus(d) {
       box.appendChild(row);
     }
     if (log.length) {
-      box.appendChild(el('h3', 'fx-h', 'What happened'));
+      box.appendChild(el('h3', 'fx-h', txt('focus.whatHappened')));
       const ul = el('ul', 'fx-log');
       for (const line of log.slice(-14).reverse()) ul.appendChild(el('li', '', line));
       box.appendChild(ul);
@@ -176,7 +177,7 @@ export function createFocus(d) {
     const g = d.game(), H = g.h, scores = ui.held ? ui.held.scores : g.scores;
     const { threats } = dangerReport(g, 0);
     const t = el('table', 'fx-stand');
-    t.innerHTML = '<thead><tr><th></th><th>Player</th><th class="num">Score</th><th class="num">Gap</th><th class="num">Calls</th><th>Threat</th></tr></thead>';
+    t.innerHTML = `<thead><tr><th></th><th>${txt('focus.col.player')}</th><th class="num">${txt('focus.col.score')}</th><th class="num">${txt('focus.col.gap')}</th><th class="num">${txt('focus.col.calls')}</th><th>${txt('focus.col.threat')}</th></tr></thead>`;
     const tb = el('tbody');
     const order = [0, 1, 2, 3].sort((a, b) => scores[b] - scores[a] || a - b);
     order.forEach((s, i) => {
@@ -186,7 +187,7 @@ export function createFocus(d) {
       const x = Math.min(99, Math.round((threats[s] || 0) * 100));
       const col = x >= 60 ? 'var(--bad)' : x >= 30 ? 'var(--accent)' : 'var(--good)';
       const tr = el('tr', (s === 0 ? 'me' : '') + (x >= 60 ? ' hot' : ''));
-      tr.innerHTML = `<td class="pl">${i + 1}</td><td><span class="av" style="--c:${st.color}">${st.emoji}</span> ${st.name}${p.riichi ? ' <span class="riichi-tag">Riichi</span>' : ''}${g.seatWind(s) === 0 ? ' <small class="muted">dealer</small>' : ''}</td>`
+      tr.innerHTML = `<td class="pl">${i + 1}</td><td><span class="av" style="--c:${st.color}">${st.emoji}</span> ${st.name}${p.riichi ? ` <span class="riichi-tag">${txt('table.riichiTag')}</span>` : ''}${g.seatWind(s) === 0 ? ` <small class="muted">${txt('focus.dealer')}</small>` : ''}</td>`
         + `<td class="num">${scores[s].toLocaleString('en-US')}</td><td class="num muted">${s === 0 ? '' : (gap > 0 ? '+' : '') + gap.toLocaleString('en-US')}</td><td class="num">${s === 0 ? '' : calls}</td>`
         + `<td class="th">${s === 0 ? '' : x ? `<span class="fx-thw"><span class="fx-tbar"><i style="width:${x}%;background:${col}"></i></span>${x}</span>` : '<span class="muted">–</span>'}</td>`;
       tb.appendChild(tr);

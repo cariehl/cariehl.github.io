@@ -8,6 +8,7 @@
 // 3 West, 4 North.
 
 import { tileLongName, tileName } from '../tiles.js';
+import { txt } from '../text.js';
 
 export const BONUS_IDS = [152, 153, 154, 155, 156, 157, 158, 159];
 export const TILE_IDS = Array.from({ length: 136 }, (_, i) => i).concat(BONUS_IDS);
@@ -21,14 +22,14 @@ export const bonusSet = (t) => (t - 36) >> 2;
 // the seat wind (0 East .. 3 North) a bonus tile belongs to
 export const bonusSeat = (t) => (t - 36) & 3;
 
-export const BONUS_NAMES = ['Plum', 'Orchid', 'Chrysanthemum', 'Bamboo', 'Spring', 'Summer', 'Autumn', 'Winter'];
+export const BONUS_NAMES = ['plum', 'orchid', 'chrysanthemum', 'bamboo', 'spring', 'summer', 'autumn', 'winter'].map((k) => txt(`tiles.bonus.${k}`));
 export const BONUS_CHARS = ['梅', '蘭', '菊', '竹', '春', '夏', '秋', '冬'];
 
 export function cnTileLongName(t) {
-  if (isBonusType(t)) return `${BONUS_NAMES[t - 36]} (${bonusSet(t) ? 'season' : 'flower'} ${bonusSeat(t) + 1})`;
+  if (isBonusType(t)) return txt(bonusSet(t) ? 'tiles.bonus.longSeason' : 'tiles.bonus.longFlower', { name: BONUS_NAMES[t - 36], n: bonusSeat(t) + 1 });
   return tileLongName(t);
 }
 export function cnTileName(t) {
-  if (isBonusType(t)) return `${bonusSet(t) ? 'S' : 'F'}${bonusSeat(t) + 1}`;
+  if (isBonusType(t)) return txt(bonusSet(t) ? 'tiles.bonus.shortSeason' : 'tiles.bonus.shortFlower', { n: bonusSeat(t) + 1 });
   return tileName(t);
 }

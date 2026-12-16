@@ -9,6 +9,7 @@ import { openSheet, sheetHead } from './sheets.js';
 import { game, saveSettings, settings } from './state.js';
 import { render } from './table.js';
 import { tileEl } from './tile-els.js';
+import { txt } from '../text.js';
 
 // Settings in sections: General, then the ones for each mode. only: 'riichi', 'american' or 'chinese'
 // shows General and that mode's section (the pause menu, during a game of that mode).
@@ -58,53 +59,52 @@ export function settingToggles(card, only = null) {
   };
 
   const WAITS = {
-    riichi: 'Shows which tiles would finish your hand once it’s ready, marks the discards that keep it ready, and warns you when you’re in furiten.',
-    american: 'Shows the hand on your card that you’re closest to, above your tiles.',
-    chinese: 'Shows which tiles would finish your hand once it’s ready, marks the discards that keep it ready, and crosses out waits that can’t reach 3 faan.',
-    both: 'In riichi and Hong Kong, this shows which tiles would finish your hand once it’s ready and marks the discards that keep it ready. It also warns you about furiten in riichi, and about waits short of 3 faan in Hong Kong.<br/>In American, it shows the hand on your card that you’re closest to, above your tiles.',
+    riichi: txt('settings.showWaits.riichi'),
+    american: txt('settings.showWaits.american'),
+    chinese: txt('settings.showWaits.chinese'),
+    both: txt('settings.showWaits.all'),
   };
-  section('General', 'These apply to every game type.');
-  tog('showWaits', 'Show waits', WAITS[only || 'both']);
-  tog('autoWin', 'Auto-win', 'Declares ron, tsumo or Mahjong for you whenever you can win.');
-  tog('noCalls', 'No calls', 'You won’t be asked whether to call pon, chi, kan, chow, pung or kong.');
+  section(txt('settings.general'), txt('settings.generalNote'));
+  tog('showWaits', txt('settings.showWaits'), WAITS[only || 'both']);
+  tog('autoWin', txt('settings.autoWin'), txt('settings.autoWin.hint'));
+  tog('noCalls', txt('settings.noCalls'), txt('settings.noCalls.hint'));
   styleRow(card);
-  sel('speed', 'Bot speed', 'How long the bots take on their turn.', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']]);
-  sel('tapMode', 'Discarding', (v) => ({
-    one: 'Select a tile once to discard it.',
-    two: 'Select a tile to lift it, then select it again to discard it.',
-    button: 'Select a tile to lift it, then press Discard.',
-  })[v], [['one', 'One tap'], ['two', 'Two taps'], ['button', 'Discard button']]);
-  tog('dragSort', 'Drag to sort', 'Lets you drag tiles to rearrange them in your hand. Your order stays until the next hand is dealt. When off, your hand always stays sorted.');
+  sel('speed', txt('settings.speed'), txt('settings.speed.hint'), [['slow', txt('settings.speed.slow')], ['normal', txt('settings.speed.normal')], ['fast', txt('settings.speed.fast')]]);
+  sel('tapMode', txt('settings.tapMode'), (v) => ({
+    one: txt('settings.tapMode.one.hint'),
+    two: txt('settings.tapMode.two.hint'),
+    button: txt('settings.tapMode.button.hint'),
+  })[v], [['one', txt('settings.tapMode.one')], ['two', txt('settings.tapMode.two')], ['button', txt('settings.tapMode.button')]]);
+  tog('dragSort', txt('settings.dragSort'), txt('settings.dragSort.hint'));
   // focus mode and discard hints aren't built for Hong Kong games yet, so its pause menu leaves them out
   if (only === 'chinese') return;
   // the ◎ button is the only way in and out of focus mode, so hiding it also turns focus mode off
-  tog('focusBtn', 'Show focus mode button', 'Show the ◎ <b>Focus mode</b> button at the table. <b>Focus mode</b> lets you focus on your hand and see which tiles are best for you.', (on) => { if (!on) settings.focus = false; });
+  tog('focusBtn', txt('settings.focusBtn'), txt('settings.focusBtn.hint'), (on) => { if (!on) settings.focus = false; });
   const HINT_NUMS = {
-    riichi: ['In riichi, the number on each tile is how many ready hands you can still reach if you discard it, or how many tiles would help when none are in reach. The best discards are green.',
-      'A dash (–) means that discard sets you back a step. Once someone is close to winning, dangerous tiles get a striped edge.'],
-    american: ['In American, the number on each tile is its strength, from 0 to 99. The more the hands on your card want a tile, the higher its number, and hands you’re close to count the most. Your most useful tile is 99, and 0 means no hand on your card can use it. When you’re choosing tiles to discard or pass, the weakest ones are green.'],
+    riichi: [txt('settings.discardHint.riichi'), txt('settings.discardHint.riichi2')],
+    american: [txt('settings.discardHint.american')],
   };
-  sel('discardHint', 'Show discard hint', (v) => [({
-    never: 'Discard hints only appear when you tap the hint button, and go away when you discard.',
-    focus: 'Discard hints appear in focus mode, or when you tap the hint button at the table.',
-    always: 'Discard hints are always on your tiles.',
-  })[v], ...(only ? HINT_NUMS[only] : [...HINT_NUMS.riichi, ...HINT_NUMS.american])], [['never', 'Never'], ['focus', 'Focus mode'], ['always', 'Always']]);
+  sel('discardHint', txt('settings.discardHint'), (v) => [({
+    never: txt('settings.discardHint.never.hint'),
+    focus: txt('settings.discardHint.focus.hint'),
+    always: txt('settings.discardHint.always.hint'),
+  })[v], ...(only ? HINT_NUMS[only] : [...HINT_NUMS.riichi, ...HINT_NUMS.american])], [['never', txt('settings.discardHint.never')], ['focus', txt('settings.discardHint.focus')], ['always', txt('settings.discardHint.always')]]);
   // with the hints always on there's nothing for the button to do, so the switch hides too
-  tog('hintBtn', 'Show discard hint button', 'Shows the lightbulb button that turns on discard hints until you discard. It hides itself whenever the hints are already on.', null, () => settings.discardHint !== 'always');
+  tog('hintBtn', txt('settings.hintBtn'), txt('settings.hintBtn.hint'), null, () => settings.discardHint !== 'always');
 
   if (!only || only === 'riichi') {
-    section('Riichi');
-    tog('redTint', 'Red five shading', '"Red Five" tiles get a red tint.');
-    tog('doraTint', 'Dora shading', () => (settings.redTint ? 'Tints dora tiles gold. A red five that’s also dora gets gold and red stripes.' : 'Tints dora tiles gold.'));
-    tog('riichiAutoDiscard', 'Auto-discard in riichi', 'After you declare riichi, each tile you draw is discarded for you, as quickly as the bots take their turns. Turn this off to discard each one yourself.');
+    section(txt('settings.riichi'));
+    tog('redTint', txt('settings.redTint'), txt('settings.redTint.hint'));
+    tog('doraTint', txt('settings.doraTint'), () => (settings.redTint ? txt('settings.doraTint.hintRed') : txt('settings.doraTint.hint')));
+    tog('riichiAutoDiscard', txt('settings.autoDiscard'), txt('settings.autoDiscard.hint'));
   }
 }
 
 // Tile style picker: each choice shows a few tiles drawn in that style, one of them a dora.
 function styleRow(card) {
-  const row = el('div', 'toggle style-row', '<span>Tile style</span>');
+  const row = el('div', 'toggle style-row', `<span>${txt('settings.tileStyle')}</span>`);
   const opts = el('div', 'style-opts');
-  const choices = [['classic', 'Classic'], ['labels', 'Corner labels'], ['clear', 'Clear']];
+  const choices = [['classic', txt('settings.tileStyle.classic')], ['labels', txt('settings.tileStyle.labels')], ['clear', txt('settings.tileStyle.clear')]];
   for (const [v, name] of choices) {
     const b = el('button', 'style-opt' + (settings.tileStyle === v ? ' on' : ''));
     b.type = 'button';
@@ -130,7 +130,7 @@ function styleRow(card) {
 
 export function settingsSheet() {
   return openSheet((card, done) => {
-    sheetHead(card, 'Settings', { close: () => done() });
+    sheetHead(card, txt('menu.settings'), { close: () => done() });
     settingToggles(card);
     dataControls(card);
   });

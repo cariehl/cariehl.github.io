@@ -227,8 +227,8 @@
    ]
   },
   "lantern-riichi": {
-   "version": "3fd6eaff47a7",
-   "bytes": 664239,
+   "version": "76b90c76c8f2",
+   "bytes": 738461,
    "files": [
     "lantern-riichi/",
     "lantern-riichi/css/style.css",
@@ -263,6 +263,8 @@
     "lantern-riichi/js/table-game.js",
     "lantern-riichi/js/targets-worker.js",
     "lantern-riichi/js/targets.js",
+    "lantern-riichi/js/text-data.js",
+    "lantern-riichi/js/text.js",
     "lantern-riichi/js/tileart.js",
     "lantern-riichi/js/tiles.js",
     "lantern-riichi/js/ui/cards.js",
@@ -283,7 +285,8 @@
     "lantern-riichi/js/ui/wallet-sheets.js",
     "lantern-riichi/js/ui.js",
     "lantern-riichi/js/wallet.js",
-    "lantern-riichi/js/yaku-guide.js"
+    "lantern-riichi/js/yaku-guide.js",
+    "lantern-riichi/js/yaku-names.js"
    ]
   },
   "faraday": {

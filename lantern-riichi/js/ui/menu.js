@@ -14,13 +14,14 @@ import { settingsSheet } from './settings-sheet.js';
 import { ask, openSheet, sheetHead } from './sheets.js';
 import { PER_POINT, SAVE_KEY, blurbOf, cast, isAm, modeName, myAvatar, myName, myOpps, oppKey, readJSON, saveSettings, saveWallet, settings, wallet } from './state.js';
 import { bankSheet, profileSheet, shopSheet } from './wallet-sheets.js';
+import { txt } from '../text.js';
 
 export function renderMenu() {
   const am = isAm();
   const endless = settings.length === 'endless';
   if (endless && !W.stakeById(settings.stake).rate) settings.stake = 'low'; // no friendly endless table
   for (const b of document.querySelectorAll('#modeSeg button')) b.classList.toggle('on', b.dataset.v === settings.mode);
-  const lens = (am ? [['Short game', '4 hands'], ['Long game', '8 hands']] : [['East round', '4+ hands'], ['Half game', 'East + South']]).concat([['Endless', 'No hand limit']]);
+  const lens = (am ? [[txt('menu.len.short'), txt('menu.len.short.sub')], [txt('menu.len.long'), txt('menu.len.long.sub')]] : [[txt('menu.len.east'), txt('menu.len.east.sub')], [txt('menu.len.half'), txt('menu.len.half.sub')]]).concat([[txt('menu.len.endless'), txt('menu.len.endless.sub')]]);
   document.querySelectorAll('#lengthSeg button').forEach((b, i) => { $('.len-name', b).textContent = lens[i][0]; $('.len-sub', b).textContent = lens[i][1]; });
   // American: the selected card, under Game Type, with a button to change it
   $('#cardCur').hidden = $('#cardHead').hidden = !am;
@@ -31,8 +32,8 @@ export function renderMenu() {
   for (let i = 0; i < 3; i++) {
     const p = personaById(myOpps()[i]);
     const b = el('button', 'opp-chip' + (p ? '' : ' empty'));
-    b.innerHTML = p ? `<span class="av" style="--c:${p.color}">${p.emoji}</span><b>${p.name}</b><small>${p.style}</small>` : '<span class="av">+</span><b>Pick one</b>';
-    b.setAttribute('aria-label', p ? `Seat ${i + 1}: ${p.name}. Change` : `Seat ${i + 1}: pick an opponent`);
+    b.innerHTML = p ? `<span class="av" style="--c:${p.color}">${p.emoji}</span><b>${p.name}</b><small>${p.style}</small>` : `<span class="av">+</span><b>${txt('menu.pickOne')}</b>`;
+    b.setAttribute('aria-label', p ? txt('menu.seatAria', { n: i + 1, name: p.name }) : txt('menu.seatEmptyAria', { n: i + 1 }));
     b.onclick = () => seatSheet(i);
     row.appendChild(b);
   }
@@ -43,7 +44,7 @@ export function renderMenu() {
   stakeBox.classList.toggle('endless', endless);
   for (const st of W.STAKES) {
     if (endless && !st.rate) continue;
-    const b = el('button', st.id === settings.stake ? 'on' : '', `${st.name.replace(' stakes', '')}<small>${endless ? `${coins(st.rate)} / point` : st.buyIn ? coins(st.buyIn) : 'Free'}</small>`);
+    const b = el('button', st.id === settings.stake ? 'on' : '', `${st.short}<small>${endless ? txt('menu.perPoint', { coins: coins(st.rate) }) : st.buyIn ? coins(st.buyIn) : txt('menu.free')}</small>`);
     if (endless ? !W.canEndless(wallet, st) : !W.canAfford(wallet, st)) b.classList.add('short');
     b.onclick = () => { settings.stake = st.id; saveSettings(); renderMenu(); };
     stakeBox.appendChild(b);
@@ -63,17 +64,17 @@ export function renderMenu() {
     const box = $('#bringInput');
     box.min = r.min; box.max = r.max; box.step = stake.rate;
     if (document.activeElement !== box) box.value = settings.bring;
-    $('#bringPts').textContent = `That’s ${fmt(pts)} ${pts === 1 ? 'point' : 'points'}, so you start on ${fmt(pts * PER_POINT(settings.mode))}.`;
+    $('#bringPts').textContent = txt('menu.bringPoints', { n: pts, points: fmt(pts), start: fmt(pts * PER_POINT(settings.mode)) });
   }
   const ok = myOpps().length === 3 && canSit;
   $('#startBtn').disabled = !ok;
   $('#startBtn').style.opacity = ok ? 1 : 0.5;
-  $('#startBtn').innerHTML = myOpps().length !== 3 ? 'Pick three opponents' : `Sit down<small>${endless ? `Bring ${coins(settings.bring)}` : stake.buyIn ? `Buy in ${coins(stake.buyIn)}` : 'Friendly game'}</small>`;
+  $('#startBtn').innerHTML = myOpps().length !== 3 ? txt('menu.pickThree') : `${txt('menu.sitDown')}<small>${endless ? txt('menu.sitBring', { coins: coins(settings.bring) }) : stake.buyIn ? txt('menu.sitBuyIn', { coins: coins(stake.buyIn) }) : txt('menu.sitFriendly')}</small>`;
   $('#walletCoins').textContent = coins(wallet.coins);
-  $('#walletDebt').textContent = wallet.debt ? `You owe: ${coins(wallet.debt)}` : 'No debt';
+  $('#walletDebt').textContent = wallet.debt ? txt('menu.owe', { coins: coins(wallet.debt) }) : txt('menu.noDebt');
   $('#walletDebt').classList.toggle('neg', wallet.debt > 0);
   $('#shortNote').hidden = canSit;
-  $('#shortNote').textContent = endless ? `You need at least ${coins(W.endlessMin(stake))} for this table. Visit the bank for a loan, or pick a smaller table.` : W.canBorrow(wallet) ? `You need ${coins(stake.buyIn - wallet.coins)} more for this table. Visit the bank for a loan, or pick a smaller table.` : 'The bank won\'t lend you more. Pick a smaller table, play a friendly game, or visit the bank.';
+  $('#shortNote').textContent = endless ? txt('menu.short.endless', { coins: coins(W.endlessMin(stake)) }) : W.canBorrow(wallet) ? txt('menu.short.buyIn', { coins: coins(stake.buyIn - wallet.coins) }) : txt('menu.short.noLoan');
   const av = myAvatar();
   $('#playerName').textContent = myName();
   $('#walletAv').textContent = av.emoji;
@@ -85,10 +86,10 @@ export function renderMenu() {
 function seatSheet(seat) {
   return openSheet((card, done) => {
     const close = () => { done(); renderMenu(); };
-    sheetHead(card, ['Seat on your right', 'Seat across from you', 'Seat on your left'][seat], { close });
+    sheetHead(card, [txt('menu.seat.right'), txt('menu.seat.across'), txt('menu.seat.left')][seat], { close });
     const intro = el('div', 'seat-intro');
     intro.appendChild(seatMap(seat));
-    intro.appendChild(el('p', 'sub', 'Pick who sits here. Each character has their own personality and playstyle. The same character can sit in multiple seats.'));
+    intro.appendChild(el('p', 'sub', txt('menu.seat.intro')));
     card.appendChild(intro);
     const grid = el('div', 'persona-grid');
     // Sid, the test-only bot, is never offered here; he shows only if a test seated him
@@ -96,7 +97,7 @@ function seatSheet(seat) {
     for (const p of list) {
       const b = el('button', 'persona' + (myOpps()[seat] === p.id ? ' on' : ''));
       const elsewhere = myOpps().filter((x, i) => i !== seat && x === p.id).length;
-      b.innerHTML = `<span class="av" style="--c:${p.color}">${p.emoji}</span><b>${p.name}</b><span class="style">${p.style}</span>${elsewhere ? '<span class="seat-note">Also sitting in another seat</span>' : ''}<p>${blurbOf(p)}</p>`;
+      b.innerHTML = `<span class="av" style="--c:${p.color}">${p.emoji}</span><b>${p.name}</b><span class="style">${p.style}</span>${elsewhere ? `<span class="seat-note">${txt('menu.seat.elsewhere')}</span>` : ''}<p>${blurbOf(p)}</p>`;
       b.onclick = () => { myOpps()[seat] = p.id; saveSettings(); close(); };
       grid.appendChild(b);
     }
@@ -109,7 +110,7 @@ function seatSheet(seat) {
 function seatMap(seat) {
   const map = el('div', 'seat-map');
   map.setAttribute('role', 'img');
-  map.setAttribute('aria-label', ['The seat on your right', 'The seat across from you', 'The seat on your left'][seat] + ' is highlighted.');
+  map.setAttribute('aria-label', [txt('menu.seatMap.right'), txt('menu.seatMap.across'), txt('menu.seatMap.left')][seat]);
   map.appendChild(el('div', 'sm-table'));
   const me = myAvatar();
   const spots = [['you', me, true]].concat([0, 1, 2].map((i) => [['right', 'top', 'left'][i], personaById(myOpps()[i]), i === seat]));
@@ -118,7 +119,7 @@ function seatMap(seat) {
     if (p) { s.style.setProperty('--c', p.color); s.textContent = p.emoji; } else s.textContent = '+';
     map.appendChild(s);
   }
-  map.appendChild(el('span', 'sm-label', 'You'));
+  map.appendChild(el('span', 'sm-label', txt('common.you')));
   return map;
 }
 
@@ -140,7 +141,7 @@ $('#stakeInfoBtn').onclick = () => stakesSheet();
 // uma or points in teal, coins per uma in violet, and what you get back in green.
 function stakesSheet() {
   openSheet((card, done) => {
-    sheetHead(card, 'Table Stakes', { close: done });
+    sheetHead(card, txt('menu.tableStakes'), { close: done });
     card.appendChild(stakesInfo());
   });
 }
@@ -152,33 +153,33 @@ export function stakesInfo(mode = settings.mode, endless = settings.length === '
   const st = picked.rate ? picked : W.stakeById('low'); // the example needs coins at stake
   const inC = (t) => `<span class="stk-in">${t}</span>`, pt = (t) => `<span class="stk-pt">${t}</span>`;
   const rate = (t) => `<span class="stk-rate">${t}</span>`, out = (t) => `<span class="stk-out">${t}</span>`;
-  const name = (x) => x.name.replace(' stakes', '');
+  const name = (x) => x.short;
   const uma = m === 'riichi' && !endless; // riichi games are settled in uma; the rest by score
-  const unit = uma ? 'uma' : `${fmt(per)} points`;
+  const unit = uma ? txt('stakes.unit.uma') : txt('stakes.unit.points', { points: fmt(per) });
   const table = (head, rows) => `<table class="stk-table"><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table>`;
   const stakeRows = W.STAKES.filter((x) => !endless || x.rate).map((x) => `<tr class="${x.id === picked.id ? 'on' : ''}"><td>${name(x)}</td>`
-    + `<td>${endless ? inC(coins(W.endlessMin(x))) : x.buyIn ? inC(coins(x.buyIn)) : 'Free'}</td><td>${x.rate ? rate(coins(x.rate)) : '–'}</td></tr>`);
-  const stakes = table(['Stakes', endless ? 'Bring at least' : 'Buy-in', `Each ${unit}`], stakeRows);
+    + `<td>${endless ? inC(coins(W.endlessMin(x))) : x.buyIn ? inC(coins(x.buyIn)) : txt('menu.free')}</td><td>${x.rate ? rate(coins(x.rate)) : '–'}</td></tr>`);
+  const stakes = table([txt('stakes.head.stakes'), endless ? txt('stakes.head.bring') : txt('stakes.head.buyIn'), txt('stakes.head.each', { unit })], stakeRows);
   let html;
   if (endless) {
     const bring = 50 * st.rate, end = 62;
-    html = `<p>An Endless game has no buy-in. Instead you ${inC('bring coins')}, and they become your starting points. You can cash out after any hand, and your points turn back into coins at the same rate.</p>
+    html = `${txt('stakes.endless.intro', { bringCoins: inC })}
       ${stakes}
-      <p>For example, if you bring ${inC(coins(bring))} to a ${name(st)} table, you start on ${pt(fmt(50 * per))} points. If you cash out on ${pt(fmt(end * per))}, you leave with ${out(coins(end * st.rate))}. If you run out of points, you leave with nothing.</p>`;
+      ${txt('stakes.endless.example', { bring: inC(coins(bring)), stake: name(st), start: pt(fmt(50 * per)), end: pt(fmt(end * per)), leave: out(coins(end * st.rate)) })}`;
   } else if (uma) {
     const places = RULES.uma.map((u, i) => u + (i ? 0 : RULES.oka)); // 1st also gets the oka
     const won = 3 + places[1], pay = st.buyIn + won * st.rate;
-    html = `<p>When you sit down at a table, you pay a ${inC('buy-in')}. How well you do decides whether you walk away with a profit or a loss, but you can never lose more than your buy-in.</p>
+    html = `${txt('stakes.buyInIntro', { buyIn: inC })}
       ${stakes}
-      <p>Your ${pt('<i>uma</i>')} comes from your score and your placement. You earn 1 uma for every 1,000 points above ${fmt(RULES.returnPoints)}, or lose 1 for every 1,000 below it. Then you get a bonus for your place.</p>
-      ${table(['Place', 'Bonus uma'], places.map((u, i) => `<tr><td>${['1st', '2nd', '3rd', '4th'][i]}</td><td>${pt(signed(u))}</td></tr>`))}
-      <p>For example, if you finish 2nd with ${fmt(RULES.returnPoints + 3000)} points at a ${name(st)} table, you earn 3 + ${places[1]} = ${pt(`${won} uma`)}. You walk away with ${inC(coins(st.buyIn))} + ${won} × ${rate(coins(st.rate))} = ${out(coins(pay))}.</p>`;
+      ${txt('stakes.uma.how', { uma: pt, ret: fmt(RULES.returnPoints) })}
+      ${table([txt('stakes.head.place'), txt('stakes.head.bonusUma')], places.map((u, i) => `<tr><td>${txt(`common.place${i + 1}`)}</td><td>${pt(signed(u))}</td></tr>`))}
+      ${txt('stakes.uma.example', { score: fmt(RULES.returnPoints + 3000), stake: name(st), bonus: places[1], won: pt(txt('stakes.uma.won', { won })), buyIn: inC(coins(st.buyIn)), n: won, rate: rate(coins(st.rate)), pay: out(coins(pay)) })}`;
   } else {
     const end = 8 * per, pay = st.buyIn + 8 * st.rate;
-    html = `<p>When you sit down at a table, you pay a ${inC('buy-in')}. How well you do decides whether you walk away with a profit or a loss, but you can never lose more than your buy-in.</p>
+    html = `${txt('stakes.buyInIntro', { buyIn: inC })}
       ${stakes}
-      <p>Everyone starts on 0 points. Every ${fmt(per)} points you finish above 0 wins you coins, and every ${fmt(per)} below 0 costs you coins.</p>
-      <p>For example, if you finish on ${pt(signed(end))} at a ${name(st)} table, you walk away with ${inC(coins(st.buyIn))} + 8 × ${rate(coins(st.rate))} = ${out(coins(pay))}.</p>`;
+      ${txt('stakes.points.how', { per: fmt(per) })}
+      ${txt('stakes.points.example', { end: pt(signed(end)), stake: name(st), buyIn: inC(coins(st.buyIn)), rate: rate(coins(st.rate)), pay: out(coins(pay)) })}`;
   }
   return el('div', 'stk-info', html);
 }
@@ -202,14 +203,14 @@ async function confirmOverwrite() {
   if (!save) return true;
   if (save.state && save.state.length === 'endless') {
     const value = W.cashOutValue(W.stakeById(save.stake), save.state.scores[0] / PER_POINT(save.state.mode));
-    const ok = await ask({ title: 'Cash out your endless game?', body: `You have an endless game in progress. Starting a new game will <b>cash it out</b> for ${coins(value)}.`, ok: `Cash out ${coins(value)}`, cancel: 'Go back' });
+    const ok = await ask({ title: txt('menu.overwrite.endlessTitle'), body: txt('menu.overwrite.endless', { coins: coins(value) }), ok: txt('menu.overwrite.cashOut', { coins: coins(value) }), cancel: txt('menu.overwrite.back') });
     if (ok) cashOutSave(save);
     return ok;
   }
   const buyIn = W.stakeById(save.stake || 'free').buyIn;
   return ask(buyIn
-    ? { title: 'Warning!', body: `You have a game in progress. Starting a new game will <b>cancel</b> your in-progress game, and you will lose your buy-in of ${coins(buyIn)}.`, ok: `Forfeit ${coins(buyIn)}`, cancel: 'Go back', danger: true }
-    : { title: 'Warning!', body: 'You have a game in progress. Starting a new game will <b>cancel</b> it.', ok: 'Start new game', cancel: 'Go back', danger: true });
+    ? { title: txt('menu.overwrite.title'), body: txt('menu.overwrite.buyIn', { coins: coins(buyIn) }), ok: txt('menu.overwrite.forfeit', { coins: coins(buyIn) }), cancel: txt('menu.overwrite.back'), danger: true }
+    : { title: txt('menu.overwrite.title'), body: txt('menu.overwrite.free'), ok: txt('menu.overwrite.start'), cancel: txt('menu.overwrite.back'), danger: true });
 }
 // End a saved endless game: pay out its points and keep it in your history.
 function cashOutSave(save) {
@@ -220,7 +221,7 @@ function cashOutSave(save) {
   const order = [0, 1, 2, 3].sort((a, b) => st.scores[b] - st.scores[a] || a - b);
   const final = [0, 1, 2, 3].map((s) => ({ seat: s, score: st.scores[s], place: order.indexOf(s) + 1, points: Math.round(((st.scores[s] - start[s]) / per) * 10) / 10 }));
   const av = myAvatar();
-  const seatList = [{ name: 'You', tag: myName(), emoji: av.emoji, color: av.color, persona: null, style: 'You' }]
+  const seatList = [{ name: txt('common.you'), tag: myName(), emoji: av.emoji, color: av.color, persona: null, style: txt('common.you') }]
     .concat(save.opponents.map(personaById).map((p) => ({ name: p.name, emoji: p.emoji, color: p.color, persona: p.id, style: p.style })));
   const rec = makeRecord({ mode: modeName(st.mode), cardId: st.cardId, length: 'endless', result: { final, log: st.log, firstDealer: st.firstDealer } }, seatList, save.replays);
   rec.money = money;

@@ -25,6 +25,7 @@ import { PER_POINT, SAVE_KEY, botDelay, discardStyle, game, holdBots, modeName, 
 import { render, updateMatches, visibleRemaining } from './table.js';
 import { flowersEl, meldEl, setCnTiles, tileEl, typeTile } from './tile-els.js';
 import { applyLooks } from './looks.js';
+import { txt } from '../text.js';
 
 // ---------------------------------------------------------------- agents
 
@@ -104,7 +105,7 @@ export const FOCUS = createFocus({
 function riichiFocusInfo() {
   const g = game, H = g.h;
   return {
-    rows: [['Man', [0, 1, 2, 3, 4, 5, 6, 7, 8]], ['Pin', [9, 10, 11, 12, 13, 14, 15, 16, 17]], ['Sou', [18, 19, 20, 21, 22, 23, 24, 25, 26]], ['Honors', [27, 28, 29, 30, 31, 32, 33]]],
+    rows: [[txt('log.rows.man'), [0, 1, 2, 3, 4, 5, 6, 7, 8]], [txt('log.rows.pin'), [9, 10, 11, 12, 13, 14, 15, 16, 17]], [txt('log.rows.sou'), [18, 19, 20, 21, 22, 23, 24, 25, 26]], [txt('log.rows.honors'), [27, 28, 29, 30, 31, 32, 33]]],
     unseen: visibleRemaining(0, H.players[0].hand),
     wall: H.wall.length,
     typeTile,
@@ -113,7 +114,7 @@ function riichiFocusInfo() {
     discards: (s) => H.players[s].discards,
     seatLine: (s) => {
       const p = H.players[s], w = g.seatWind(s);
-      return `${p.riichi ? '<span class="riichi-tag">Riichi</span>' : ''}${WIND_NAMES[w]}${w === 0 ? ' · dealer' : ''} · ${fmt(shownScores(g)[s])}`;
+      return `${p.riichi ? `<span class="riichi-tag">${txt('table.riichiTag')}</span>` : ''}${txt(w === 0 ? 'log.seatLineDealer' : 'log.seatLine', { wind: WIND_NAMES[w], score: fmt(shownScores(g)[s]) })}`;
     },
   };
 }
@@ -127,33 +128,33 @@ function logEvent(type, d, g) {
   const tt = (t) => (am ? amTileLongName(t) : tileLongName(t));
   const say = (x) => { FOCUS.note(x); };
   switch (type) {
-    case 'handStart': FOCUS.reset(); ui.peek = null; ui.order = null; lastCaller = null; say(am ? g.handName() : !cn && g.isAllLast ? `${roundName(g.round)}, All Last` : roundName(g.round)); break;
+    case 'handStart': FOCUS.reset(); ui.peek = null; ui.order = null; lastCaller = null; say(am ? g.handName() : !cn && g.isAllLast ? txt('log.allLast', { round: roundName(g.round) }) : roundName(g.round)); break;
     case 'charleston': {
-      say(`Everyone passed tiles to the ${{ 1: 'right', 2: 'across', 3: 'left' }[d.dir].replace('across', 'player across')}.`);
+      say(txt({ 1: 'log.passRight', 2: 'log.passAcross', 3: 'log.passLeft' }[d.dir]));
       // who passed blind, and how many
-      if (d.blind) d.blind.forEach((k, s) => { if (k) say(`${s === 0 ? 'You' : names[s]} passed ${k === 1 ? '1 tile' : `${k} tiles`} blind.`); });
+      if (d.blind) d.blind.forEach((k, s) => { if (k) say(txt('log.blind', { who: s === 0 ? txt('common.you') : names[s], n: k })); });
       break;
     }
-    case 'courtesy': say(`You passed ${d.counts[0] === 1 ? '1 tile' : `${d.counts[0]} tiles`} across in the courtesy pass.`); break;
+    case 'courtesy': say(txt('log.courtesy', { n: d.counts[0] })); break;
     case 'discard':
       // "Rin called 5 Bam from Kuma (pung), discarded Flower" reads as one move
       // a peek at the discard hints lasts until your discard
       if (d.seat === 0) ui.peek = null;
-      if (lastCaller === d.seat) FOCUS.amend(`, discarded ${tn(d.tile)}`);
-      else say(`${names[d.seat]} discarded ${tn(d.tile)}${d.riichi ? ' and declared riichi' : ''}`);
+      if (lastCaller === d.seat) FOCUS.amend(txt('log.thenDiscarded', { tile: tn(d.tile) }));
+      else say(txt(d.riichi ? 'log.discardRiichi' : 'log.discard', { who: names[d.seat], tile: tn(d.tile) }));
       lastCaller = null;
       break;
     case 'call': {
       lastCaller = d.seat;
-      const what = am ? { 3: 'pung', 4: 'kong', 5: 'quint', 6: 'sextet' }[d.exposure.n] : (cn ? CN_CALLS : { pon: 'pon', chi: 'chi', minkan: 'kan' })[d.type];
+      const what = txt(am ? { 3: 'log.call.pung', 4: 'log.call.kong', 5: 'log.call.quint', 6: 'log.call.sextet' }[d.exposure.n] : (cn ? CN_CALLS : { pon: 'log.call.pon', chi: 'log.call.chi', minkan: 'log.call.kan' })[d.type]);
       const t = am ? d.exposure.t : typeOf(d.meld.called ?? d.meld.tiles[0]);
-      say(`${names[d.seat]} called ${what} on ${tt(t)} from ${names[d.from]}`);
+      say(txt('log.call', { who: names[d.seat], what, tile: tt(t), from: names[d.from] }));
       break;
     }
-    case 'swap': say(`${names[d.seat]} swapped for a joker in ${d.owner === d.seat ? 'their own' : `${names[d.owner]}’s`} exposure`); break;
-    case 'kan': say(`${names[d.seat]} declared a ${cn ? 'kong' : 'kan'}`); break;
-    case 'flower': say(`${names[d.seat]} set aside ${d.tiles.map(tn).join(', ')}`); break;
-    case 'handEnd': say(d.kind === 'mahjong' ? `${names[d.wins[0].seat]} made Mahjong!` : d.kind === 'ron' || d.kind === 'tsumo' ? `${d.wins.map((w) => names[w.seat]).join(' and ')} won by ${d.kind}.` : 'The hand ended in a draw.'); break;
+    case 'swap': say(d.owner === d.seat ? txt('log.swapOwn', { who: names[d.seat] }) : txt('log.swap', { who: names[d.seat], owner: names[d.owner] })); break;
+    case 'kan': say(txt(cn ? 'log.kong' : 'log.kan', { who: names[d.seat] })); break;
+    case 'flower': say(txt('log.flower', { who: names[d.seat], tiles: d.tiles.map(tn).join(', ') })); break;
+    case 'handEnd': say(d.kind === 'mahjong' ? txt('log.mahjong', { who: names[d.wins[0].seat] }) : d.kind === 'ron' || d.kind === 'tsumo' ? txt(d.kind === 'ron' ? 'log.wonRon' : 'log.wonTsumo', { who: d.wins.map((w) => names[w.seat]).join(` ${txt('common.and')} `) }) : txt('log.draw')); break;
   }
 }
 
@@ -180,7 +181,7 @@ export async function startGame(save, { demo = null } = {}) {
   const startScores = endless && !save ? W.endlessStartScores(stake, bring, PER_POINT(mode)) : null;
   const av = myAvatar();
   // seat 0 is "You" in the game's own messages; tag is the name on your card at the table
-  setSeats([{ name: 'You', tag: myName(), emoji: av.emoji, color: av.color, persona: null, style: 'You' }].concat(
+  setSeats([{ name: txt('common.you'), tag: myName(), emoji: av.emoji, color: av.color, persona: null, style: txt('common.you') }].concat(
     // the same opponent in two seats: number the repeats so the table can tell them apart
     personas.map((p, i) => {
       const dup = personas.filter((q) => q.id === p.id).length > 1;
@@ -220,14 +221,14 @@ export async function startGame(save, { demo = null } = {}) {
   } catch (e) {
     if (e && e.message === 'quit') return;
     console.error(e);
-    alert('Something went wrong: ' + e.message);
+    alert(txt('table.error', { message: e.message }));
   }
 }
 
 // Hong Kong calls by their Hong Kong names: in the log, and called out at the table with the
 // Cantonese word (上 for a chow, 碰 pung, 槓 kong).
-const CN_CALLS = { pon: 'pung', chi: 'chow', minkan: 'kong' };
-const CN_CALLOUTS = { pon: 'Pung 碰', chi: 'Chow 上', minkan: 'Kong 槓' };
+const CN_CALLS = { pon: 'log.call.pung', chi: 'log.call.chow', minkan: 'log.call.kong' };
+const CN_CALLOUTS = { pon: txt('table.callout.cn.pung'), chi: txt('table.callout.cn.chow'), minkan: txt('table.callout.cn.kong') };
 
 class Quit extends Error { constructor() { super('quit'); } }
 
@@ -261,11 +262,11 @@ async function playEvent(type, d, g) {
       ui.lastDiscard = null;
       if (!g.demo) writeJSON(SAVE_KEY, { state: g.handStartSnapshot, opponents: g.opponents, stake: g.stake.id, bring: g.bring, replays: g.recorder.replays });
       render();
-      await callout(`${g.mode !== 'chinese' && g.isAllLast ? 'All Last' : roundName(g.round)}${g.honba ? ` · ${g.honba} honba` : ''}`, null, 1000);
+      await callout(txt(g.honba ? 'table.callout.roundHonba' : 'table.callout.round', { round: g.mode !== 'chinese' && g.isAllLast ? txt('table.callout.allLast') : roundName(g.round), honba: g.honba }), null, 1000);
       break;
     case 'flower':
       render();
-      if (!d.deal) await callout(d.tiles.length > 1 ? 'Flowers 花' : 'Flower 花', d.seat, 550);
+      if (!d.deal) await callout(d.tiles.length > 1 ? txt('table.callout.flowers') : txt('table.callout.flower'), d.seat, 550);
       break;
     case 'draw':
       ui.lastDiscard = null; // the discard can no longer be called
@@ -274,16 +275,16 @@ async function playEvent(type, d, g) {
     case 'discard':
       ui.lastDiscard = d.seat;
       render(true);
-      if (d.riichi) await callout('Riichi', d.seat, 750);
+      if (d.riichi) await callout(txt('table.callout.riichi'), d.seat, 750);
       break;
     case 'call':
       ui.lastDiscard = null;
       render();
-      await callout((g.mode === 'chinese' ? CN_CALLOUTS : { pon: 'Pon', chi: 'Chi', minkan: 'Kan' })[d.type], d.seat, 650);
+      await callout((g.mode === 'chinese' ? CN_CALLOUTS : { pon: txt('table.callout.pon'), chi: txt('table.callout.chi'), minkan: txt('table.callout.kan') })[d.type], d.seat, 650);
       break;
     case 'kan':
       render();
-      await callout(g.mode === 'chinese' ? CN_CALLOUTS.minkan : 'Kan', d.seat, 650);
+      await callout(g.mode === 'chinese' ? CN_CALLOUTS.minkan : txt('table.callout.kan'), d.seat, 650);
       break;
     case 'riichi':
     case 'dora':
@@ -293,7 +294,7 @@ async function playEvent(type, d, g) {
       ui.reveal = true;
       render();
       if (d.kind === 'ron' || d.kind === 'tsumo') {
-        for (const w of d.wins) await callout(g.mode === 'chinese' ? (d.kind === 'ron' ? 'Mahjong 食糊' : 'Self-drawn 自摸') : d.kind === 'ron' ? 'Ron' : 'Tsumo', w.seat, 800);
+        for (const w of d.wins) await callout(txt(g.mode === 'chinese' ? (d.kind === 'ron' ? 'table.callout.cn.mahjong' : 'table.callout.cn.selfDrawn') : d.kind === 'ron' ? 'table.callout.ron' : 'table.callout.tsumo'), w.seat, 800);
       } else await sleep(600);
       await handSheet(d, g);
       break;
@@ -344,10 +345,10 @@ $('#pauseBtn').onclick = () => {
   const unpause = holdBots();
   openSheet((card, done0) => {
     const done = () => { done0(); unpause(); };
-    sheetHead(card, 'Paused', { close: done });
-    card.appendChild(el('p', 'sub', `This is ${game.mode === 'american' ? game.handName() : roundName(game.round)}. If you leave the table, your game and buy-in are kept, and play picks up again from the start of this hand.`));
+    sheetHead(card, txt('table.paused'), { close: done });
+    card.appendChild(el('p', 'sub', txt('table.pausedNote', { hand: game.mode === 'american' ? game.handName() : roundName(game.round) })));
     const btns = el('div', 'sheet-btns');
-    btns.appendChild(btn('Leave table', 'danger', () => { done(); leaveTable(); }));
+    btns.appendChild(btn(txt('table.leave'), 'danger', () => { done(); leaveTable(); }));
     card.appendChild(btns);
     settingToggles(card, modeName(game.mode));
   });

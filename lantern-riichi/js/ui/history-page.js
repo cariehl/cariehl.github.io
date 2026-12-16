@@ -12,6 +12,7 @@ import { AM } from './play.js';
 import { ask } from './sheets.js';
 import { settings } from './state.js';
 import { flowersEl, handRow, meldEl, setCnTiles, tileEl } from './tile-els.js';
+import { txt } from '../text.js';
 
 // Replays open from the history page and go back to it where you left it.
 let histScroll = 0;
@@ -25,11 +26,11 @@ function openReplay(g, i) {
   REPLAY.open(g, i);
 }
 
-const MODE_NAME = { riichi: 'riichi', american: 'American', chinese: 'Hong Kong' };
+const MODE_NAME = { riichi: txt('history.mode.riichi'), american: txt('history.mode.american'), chinese: txt('history.mode.chinese') };
 // The history page's own Riichi / American / Hong Kong switch: it never changes the menu's game style.
 let histMode = settings.mode;
 let histStarred = false; // show only starred games
-const PLACE = ['1st', '2nd', '3rd', '4th'];
+const PLACE = [1, 2, 3, 4].map((n) => txt(`common.place${n}`));
 const avEl = (st, cls = '') => `<span class="av ${cls}" style="--c:${st.color}" title="${st.name}">${st.emoji}</span>`;
 // Open the history page on one game type's tab.
 export function openHistory(mode) { histMode = mode; renderHistory(); show('history'); }
@@ -41,7 +42,7 @@ function renderHistory() {
   const am = histMode === 'american', cn = histMode === 'chinese';
   setCnTiles(cn); // Hong Kong hands have no red fives
   const seg = el('div', 'hist-mode');
-  for (const [v, label] of [['riichi', 'Riichi'], ['american', 'American'], ['chinese', 'Hong Kong']]) {
+  for (const [v, label] of [['riichi', txt('common.riichi')], ['american', txt('common.american')], ['chinese', txt('common.chinese')]]) {
     const n = all.filter((g) => modeOf(g) === v).length;
     const b = el('button', histMode === v ? 'on' : '', `${label} <small>${n}</small>`);
     b.onclick = () => { histMode = v; renderHistory(); };
@@ -50,7 +51,7 @@ function renderHistory() {
   body.appendChild(seg);
   const list = all.filter((g) => modeOf(g) === histMode);
   if (!list.length) {
-    body.appendChild(el('p', 'empty', `No finished ${MODE_NAME[histMode] || 'riichi'} games yet. They show up here when a game ends.`));
+    body.appendChild(el('p', 'empty', txt('history.empty', { mode: MODE_NAME[histMode] || MODE_NAME.riichi })));
     return;
   }
   const s = stats(list);
@@ -60,7 +61,7 @@ function renderHistory() {
   const sum = el('section', 'hist-sum');
   const avg = (s.place.reduce((a, n, i) => a + n * (i + 1), 0) / s.games).toFixed(2);
   const top = el('div', 'hs-top');
-  top.appendChild(el('div', 'hs-avg', `<b>${avg}</b><small>average place<br>${s.games} game${s.games === 1 ? '' : 's'}</small>`));
+  top.appendChild(el('div', 'hs-avg', `<b>${avg}</b><small>${txt('history.avgPlace', { n: s.games })}</small>`));
   const bars = el('div', 'hs-places');
   s.place.forEach((n, i) => {
     const r = el('div', 'hs-pl');
@@ -71,34 +72,34 @@ function renderHistory() {
   sum.appendChild(top);
   const grid = el('div', 'hs-grid');
   const stat = (v, label, cls = '') => grid.appendChild(el('div', 'hs-stat', `<b class="${cls}">${v}</b><small>${label}</small>`));
-  stat(`${s.points > 0 ? '+' : ''}${s.points.toFixed(1)}`, am || cn ? 'points' : 'points (uma)', s.points > 0 ? 'pos' : s.points < 0 ? 'neg' : '');
-  stat(signed(s.coins), 'coins', s.coins > 0 ? 'pos' : s.coins < 0 ? 'neg' : '');
-  stat(pct(s.wins, s.hands), 'hands won');
-  stat(s.wins ? fmt(Math.round(s.winPoints / s.wins)) : '-', 'average win');
-  stat(pct(s.dealIns, s.hands), am ? 'fed a win' : 'dealt in');
-  if (am) stat(s.wins ? pct(s.jokerless || 0, s.wins) : '-', 'jokerless');
-  else if (cn) stat(s.wins ? (s.winFaan / s.wins).toFixed(1) : '-', 'average faan');
-  else stat(pct(s.riichi, s.hands), 'riichi');
-  stat(pct(s.open, s.hands), am ? 'exposed' : 'opened');
-  stat(pct(s.place[0], s.games), 'first place');
+  stat(`${s.points > 0 ? '+' : ''}${s.points.toFixed(1)}`, am || cn ? txt('history.stat.points') : txt('history.stat.uma'), s.points > 0 ? 'pos' : s.points < 0 ? 'neg' : '');
+  stat(signed(s.coins), txt('history.stat.coins'), s.coins > 0 ? 'pos' : s.coins < 0 ? 'neg' : '');
+  stat(pct(s.wins, s.hands), txt('history.stat.won'));
+  stat(s.wins ? fmt(Math.round(s.winPoints / s.wins)) : '-', txt('history.stat.avgWin'));
+  stat(pct(s.dealIns, s.hands), am ? txt('history.stat.fed') : txt('history.stat.dealtIn'));
+  if (am) stat(s.wins ? pct(s.jokerless || 0, s.wins) : '-', txt('history.stat.jokerless'));
+  else if (cn) stat(s.wins ? (s.winFaan / s.wins).toFixed(1) : '-', txt('history.stat.avgFaan'));
+  else stat(pct(s.riichi, s.hands), txt('history.stat.riichi'));
+  stat(pct(s.open, s.hands), am ? txt('history.stat.exposed') : txt('history.stat.opened'));
+  stat(pct(s.place[0], s.games), txt('history.stat.first'));
   sum.appendChild(grid);
   body.appendChild(sum);
 
   if (am) {
-    body.appendChild(el('h2', '', 'Your card'));
+    body.appendChild(el('h2', '', txt('history.yourCard')));
     body.appendChild(AM.cardProgressEl());
   }
   if (s.best) {
-    body.appendChild(el('h2', '', 'Best hand'));
+    body.appendChild(el('h2', '', txt('history.bestHand')));
     const b = el('div', 'hist-best');
     const date = `<span class="meta">${new Date(s.best.date).toLocaleDateString([], { month: 'short', day: 'numeric' })}</span>`;
     if (am) {
-      b.appendChild(el('div', 'hb-head', `<span><b>${s.best.section}</b>${s.best.jokerless ? ' · jokerless' : ''}</span><span><b class="gold">${fmt(s.best.points)}</b> ${date}</span>`));
+      b.appendChild(el('div', 'hb-head', `<span><b>${s.best.section}</b>${s.best.jokerless ? txt('history.bestJokerless') : ''}</span><span><b class="gold">${fmt(s.best.points)}</b> ${date}</span>`));
       b.appendChild(el('div', 'meta', s.best.handText));
       b.appendChild(AM.winHandRow(s.best));
     } else if (cn) {
       const lim = s.best.items.some((x) => x.limit);
-      b.appendChild(el('div', 'hb-head', `<span><b>${lim ? 'Limit hand' : `${s.best.faan} faan`}</b></span><span><b class="gold">${fmt(s.best.points)}</b> ${date}</span>`));
+      b.appendChild(el('div', 'hb-head', `<span><b>${lim ? txt('results.cn.limitHand') : txt('results.cn.faan', { n: s.best.faan })}</b></span><span><b class="gold">${fmt(s.best.points)}</b> ${date}</span>`));
       b.appendChild(el('div', 'meta', s.best.items.map((y) => y.name).join(', ')));
       const row = handRow(s.best.hand, s.best.melds, s.best.tile);
       if (s.best.flowers && s.best.flowers.length) row.appendChild(flowersEl(s.best.flowers));
@@ -112,9 +113,9 @@ function renderHistory() {
   // games, with a filter for starred ones
   const nStar = list.filter((g) => g.starred).length;
   if (!nStar) histStarred = false;
-  const gh = el('h2', 'games-h', 'Games');
+  const gh = el('h2', 'games-h', txt('history.games'));
   if (nStar) {
-    const f = el('button', 'star-filter' + (histStarred ? ' on' : ''), `★ Starred ${nStar}`);
+    const f = el('button', 'star-filter' + (histStarred ? ' on' : ''), txt('history.starred', { n: nStar }));
     f.onclick = () => { histStarred = !histStarred; renderHistory(); };
     gh.appendChild(f);
   }
@@ -122,9 +123,9 @@ function renderHistory() {
   const games = el('div', 'hist-games');
   for (const g of histStarred ? list.filter((x) => x.starred) : list) games.appendChild(gameRow(g));
   body.appendChild(games);
-  body.appendChild(el('p', 'hist-note', `Replays are kept for your last ${REPLAY_GAMES} games. Star a game (☆) to keep its replays for good.`));
-  const clear = btn('Clear history', 'danger small', async () => {
-    if (await ask({ title: `Delete every ${MODE_NAME[histMode] || 'riichi'} game?`, body: `Your saved games of this style and their stats are removed for good.${nStar ? ` Your ${nStar} starred game${nStar === 1 ? ' is' : 's are'} kept.` : ''}`, ok: 'Delete all', danger: true })) {
+  body.appendChild(el('p', 'hist-note', txt('history.replaysKept', { n: REPLAY_GAMES })));
+  const clear = btn(txt('history.clear'), 'danger small', async () => {
+    if (await ask({ title: txt('history.clearTitle', { mode: MODE_NAME[histMode] || MODE_NAME.riichi }), body: txt('history.clearBody') + (nStar ? ` ${txt('history.clearKeeps', { n: nStar })}` : ''), ok: txt('history.clearOk'), danger: true })) {
       clearHistory((g) => modeOf(g) === histMode && !g.starred);
       renderHistory();
     }
@@ -140,16 +141,16 @@ function gameRow(g) {
   const opp = g.seats.slice(1).map((st) => avEl(st)).join('');
   const d = new Date(g.date);
   const when = d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const money = g.money && g.money.buyIn ? `<span class="${g.money.profit >= 0 ? 'pos' : 'neg'}">🪙 ${signed(g.money.profit)}</span>` : '<span class="meta">friendly</span>';
+  const money = g.money && g.money.buyIn ? `<span class="${g.money.profit >= 0 ? 'pos' : 'neg'}">🪙 ${signed(g.money.profit)}</span>` : `<span class="meta">${txt('history.friendly')}</span>`;
   head.innerHTML = `<span class="medal p${me.place}">${me.place}</span>` +
-    `<span class="gr-mid"><b>${g.mode === 'american' ? (g.length === 'endless' ? 'Endless' : g.length === 'east' ? 'Short game' : 'Long game') : lengthName(g.mode, g.length)}</b><span class="meta">${g.tournament ? 'Tournament · ' : ''}${when}</span></span>` +
+    `<span class="gr-mid"><b>${lengthName(g.mode, g.length)}</b><span class="meta">${g.tournament ? txt('history.tournament', { when }) : when}</span></span>` +
     `<span class="opp">${opp}</span>` +
     `<span class="pts"><b class="${me.points >= 0 ? 'pos' : 'neg'}">${me.points > 0 ? '+' : ''}${me.points.toFixed(1)}</b>${money}</span>`;
   const star = el('button', 'star-btn' + (g.starred ? ' on' : ''), g.starred ? '★' : '☆');
-  star.setAttribute('aria-label', g.starred ? 'Unstar this game' : 'Star this game to keep its replays');
-  star.title = g.starred ? 'This game is starred, so its replays are kept.' : 'Star this game to keep its replays.';
+  star.setAttribute('aria-label', g.starred ? txt('history.unstarAria') : txt('history.starAria'));
+  star.title = g.starred ? txt('history.starredTitle') : txt('history.starTitle');
   star.onclick = async () => {
-    if (g.starred && losesReplays(g.id) && !await ask({ title: 'Unstar this game?', body: `It is older than your last ${REPLAY_GAMES} games, so its replays will be deleted.`, ok: 'Unstar', danger: true })) return;
+    if (g.starred && losesReplays(g.id) && !await ask({ title: txt('history.unstarTitle'), body: txt('history.unstarBody', { n: REPLAY_GAMES }), ok: txt('history.unstarOk'), danger: true })) return;
     const y = window.scrollY;
     setStarred(g.id, !g.starred);
     renderHistory();
@@ -188,7 +189,7 @@ function buildDetail(box, g) {
   // a ▶ Replay button on each hand that was recorded
   const replayBtn = (li, i) => {
     if (!g.replays || !g.replays[i]) return;
-    const b = btn('▶ Replay', 'ghost small replay-btn', () => openReplay(g, i));
+    const b = btn(txt('history.replay'), 'ghost small replay-btn', () => openReplay(g, i));
     $('.hl-head', li).appendChild(b);
   };
   (g.hands || []).forEach((h, i) => {
@@ -198,13 +199,13 @@ function buildDetail(box, g) {
     if (g.mode === 'chinese') {
       if (h.wins.length) {
         const w = h.wins[0];
-        title = w.from === null ? `${names[w.seat]} self-drawn` : `${names[w.seat]} off ${names[w.from]}`;
-      } else title = `Wall game · ready: ${h.tenpai.length ? h.tenpai.map((s) => names[s]).join(', ') : 'nobody'}`;
+        title = w.from === null ? txt('history.cn.self', { who: names[w.seat] }) : txt('history.cn.off', { who: names[w.seat], from: names[w.from] });
+      } else title = txt('history.cn.wall', { ready: h.tenpai.length ? h.tenpai.map((s) => names[s]).join(', ') : txt('history.nobody') });
       const myDelta = h.deltas[0];
       li.appendChild(el('div', 'hl-head', `<span><b>${roundName(h.round)}</b> ${title}</span><span class="${myDelta > 0 ? 'pos' : myDelta < 0 ? 'neg' : 'meta'}">${signed(myDelta)}</span>`));
       for (const w of h.wins) {
         const lim = w.items.some((x) => x.limit);
-        li.appendChild(el('div', 'yk', `<b>${fmt(w.points)}</b> · ${lim ? 'Limit hand' : `${w.faan} faan`}: ${w.items.map((y) => (y.faan > 1 && !y.limit ? `${y.name} ${y.faan}` : y.name)).join(', ')}`));
+        li.appendChild(el('div', 'yk', `<b>${fmt(w.points)}</b> · ${lim ? txt('results.cn.limitHand') : txt('results.cn.faan', { n: w.faan })}: ${w.items.map((y) => (y.faan > 1 && !y.limit ? `${y.name} ${y.faan}` : y.name)).join(', ')}`));
         const row = handRow(w.hand, w.melds, w.tile);
         if (w.flowers && w.flowers.length) row.appendChild(flowersEl(w.flowers));
         li.appendChild(row);
@@ -214,11 +215,11 @@ function buildDetail(box, g) {
       return;
     }
     if (h.kind === 'ron' || h.kind === 'tsumo') {
-      title = h.wins.map((w) => (h.kind === 'tsumo' ? `${names[w.seat]} tsumo` : `${names[w.seat]} ron off ${names[w.from]}`)).join(' & ');
+      title = h.wins.map((w) => (h.kind === 'tsumo' ? txt('history.tsumo', { who: names[w.seat] }) : txt('history.ron', { who: names[w.seat], from: names[w.from] }))).join(' & ');
       right = h.wins.map((w) => fmt(w.points)).join(' / ');
     } else if (h.kind === 'draw') {
-      title = h.nagashi && h.nagashi.length ? 'Nagashi mangan' : `Draw · ready: ${h.tenpai.length ? h.tenpai.map((s) => names[s]).join(', ') : 'nobody'}`;
-    } else title = `Abortive draw · ${h.reason}`;
+      title = h.nagashi && h.nagashi.length ? txt('results.nagashi') : txt('history.draw', { ready: h.tenpai.length ? h.tenpai.map((s) => names[s]).join(', ') : txt('history.nobody') });
+    } else title = txt('history.abort', { reason: h.reason });
     const myDelta = h.deltas[0];
     li.appendChild(el('div', 'hl-head', `<span><b>${roundName(h.round)}${h.honba ? `-${h.honba}` : ''}</b> ${title}</span><span class="${myDelta > 0 ? 'pos' : myDelta < 0 ? 'neg' : 'meta'}">${signed(myDelta)}</span>`));
     for (const w of h.wins || []) {
@@ -229,17 +230,16 @@ function buildDetail(box, g) {
     ul.appendChild(li);
   });
   box.appendChild(ul);
-  if (g.hands && g.hands.length && !(g.replays && g.replays.some(Boolean))) box.appendChild(el('p', 'hist-note', `No replays for this game: they are kept for your last ${REPLAY_GAMES} games and starred ones.`));
-  const del = btn('Delete this game', 'danger small', async () => {
-    if (await ask({ title: 'Delete this game?', body: 'It is removed from your history and stats.', ok: 'Delete', danger: true })) { deleteGame(g.id); renderHistory(); }
+  if (g.hands && g.hands.length && !(g.replays && g.replays.some(Boolean))) box.appendChild(el('p', 'hist-note', txt('history.noReplays', { n: REPLAY_GAMES })));
+  const del = btn(txt('history.delete'), 'danger small', async () => {
+    if (await ask({ title: txt('history.deleteTitle'), body: txt('history.deleteBody'), ok: txt('history.deleteOk'), danger: true })) { deleteGame(g.id); renderHistory(); }
   });
   del.classList.add('gd-del');
   box.appendChild(del);
 }
 
+// A game's row title: its length (and Hong Kong's game type, since the riichi page shows both).
 function lengthName(mode, length) {
-  if (mode === 'chinese') return `Hong Kong · ${length === 'endless' ? 'endless' : length === 'east' ? 'East round' : 'half game'}`;
-  if (length === 'endless') return mode === 'american' ? 'American · endless' : 'Endless';
-  if (mode === 'american') return `American · ${length === 'east' ? 'short' : 'long'} game`;
-  return (length === 'east' ? 'East round' : 'Half game');
+  const m = mode === 'american' ? 'am' : mode === 'chinese' ? 'cn' : 'riichi';
+  return txt(`history.length.${m}.${length === 'endless' ? 'endless' : length === 'east' ? 'east' : 'south'}`);
 }

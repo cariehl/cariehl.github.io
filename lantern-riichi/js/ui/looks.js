@@ -6,6 +6,7 @@ import { setTileStyle } from '../tileart.js';
 import { $ } from './dom.js';
 import { game, saveSettings, settings, wallet } from './state.js';
 import { render } from './table.js';
+import { txt } from '../text.js';
 
 export function applyLooks() {
   const root = document.documentElement;
@@ -40,7 +41,7 @@ export function syncTableBtns() {
   $('#focusBtn').hidden = settings.focusBtn === false || !focusAllowed();
   const f = $('#focusBtn');
   f.setAttribute('aria-pressed', String(focusOn));
-  f.title = focusOn ? 'Focus mode is on. Tap to go back to the table.' : 'Tap to turn on focus mode: a big hand and a panel of numbers in place of the table.';
+  f.title = focusOn ? txt('table.focusOnTitle') : txt('table.focusOffTitle');
 }
 
 // In focus mode the table buttons sit at the end of the Hand / Tiles / Table tab row; elsewhere

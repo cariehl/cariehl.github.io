@@ -20,6 +20,7 @@
 //   FFFF 2026a 222b 222c 25 X
 
 import { parseGroups, expandHand } from './hands.js';
+import { txt } from '../text.js';
 
 const STORE = 'lantern-riichi.cards.v1';
 
@@ -51,21 +52,21 @@ function parseHandLine(line) {
   if (!hand.concealed) delete hand.concealed;
   if (notes.length) hand.note = notes.join(' · ');
   hand.text = text.split(/\s+or\s+/i).map((alt) => alt.trim().split(/\s+/).join(' ')).join(' or ');
-  if (hand.value < 1 || hand.value > 500) throw new Error(`value ${hand.value} is out of range`);
+  if (hand.value < 1 || hand.value > 500) throw new Error(txt('cards.err.value', { value: hand.value }));
   // check every alternative reads and has 14 tiles
   for (const alt of hand.text.split(' or ')) {
     let groups;
     try { groups = parseGroups(alt); } catch {
       const bad = alt.split(' ').find((g) => !/^([0-9FESWNRGD]+)([abc]?)$/.test(g));
-      throw new Error(`can't read "${bad}": use 1-9, 0, F, E S W N, R G D, then a suit letter a, b or c`);
+      throw new Error(txt('cards.err.read', { group: bad }));
     }
     for (const g of groups) {
-      if (!g.suit && g.symbols.some((s) => /[1-9D]/.test(s))) throw new Error(`"${g.symbols.join('')}" needs a suit letter (a, b or c)`);
+      if (!g.suit && g.symbols.some((s) => /[1-9D]/.test(s))) throw new Error(txt('cards.err.suit', { group: g.symbols.join('') }));
     }
     const n = groups.reduce((s, g) => s + g.symbols.length, 0);
-    if (n !== 14) throw new Error(`"${alt}" has ${n} tiles; a hand needs 14`);
+    if (n !== 14) throw new Error(txt('cards.err.count', { hand: alt, n }));
   }
-  if (!expandHand(hand).length) throw new Error('no way to make this hand (do the numbers go past 9?)');
+  if (!expandHand(hand).length) throw new Error(txt('cards.err.impossible'));
   return hand;
 }
 
@@ -83,7 +84,7 @@ export function parseCardText(src, id = 'custom') {
     if (sm) { sec = { name: sm[1].trim(), hands: [] }; sections.push(sec); return; }
     try {
       const hand = parseHandLine(line);
-      if (!sec) { sec = { name: 'Hands', hands: [] }; sections.push(sec); }
+      if (!sec) { sec = { name: txt('cards.defaultSection'), hands: [] }; sections.push(sec); }
       sec.hands.push(hand);
     } catch (e) {
       errors.push({ line: i + 1, text: line, msg: e.message });
@@ -92,7 +93,7 @@ export function parseCardText(src, id = 'custom') {
   const kept = sections.filter((s) => s.hands.length);
   if (!kept.length) return { card: null, errors };
   const year = +((/\b(19|20)\d\d\b/.exec(name) || [])[0] || new Date().getFullYear());
-  return { card: { id, name: name || 'My card', year, sections: kept, custom: true, source: src }, errors };
+  return { card: { id, name: name || txt('cards.defaultName'), year, sections: kept, custom: true, source: src }, errors };
 }
 
 // A card back to text (for "start from this card" and for checking the format round-trips).
@@ -130,12 +131,4 @@ export function saveCustomCards(cards) {
   try { localStorage.setItem(STORE, JSON.stringify(cards.map((c) => ({ id: c.id, source: c.source })))); } catch { /* storage unavailable */ }
 }
 
-export const TEMPLATE = `# My card
-// One hand per line: the hand | its value | C if concealed | a note.
-// Suit letters a, b, c: same letter = same suit, different letters = different suits.
-// 0 is Soap (White dragon), D is the dragon of that group's suit, F a flower.
-// Write "or" between versions of a hand, "shift 1" for any consecutive numbers.
-
-[2026]
-FFFF 2026a 222b 222c | 25 | Any 3 suits
-`;
+export const TEMPLATE = `${txt('cards.template')}\n`;

@@ -5,36 +5,40 @@
 import { typeOf, counts, isRed, isYaochu, isHonor, suitOf, numOf, doraOf } from './tiles.js';
 import { shanten, waitsOf } from './shanten.js';
 import { scoreWin } from './score.js';
+import { txt } from './text.js';
+
+// Each bot's name, style tag and description, from text/bots.md.
+const words = (id) => ({ name: txt(`bots.${id}.name`), style: txt(`bots.${id}.style`), blurb: txt(`bots.${id}.blurb`) });
 
 export const PERSONAS = [
   {
-    id: 'mashi', name: 'Mashi', emoji: '🐒', color: '#d9822b', style: 'Frequent caller',
-    blurb: 'Mashi calls pon and chi at every chance, racing for a quick, cheap win. He almost never folds.',
+    id: 'mashi', emoji: '🐒', color: '#d9822b',
+    ...words('mashi'),
     p: { call: 1.0, defense: 0.35, value: 0.2, closed: false, riichi: 0.5, dama: 0.3 },
   },
   {
-    id: 'fuku', name: 'Fuku', emoji: '🦉', color: '#7a6bb0', style: 'Defensive',
-    blurb: 'Fuku folds the moment anyone declares riichi, unless her hand is already strong. You’ll rarely win off one of Fuku’s discards.',
+    id: 'fuku', emoji: '🦉', color: '#7a6bb0',
+    ...words('fuku'),
     p: { call: 0.3, defense: 1.7, value: 0.4, closed: false, riichi: 0.6, dama: 0.6 },
   },
   {
-    id: 'kame', name: 'Kame', emoji: '🐢', color: '#3f8f6b', style: 'Closed-hand',
-	  blurb: 'Kame keeps her hand closed, and patiently waits for Riichi. She never picks up another player’s discard.',
+    id: 'kame', emoji: '🐢', color: '#3f8f6b',
+    ...words('kame'),
     p: { call: 0, defense: 0.6, value: 0.4, closed: true, riichi: 1.0, dama: 0 },
   },
   {
-    id: 'rin', name: 'Rin', emoji: '🦊', color: '#c4553a', style: 'Value hunter',
-    blurb: 'Rin chases flushes, dragons, and dora. When the hand is already worth a lot, he skips riichi and waits quietly to pounce!',
+    id: 'rin', emoji: '🦊', color: '#c4553a',
+    ...words('rin'),
     p: { call: 0.5, defense: 0.6, value: 1.0, closed: false, riichi: 0.5, dama: 1.0 },
   },
   {
-    id: 'bonta', name: 'Bonta', emoji: '🦝', color: '#8a6a4a', style: 'Gambler',
-    blurb: 'Bonta declares riichi on every ready hand, even with a terrible wait. He never folds, no matter how strong his opponents’ hands appear!',
+    id: 'bonta', emoji: '🦝', color: '#8a6a4a',
+    ...words('bonta'),
     p: { call: 0.35, defense: 0, value: 0.3, closed: false, riichi: 1.0, dama: 0 },
   },
   {
-    id: 'kuma', name: 'Kuma', emoji: '🐻', color: '#4a6fa5', style: 'Balanced',
-    blurb: 'Kuma plays by the book. She chooses efficient discards, calls only when it pays off, and folds when it’s wise to.',
+    id: 'kuma', emoji: '🐻', color: '#4a6fa5',
+    ...words('kuma'),
     p: { call: 0.6, defense: 0.8, value: 0.5, closed: false, riichi: 0.8, dama: 0.5 },
   },
 ];
@@ -42,55 +46,39 @@ export const PERSONAS = [
 // American has its own cast. Each plays like the riichi persona it is built on (same p),
 // with its own name, face and description.
 const AM_CAST = [
-  { base: 'mashi', id: 'dottie', name: 'Dottie', emoji: '🐿️', color: '#b8743a', style: 'Quick caller' },
-  { base: 'fuku', id: 'hazel', name: 'Hazel', emoji: '🦔', color: '#8b7d6b', style: 'Plays it safe' },
-  { base: 'kame', id: 'pearl', name: 'Pearl', emoji: '🦪', color: '#6f8fa6', style: 'Stays concealed' },
-  { base: 'rin', id: 'duke', name: 'Duke', emoji: '🦚', color: '#2f8a8a', style: 'Big-hand hunter' },
-  { base: 'bonta', id: 'lucky', name: 'Lucky', emoji: '🐇', color: '#a85d7a', style: 'Gambler' },
-  { base: 'kuma', id: 'bernie', name: 'Bernie', emoji: '🐕', color: '#5b7c4a', style: 'Steady hand' },
+  { base: 'mashi', id: 'dottie', emoji: '🐿️', color: '#b8743a' },
+  { base: 'fuku', id: 'hazel', emoji: '🦔', color: '#8b7d6b' },
+  { base: 'kame', id: 'pearl', emoji: '🦪', color: '#6f8fa6' },
+  { base: 'rin', id: 'duke', emoji: '🦚', color: '#2f8a8a' },
+  { base: 'bonta', id: 'lucky', emoji: '🐇', color: '#a85d7a' },
+  { base: 'kuma', id: 'bernie', emoji: '🐕', color: '#5b7c4a' },
 ];
-const AM_BLURBS = {
-  dottie: 'Dottie calls every pung and kong she can, jokers and all, and races to whatever hand is cheapest. She hardly ever holds back a dangerous tile.',
-  hazel: 'Hazel watches everyone’s exposures closely, and won’t discard the tiles they need. She only calls on exposures once she is close to Mah Jongg.',
-  pearl: 'Pearl never exposes a thing. She plays concealed hands, including singles and pairs, and waits patiently for her tile.',
-  duke: 'Duke goes after the big-money hands. He keeps jokers out of his exposures, hoping to double his score with a jokerless win.',
-  lucky: 'Lucky never plays it safe! He calls on a hunch, and swaps jokers off other players’ exposures the moment he can.',
-  bernie: 'Bernie plays the odds. He picks the likeliest hand, exposes when it pays off, and holds on to tiles that would help anyone close to Mah Jongg.',
-};
 export const AM_PERSONAS = AM_CAST.map(({ base, ...c }) => {
   const b = PERSONAS.find((x) => x.id === base);
-  return { ...b, ...c, base, blurb: AM_BLURBS[c.id], amBlurb: AM_BLURBS[c.id] };
+  return { ...b, ...c, base, ...words(c.id), amBlurb: words(c.id).blurb };
 });
 
 // Hong Kong has its own cast too, built the same way (js/chinese/bots.js plays them).
 const CN_CAST = [
-  { base: 'mashi', id: 'ping', name: 'Ping', emoji: '🐦', color: '#c9733a', style: 'Quick caller' },
-  { base: 'fuku', id: 'bao', name: 'Bao', emoji: '🐼', color: '#6c7480', style: 'Plays it safe' },
-  { base: 'kame', id: 'koi', name: 'Koi', emoji: '🐟', color: '#d0603e', style: 'Stays concealed' },
-  { base: 'rin', id: 'long', name: 'Long', emoji: '🐉', color: '#3f8f6b', style: 'Big-hand hunter' },
-  { base: 'bonta', id: 'chan', name: 'Chan', emoji: '🐸', color: '#8b9a3c', style: 'Gambler' },
-  { base: 'kuma', id: 'lu', name: 'Lu', emoji: '🦌', color: '#9a6b45', style: 'Steady hand' },
+  { base: 'mashi', id: 'ping', emoji: '🐦', color: '#c9733a' },
+  { base: 'fuku', id: 'bao', emoji: '🐼', color: '#6c7480' },
+  { base: 'kame', id: 'koi', emoji: '🐟', color: '#d0603e' },
+  { base: 'rin', id: 'long', emoji: '🐉', color: '#3f8f6b' },
+  { base: 'bonta', id: 'chan', emoji: '🐸', color: '#8b9a3c' },
+  { base: 'kuma', id: 'lu', emoji: '🦌', color: '#9a6b45' },
 ];
-const CN_BLURBS = {
-  ping: 'Ping calls chow and pung whenever she can, and races to the cheapest hand that still has three faan. She rarely holds back a dangerous tile.',
-  bao: 'Bao watches the other players’ exposed sets and won’t feed a player who looks close to winning. He calls only when it makes his hand ready.',
-  koi: 'Koi never calls a chow or a pung. She keeps her hand concealed for the extra faan and hopes to draw the winning tile herself.',
-  long: 'Long goes after flushes, dragons and all-pung hands. He would rather wait for a big hand than win a small one early.',
-  chan: 'Chan never folds! He chases every hand to the end, however close another player looks.',
-  lu: 'Lu plays the odds. She picks the likeliest route to three faan, calls when it pays off, and folds when another player looks ready.',
-};
 export const CN_PERSONAS = CN_CAST.map(({ base, ...c }) => {
   const b = PERSONAS.find((x) => x.id === base);
-  return { ...b, ...c, base, blurb: CN_BLURBS[c.id], cnBlurb: CN_BLURBS[c.id] };
+  return { ...b, ...c, base, ...words(c.id), cnBlurb: words(c.id).blurb };
 });
 
 // A test-only opponent, the same in every game type. Sid plays like the balanced player but
 // never declares a win (no ron, tsumo or Mahjong), so a test can leave every win to seat 0.
 // Players can't pick him: no menu, random pick or help page lists him. A test seats him by
 // writing 'sid' into the saved opponents (settings.opponents / amOpponents / cnOpponents).
-const SID_BLURB = 'Sid is a testing helper. He plays a normal game, but he never declares a win, even when he is holding a winning hand.';
+const SID_BLURB = txt('bots.sid.blurb');
 export const SECRET_PERSONA = {
-  id: 'sid', name: 'Sid', emoji: '🦥', color: '#7d8a80', style: 'Never wins', secret: true,
+  id: 'sid', emoji: '🦥', color: '#7d8a80', secret: true,
   blurb: SID_BLURB, amBlurb: SID_BLURB, cnBlurb: SID_BLURB,
   p: { ...PERSONAS[5].p, noWin: true },
 };

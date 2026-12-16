@@ -14,11 +14,12 @@ import { render } from './table.js';
 import { renderMenu } from './menu.js';
 import { leaveTable, startGame } from './play.js';
 import { openSheet, sheetHead } from './sheets.js';
+import { txt, paras } from '../text.js';
 import { discardStyle, game, holdBots, modeName, saveSettings, settings, ui } from './state.js';
 
 // focus mode is the game's own feature, so the tours always show its name in its own colour
-const FM = '<b class="tour-fm">focus mode</b>';
-const MODE_NAME = { riichi: 'Riichi', american: 'American', chinese: 'Hong Kong' };
+const FM = `<b class="tour-fm">${txt('tour.focusMode')}</b>`;
+const MODE_NAME = { riichi: txt('common.riichi'), american: txt('common.american'), chinese: txt('common.chinese') };
 
 // ---------------------------------------------------------------- the ? button
 
@@ -26,17 +27,17 @@ export function openTours() {
   if (active) return;
   if (!settings.menuTourSeen) { menuTour(); return; }
   openSheet((card, done) => {
-    sheetHead(card, 'Take a tour', { close: () => done() });
-    card.appendChild(el('p', 'sub', 'Which part of the game would you like to see?'));
+    sheetHead(card, txt('tour.pick.title'), { close: () => done() });
+    card.appendChild(el('p', 'sub', txt('tour.pick.ask')));
     const list = el('div', 'tour-pick');
-    const menuOpt = el('button', 'tour-opt', '<b>The main menu</b><small>How to set up a game, from choosing your opponents to sitting down.</small>');
+    const menuOpt = el('button', 'tour-opt', txt('tour.pick.menu'));
     menuOpt.onclick = () => { done(); menuTour(); };
     list.appendChild(menuOpt);
     // the table tour plays the game type picked here; this doesn't change the menu's pick
     let mode = modeName(settings.mode);
-    const tableOpt = el('div', 'tour-opt', '<b>The game table</b><small>Play a practice hand while the tour shows you around the table. Nothing is saved, and it costs no coins.</small>');
-    const go = el('button', 'btn', `Tour the ${MODE_NAME[mode]} table`);
-    const seg = modePicker(mode, (m) => { mode = m; go.textContent = `Tour the ${MODE_NAME[m]} table`; });
+    const tableOpt = el('div', 'tour-opt', txt('tour.pick.table'));
+    const go = el('button', 'btn', txt('tour.pick.go', { mode: MODE_NAME[mode] }));
+    const seg = modePicker(mode, (m) => { mode = m; go.textContent = txt('tour.pick.go', { mode: MODE_NAME[m] }); });
     go.onclick = () => { done(); tableTour(mode); };
     tableOpt.append(seg, go);
     list.appendChild(tableOpt);
@@ -48,7 +49,7 @@ export function openTours() {
 // Picking one here doesn't change the game type picked on the menu.
 function modePicker(mode, pick) {
   const seg = el('div', 'seg tour-modes');
-  seg.setAttribute('aria-label', 'Game type for the table tour');
+  seg.setAttribute('aria-label', txt('tour.pick.modesAria'));
   for (const m of ['riichi', 'american', 'chinese']) {
     const b = el('button', m === mode ? 'on' : '');
     b.dataset.v = m;
@@ -76,63 +77,63 @@ function menuSteps() {
   tourMode = modeName(settings.mode);
   return [
     {
-      title: 'Welcome to Lantern Mahjong',
-      text: '<p>Late night? Mid-day? Lantern Mahjong is always open!</p><p>This short tour will show you around the main menu, one part at a time.</p><p>Tap <b>Next</b> to continue. You can skip the tour at any time with the ✕ in the corner.</p>',
+      title: txt('tour.menu.welcome.title'),
+      text: paras(txt('tour.menu.welcome')),
     },
     {
       target: () => [$('#walletAv')],
-      title: 'Your avatar',
-      text: '<p>This is you. Looking good!</p><p>You can change your name and icon at any time by tapping them.</p>',
+      title: txt('tour.menu.avatar.title'),
+      text: paras(txt('tour.menu.avatar')),
     },
     {
       target: () => [$('#menu .wallet')],
-      title: 'Your wallet',
-		text: '<p>We’ve given you a starter bankroll of 10,000 coins. You can spend your coins to "buy in" to our Low, Medium, and High stakes tables (and of course, you can always play friendly matches for free).</p><p>You can also spend your coins to purchase cosmetic upgrades in <b>Customize</b>. The <b>Bank</b> will offer you a loan if you run out of coins, but be careful; if you go bankrupt, you’ll have to forfeit all of your purchased cosmetics!</p>',
+      title: txt('tour.menu.wallet.title'),
+      text: paras(txt('tour.menu.wallet')),
     },
     {
       target: withHead('#modeSeg'),
-      title: 'Game type',
-      text: `<p>We offer three different types of mahjong: Japanese Riichi, American (with a custom card), and Hong Kong style.</p><p>Press the ${INFO} button to read about each game's unique rules.</p>`,
+      title: txt('tour.menu.gameType.title'),
+      text: paras(txt('tour.menu.gameType', { info: INFO })),
     },
     {
       when: () => am,
       target: () => [$('#cardHead'), $('#cardCur')],
-      title: 'Your card',
-      text: '<p>American mahjong is played from a card of winning hands. Tap <b>Change</b> to pick a different card, or create your own.</p>',
+      title: txt('tour.menu.card.title'),
+      text: paras(txt('tour.menu.card')),
     },
     {
       target: withHead('#oppRow'),
-      title: 'Opponents',
-      text: '<p>These are your opponents. Don’t worry, they don’t bite - although they might take a bite out of your wallet, if you deal into them!</p><p>Tap a seat to see everyone’s playing style, and to select who is sitting there. Tap <b>🎲 Random</b> to shuffle all the seats.</p>',
+      title: txt('tour.menu.opponents.title'),
+      text: paras(txt('tour.menu.opponents')),
     },
     {
       target: withHead('#lengthSeg'),
-      title: 'Game length',
-      text: '<p>You can choose how long your games last. Most games last 4 or 8 rounds, and points are tallied at the end.</p><p>In <b>Endless</b> mode, you choose how many coins you want to bring to the table. The game lasts until you decide to cash out (or lose all your coins!)</p>',
+      title: txt('tour.menu.length.title'),
+      text: paras(txt('tour.menu.length')),
     },
     {
       target: () => [$('#stakeSeg').previousElementSibling, $('#stakeSeg'), $('#bringRow'), $('#shortNote')],
-      title: 'Table stakes',
-      text: `<p>Every table except <b>Friendly</b> has a buy-in. When you play a table with a buy-in, your final placement determines how many coins you earn. You will gain or lose coins based on how well you do, but you can never lose more than your buy-in.</p><p>Tap the ${INFO} button for more details about table stakes.</p>`,
+      title: txt('tour.menu.stakes.title'),
+      text: paras(txt('tour.menu.stakes', { info: INFO })),
     },
     {
       target: () => [$('#menu .menu-btns')],
-      title: 'Sit down',
-      text: '<p>When you’re ready to play, tap <b>Sit down</b> to start a game.</p><p>If you want to leave a game partway through, a <b>Continue</b> button will appear here so you can pick it up from the start of the most recent hand.</p><p>You can always start a different game at a new table, but this will end your in-progress game, and your buy-in will be forfeit.</p>',
+      title: txt('tour.menu.sitDown.title'),
+      text: paras(txt('tour.menu.sitDown')),
     },
     {
       target: () => [$('#menu .menu-links')],
-      title: 'History and settings',
-      text: '<p>You can view your <b>Game History</b> here, with statistics and a replay of each hand.</p><p>Tap the ⚙ button to open the <b>Settings</b>, where you can change the appearance of the tiles, how fast your opponents play, and more.</p>',
+      title: txt('tour.menu.links.title'),
+      text: paras(txt('tour.menu.links')),
     },
     {
       target: () => [$('#tourBtn')],
-      title: 'That’s the main menu!',
-      text: '<p>Tap this <b>?</b> button if you ever want to see this tour again.</p><p>Next, you can take a tour of the game table while you play a practice hand. Pick which game type’s table you’d like to see.</p>',
+      title: txt('tour.menu.end.title'),
+      text: paras(txt('tour.menu.end')),
       extra: () => modePicker(tourMode, (m) => { tourMode = m; }),
       last: true,
       reached: () => { if (!settings.menuTourSeen) { settings.menuTourSeen = true; saveSettings(); syncTourBtn(); } },
-      buttons: [['Done', 'ghost', 'done'], ['Tour the table', '', 'table']],
+      buttons: [[txt('tour.done'), 'ghost', 'done'], [txt('tour.tourTable'), '', 'table']],
     },
   ];
 }
@@ -145,11 +146,7 @@ export async function menuTour() {
 // ---------------------------------------------------------------- the table tour
 
 function tapText() {
-  return {
-    one: 'Tap a tile to discard it.',
-    two: 'Tap a tile to lift it, then tap it again to discard it.',
-    button: 'Tap a tile to lift it, then press <b>Discard</b> to discard it.',
-  }[discardStyle()];
+  return txt(`tour.tap.${discardStyle()}`);
 }
 
 // the table's buttons, one line each, for the ones this table shows
@@ -157,81 +154,79 @@ const SVG = (id) => { const s = $(`#${id} svg`); return s ? s.outerHTML : ''; };
 function tableBtnLines(mode) {
   const lines = [];
   const shown = (id) => { const b = $(`#${id}`); return b && !b.hidden; };
-  if (shown('hintBtn')) lines.push([SVG('hintBtn'), mode === 'american' ? 'Shows how useful each of your tiles is. Low numbers are the safest to let go.' : 'Shows which tiles are best to discard.']);
-  if (shown('focusBtn')) lines.push(['◎', `Turns on ${FM}, which swaps the table for a big view of your hand and helpful numbers about it.`]);
+  if (shown('hintBtn')) lines.push([SVG('hintBtn'), mode === 'american' ? txt('tour.table.hintBtn.am') : txt('tour.table.hintBtn')]);
+  if (shown('focusBtn')) lines.push(['◎', txt('tour.table.focusBtn', { fm: FM })]);
   return lines.map(([ico, t]) => `<div class="tour-row"><span class="tour-ico">${ico}</span><p>${t}</p></div>`);
 }
 
 function tableSteps(mode) {
   const am = mode === 'american', cn = mode === 'chinese', riichi = mode === 'riichi';
-  const ruleWord = am ? 'the hands' : cn ? 'the faan' : 'the yaku';
+  // the texts that differ by game type end in .am, .cn or .riichi
+  const kind = am ? 'am' : cn ? 'cn' : 'riichi';
+  const drag = settings.dragSort === false ? '' : txt('tour.table.drag');
   return [
     {
-      title: `The mahjong table`,
-      text: `<p>This is the mahjong table. The current ${MODE_NAME[mode]} game is in progress; let's take a look around.</p><p>Tap <b>Next</b> to look around the table, or ✕ to leave at any time.</p>`,
+      title: txt('tour.table.intro.title'),
+      text: paras(txt('tour.table.intro', { mode: MODE_NAME[mode] })),
     },
     {
       target: () => [$('#center')],
-      title: 'The middle of the table',
-      text: am
-        ? '<p>The middle shows what’s happening now, like which hand of the game this is and how many tiles are left in the wall. During the Charleston, it shows which way the tiles are being passed.</p><p>Each player’s score sits along the edge, next to their seat, and the dealer is marked with a red tag.</p>'
-        : `<p>The middle shows the current round and how many tiles are left in the wall. Each player’s seat wind and score sit along the edge, next to their seat${cn ? '' : ', and the dealer’s wind is highlighted'}.</p>`,
+      title: txt('tour.table.middle.title'),
+      text: paras(txt(`tour.table.middle.${kind}`)),
     },
     {
       target: () => [...document.querySelectorAll('#opps .plate:not(.me)')],
       enter: () => document.body.classList.add('show-opps'),
       leave: () => document.body.classList.remove('show-opps'),
-      title: 'Your opponents',
-      text: '<p>Tap the middle of the table to remember who you are playing against. Tap again to hide the reminders.</p>',
+      title: txt('tour.table.opponents.title'),
+      text: paras(txt('tour.table.opponents')),
     },
     {
       target: () => [$('#table')],
-      title: 'Discards and Calls',
-      text: `<p>Whenever a player discards a card, it goes in the middle of the table in front of them.</p><p>Players may call discards with ${am ? '"pong", "kung", "quint", and "sextet"' : cn ? '"chow", "pung", and "kong"' : '"chi", "pon", and "kan"'} to finish certain ${am ? 'groups' : 'sets'}. The ${am ? 'group' : 'set'} then goes face up at the edge of the table, in front of the player who called it.</p>`,
+      title: txt('tour.table.calls.title'),
+      text: paras(txt(`tour.table.calls.${kind}`)),
     },
     {
       when: () => riichi,
       target: () => [$('#tableDora'), $('#bar .bar-dora')],
-      title: 'Dead wall',
-      text: '<p>This is the dead wall. Each faceup tile is a dora indicator; a 3m here means 4m is dora this round. Each dora in your winning hand is worth 1 han, but dora (and red fives) do not count as yaku on their own.</p>',
+      title: txt('tour.table.deadWall.title'),
+      text: paras(txt('tour.table.deadWall')),
     },
     {
       target: () => [$('#hand')],
-      title: 'Your hand',
-      text: am
-        ? `<p>These are your tiles. At the start of the game, you will pass them around to other players during the Charleston. After that, you draw one tile per turn and discard one (unless you get a Mah Jongg!).</p><p>${tapText()} (can be changed in Settings)</p>${settings.dragSort === false ? '' : '<p>You can drag a tile to put it anywhere in your hand.</p>'}`
-        : `<p>These are your tiles. ${tapText()} (can be changed in Settings)</p>${settings.dragSort === false ? '' : '<p>You can drag a tile to put it anywhere in your hand.</p>'}<p>When you can ${cn ? 'call a tile or win' : 'call a tile, declare riichi or win'}, buttons for it appear just above your hand.</p><p>If you’re one tile away from winning, the tiles you’re waiting for will also show above your hand (can be changed in Settings).</p>`,
+      title: txt('tour.table.hand.title'),
+      text: paras(txt(`tour.table.hand.${kind}`, { tap: tapText(), drag })),
     },
     {
       when: () => am,
       target: () => [$('#waits'), $('#actions')],
-      title: 'Your next move',
-      text: '<p>Above your tiles is the hand on your card that you’re closest to, and how many tiles away from it you are. You can turn this preview off in Settings, under "Show waits".</p><p>The buttons for your next move appear here too, like calling a discard or declaring Mah Jongg. During the Charleston, you can press <b>Suggest</b> to have the tiles to pass picked for you, then <b>Pass</b>.</p>',
+      title: txt('tour.table.next.title'),
+      text: paras(txt('tour.table.next')),
     },
     {
       when: () => am,
       target: () => [$('#cardFab')],
-      title: 'Your card',
-      text: '<p>Tap <b>Card</b> to see every hand on the card, and how close you are to each one.</p>',
+      title: txt('tour.table.card.title'),
+      text: paras(txt('tour.table.card')),
     },
     {
       target: () => [$('#tableBtns')],
-      title: 'Helpers',
+      title: txt('tour.table.helpers.title'),
       text: () => {
         const lines = tableBtnLines(mode), one = lines.length === 1;
-        return `<p>${one ? 'This button sits' : 'These buttons sit'} beside your hand.</p>${lines.join('')}<p>${one ? 'You can hide it in Settings.' : 'You can hide any of them in Settings.'}</p>`;
+        return `<p>${one ? txt('tour.table.helpers.one') : txt('tour.table.helpers.many')}</p>${lines.join('')}<p>${one ? txt('tour.table.helpers.hideOne') : txt('tour.table.helpers.hideMany')}</p>`;
       },
     },
     {
       target: () => [$('#bar .bar-btns')],
-      title: 'Help, pause and leave',
-      text: `<div class="tour-row"><span class="tour-ico">?</span><p>Opens Game Rules &amp; Info, with the rules, ${ruleWord}, and a guide to everything on the screen.</p></div><div class="tour-row"><span class="tour-ico">⚙</span><p>Pauses the game and opens the settings.</p></div><div class="tour-row"><span class="tour-ico">${SVG('exitBtn')}</span><p>Leaves the table. A real game is saved, and you can carry on from the menu later.</p></div>`,
+      title: txt('tour.table.bar.title'),
+      text: `<div class="tour-row"><span class="tour-ico">?</span><p>${txt(`tour.table.bar.help.${kind}`)}</p></div><div class="tour-row"><span class="tour-ico">⚙</span><p>${txt('tour.table.bar.pause')}</p></div><div class="tour-row"><span class="tour-ico">${SVG('exitBtn')}</span><p>${txt('tour.table.bar.exit')}</p></div>`,
     },
     {
-      title: 'You’re ready to play!',
-      text: '<p>That’s the whole table. Ready to play? To start a practice game, go back to the main menu and start a Friendly match.</p><p>To see this tour again, tap the <b>?</b> on the main menu.</p>',
+      title: txt('tour.table.end.title'),
+      text: paras(txt('tour.table.end')),
       last: true,
-      buttons: [['Back to the menu', '', 'done']],
+      buttons: [[txt('tour.backToMenu'), '', 'done']],
     },
   ];
 }
@@ -309,7 +304,7 @@ function runTour(all, { ready = null, scroller = null } = {}) {
     const box = el('div', 'tour');
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
-    box.setAttribute('aria-label', 'Guided tour');
+    box.setAttribute('aria-label', txt('tour.aria'));
     const spot = el('div', 'tour-spot');
     const card = el('div', 'tour-card');
     box.append(spot, card);
@@ -354,9 +349,9 @@ function runTour(all, { ready = null, scroller = null } = {}) {
       const s = cur;
       card.innerHTML = '';
       const head = el('div', 'tour-head');
-      const count = el('span', 'tour-count', waiting ? '' : `${i + 1} of ${steps.length}`);
+      const count = el('span', 'tour-count', waiting ? '' : txt('tour.count', { i: i + 1, n: steps.length }));
       const x = el('button', 'icon-btn tour-x', '✕');
-      x.setAttribute('aria-label', 'Leave the tour');
+      x.setAttribute('aria-label', txt('tour.leave'));
       x.onclick = () => finish('left');
       head.append(count, x);
       card.appendChild(head);
@@ -368,10 +363,10 @@ function runTour(all, { ready = null, scroller = null } = {}) {
       card.appendChild(dots);
       const btns = el('div', 'tour-btns');
       const b = (label, cls, fn) => { const e = el('button', 'btn ' + cls, label); e.onclick = fn; btns.appendChild(e); return e; };
-      if (i > 0) b('Back', 'ghost', () => go(i - 1));
+      if (i > 0) b(txt('tour.back'), 'ghost', () => go(i - 1));
       if (s.buttons) for (const [label, cls, how] of s.buttons) b(label, cls, () => finish(how));
       else {
-        const next = b(waiting ? 'Dealing…' : 'Next', 'tour-next', () => go(i + 1));
+        const next = b(waiting ? txt('tour.dealing') : txt('tour.next'), 'tour-next', () => go(i + 1));
         next.disabled = waiting;
       }
       card.appendChild(btns);

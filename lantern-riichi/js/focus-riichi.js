@@ -10,13 +10,15 @@
 import { typeOf, counts, isYaochu, suitOf, doraOf, isRed } from './tiles.js';
 import { shanten, shantenRegular, shantenChiitoi, shantenKokushi } from './shanten.js';
 import { dangerReport } from './bots.js';
+import { txt } from './text.js';
 
-const SUITS = ['Man', 'Pin', 'Sou'];
-const HONOR_NAMES = ['East', 'South', 'West', 'North', 'White', 'Green', 'Red'];
+const SUITS = [txt('log.rows.man'), txt('log.rows.pin'), txt('log.rows.sou')];
+const SUIT_LETTERS = [txt('tiles.short.m'), txt('tiles.short.p'), txt('tiles.short.s')];
+const HONOR_NAMES = ['east', 'south', 'west', 'north', 'white', 'green', 'red'].map((k) => txt(`focus.honor.${k}`));
 import { scoreBadge } from './score-badge.js';
 import { findTargets, sortTargets, helpers, targetsKept, waitSets, allNeedRiichi, MAX_SHANTEN } from './targets.js';
 
-export const LAYOUTS = [['split', 'Split'], ['waits', 'Waits'], ['matrix', 'Matrix']];
+export const LAYOUTS = [['split', txt('focus.tab.split')], ['waits', txt('focus.tab.waits')], ['matrix', txt('focus.tab.matrix')]];
 
 // ------------------------------------------------------------ the numbers
 
@@ -82,18 +84,18 @@ export function yakuPaths(g, p, hand, s) {
   const ready = (x) => Math.max(0, x);
   const out = [];
   out.push(closed
-    ? { name: 'Riichi', short: 'Riichi', han: 1, d: ready(s), why: s <= 0 ? 'You’re ready, so you can declare riichi on your turn.' : 'Any closed hand can declare riichi once it’s ready.' }
-    : { name: 'Riichi', short: 'Riichi', han: 1, d: null, why: 'You need a closed hand to declare riichi.' });
+    ? { name: txt('focus.yaku.riichi'), short: txt('focus.yaku.riichi.short'), han: 1, d: ready(s), why: s <= 0 ? txt('focus.yaku.riichi.ready') : txt('focus.yaku.riichi.closed') }
+    : { name: txt('focus.yaku.riichi'), short: txt('focus.yaku.riichi.short'), han: 1, d: null, why: txt('focus.yaku.riichi.open') });
   const yao = hand.filter((id) => isYaochu(typeOf(id))).length;
   const meldYao = meldTypes.some(isYaochu);
-  out.push({ name: 'All Simples', short: 'Tanyao', han: 1, d: meldYao ? null : yao, why: meldYao ? 'One of your calls has a terminal or honor in it.' : yao ? `Swap out your ${yao === 1 ? 'one terminal or honor tile' : `${yao} terminal and honor tiles`}.` : 'You have no terminals or honors.', count: `${yao} 1/9/honor` });
+  out.push({ name: txt('focus.yaku.tanyao'), short: txt('focus.yaku.tanyao.short'), han: 1, d: meldYao ? null : yao, why: meldYao ? txt('focus.yaku.tanyao.called') : yao ? txt('focus.yaku.tanyao.swap', { n: yao }) : txt('focus.yaku.tanyao.none'), count: txt('focus.yaku.tanyao.count', { n: yao }) });
   const seatW = 27 + g.seatWind(0), roundW = 27 + g.roundWind;
   for (const t of [...new Set([31, 32, 33, seatW, roundW])]) {
     const n = all[t];
     if (n < 2) continue;
     const both = t === seatW && t === roundW;
-    const nm = HONOR_NAMES[t - 27] + (t >= 31 ? ' dragon' : '') + (both ? ' (seat+round)' : t === seatW ? ' (seat)' : t === roundW ? ' (round)' : '');
-    out.push({ name: nm, short: HONOR_NAMES[t - 27], han: both ? 2 : 1, d: n >= 3 ? 0 : 1, why: n >= 3 ? 'You have the triplet.' : 'You have a pair. One more makes the triplet.', count: `${n} held` });
+    const nm = txt(t >= 31 ? 'focus.yaku.dragon' : both ? 'focus.yaku.windBoth' : t === seatW ? 'focus.yaku.windSeat' : 'focus.yaku.windRound', { name: HONOR_NAMES[t - 27] });
+    out.push({ name: nm, short: HONOR_NAMES[t - 27], han: both ? 2 : 1, d: n >= 3 ? 0 : 1, why: n >= 3 ? txt('focus.yaku.trip.have') : txt('focus.yaku.trip.pair'), count: txt('focus.yaku.trip.count', { n }) });
   }
   let bestSuit = 0, bestOff = 99, bestOffFull = 99;
   for (let su = 0; su < 3; su++) {
@@ -108,19 +110,20 @@ export function yakuPaths(g, p, hand, s) {
   }
   const meldOff = meldTypes.some((t) => suitOf(t) !== bestSuit && suitOf(t) !== 3);
   const meldOffFull = meldTypes.some((t) => suitOf(t) !== bestSuit);
-  out.push({ name: `Half Flush (${SUITS[bestSuit]})`, short: `Honitsu ${SUITS[bestSuit][0].toLowerCase()}`, han: closed ? 3 : 2, d: meldOff ? null : bestOff, why: bestOff ? `${bestOff === 1 ? '1 of your tiles isn’t' : `${bestOff} of your tiles aren’t`} ${SUITS[bestSuit]} or honors.` : 'Your hand is one suit plus honors.', count: `${bestOff} off-suit` });
-  if (bestOffFull <= 6) out.push({ name: `Full Flush (${SUITS[bestSuit]})`, short: `Chinitsu ${SUITS[bestSuit][0].toLowerCase()}`, han: closed ? 6 : 5, d: meldOffFull ? null : bestOffFull, why: bestOffFull ? `${bestOffFull === 1 ? '1 of your tiles isn’t' : `${bestOffFull} of your tiles aren’t`} ${SUITS[bestSuit]}.` : `Your hand is all ${SUITS[bestSuit]}.`, count: `${bestOffFull} off-suit` });
+  const suit = { suit: SUITS[bestSuit], letter: SUIT_LETTERS[bestSuit] };
+  out.push({ name: txt('focus.yaku.honitsu', suit), short: txt('focus.yaku.honitsu.short', suit), han: closed ? 3 : 2, d: meldOff ? null : bestOff, why: bestOff ? txt('focus.yaku.honitsu.off', { ...suit, n: bestOff }) : txt('focus.yaku.honitsu.done'), count: txt('focus.yaku.offSuit', { n: bestOff }) });
+  if (bestOffFull <= 6) out.push({ name: txt('focus.yaku.chinitsu', suit), short: txt('focus.yaku.chinitsu.short', suit), han: closed ? 6 : 5, d: meldOffFull ? null : bestOffFull, why: bestOffFull ? txt('focus.yaku.chinitsu.off', { ...suit, n: bestOffFull }) : txt('focus.yaku.chinitsu.done', suit), count: txt('focus.yaku.offSuit', { n: bestOffFull }) });
   if (!p.melds.length) {
     const sc = shantenChiitoi(c);
     let pairs = 0;
     for (let t = 0; t < 34; t++) if (c[t] >= 2) pairs++;
-    out.push({ name: 'Seven Pairs', short: 'Chiitoi', han: 2, d: ready(sc), why: `You have ${pairs === 1 ? '1 pair' : `${pairs} pairs`} so far.`, count: `${pairs} pairs` });
+    out.push({ name: txt('focus.yaku.chiitoi'), short: txt('focus.yaku.chiitoi.short'), han: 2, d: ready(sc), why: txt('focus.yaku.chiitoi.why', { n: pairs }), count: txt('focus.yaku.chiitoi.count', { n: pairs }) });
   }
   let trips = p.melds.filter((m) => m.kind !== 'chi').length, prs = 0;
   const openRun = p.melds.some((m) => m.kind === 'chi');
   for (let t = 0; t < 34; t++) { if (c[t] >= 3) trips++; else if (c[t] === 2) prs++; }
   const tt = 8 - 2 * trips - Math.min(prs, 5 - trips);
-  if (trips + prs >= 3) out.push({ name: 'All Triplets', short: 'Toitoi', han: 2, d: openRun ? null : ready(tt), why: openRun ? 'You called a run, so this can’t count.' : `You have ${trips === 1 ? '1 triplet' : `${trips} triplets`} and ${prs === 1 ? '1 pair' : `${prs} pairs`}.`, count: `${trips}T ${prs}P` });
+  if (trips + prs >= 3) out.push({ name: txt('focus.yaku.toitoi'), short: txt('focus.yaku.toitoi.short'), han: 2, d: openRun ? null : ready(tt), why: openRun ? txt('focus.yaku.toitoi.run') : txt('focus.yaku.toitoi.why', { trips, pairs: prs }), count: txt('focus.yaku.toitoi.count', { trips, pairs: prs }) });
   return out.sort((a, b) => (a.d === null) - (b.d === null) || a.d - b.d);
 }
 
@@ -128,7 +131,7 @@ export function yakuPaths(g, p, hand, s) {
 
 export function createRiichiLayouts(d) {
   const { el, ui } = d;
-  const shWord = (s) => (s === -1 ? 'Win' : s === 0 ? 'Ready' : String(s));
+  const shWord = (s) => (s === -1 ? txt('focus.win') : s === 0 ? txt('focus.ready') : String(s));
   const pct = (x) => Math.min(99, Math.round(x * 100));
   const awayCell = (v) => `<td class="lx-away ${v === null ? 'no' : v === 0 ? 'win' : v <= 2 ? 'near' : v <= 4 ? 'mid' : ''}">${v === null ? '–' : v === 0 ? '✓' : v}</td>`;
 
@@ -136,7 +139,7 @@ export function createRiichiLayouts(d) {
 
   function yakuTable(a, { why = true } = {}) {
     const t = el('table', 'lx-tbl lx-yaku');
-    t.appendChild(el('thead', '', `<tr><th>Yaku</th><th class="num">Han</th><th class="num">Away</th>${why ? '<th>Now</th>' : ''}</tr>`));
+    t.appendChild(el('thead', '', `<tr><th>${txt('focus.col.yaku')}</th><th class="num">${txt('focus.col.han')}</th><th class="num">${txt('focus.col.away')}</th>${why ? `<th>${txt('focus.col.now')}</th>` : ''}</tr>`));
     const tb = el('tbody');
     for (const y of a.yaku) {
       const tr = el('tr', y.d === null ? 'blocked' : '');
@@ -151,9 +154,9 @@ export function createRiichiLayouts(d) {
     return el('div', 'lx-stat ' + cls, `<small>${label}</small><b>${value}</b>${sub ? `<span>${sub}</span>` : ''}`);
   }
 
-  const shSub = (a) => `std ${shWord(a.std)}${a.pairs !== null ? ` · chiitoi ${shWord(a.pairs)} · kokushi ${shWord(a.orphans)}` : ''}`;
+  const shSub = (a) => (a.pairs !== null ? txt('focus.shSubAll', { std: shWord(a.std), pairs: shWord(a.pairs), orphans: shWord(a.orphans) }) : txt('focus.shSub', { std: shWord(a.std) }));
   function doraStat(a) {
-    const box = stat('Dora', String(a.dora), '', 'lx-dora');
+    const box = stat(txt('table.dora'), String(a.dora), '', 'lx-dora');
     const row = el('span', 'tiles');
     for (const t of a.doraT) row.appendChild(d.typeTile(t));
     box.appendChild(row);
@@ -231,7 +234,7 @@ export function createRiichiLayouts(d) {
     if (view.cut !== k) { view.cut = k; view.idx = 0; }
   }
   // "after cutting [tile]" beside a heading
-  function afterCut(h, cut, label = 'after cutting') {
+  function afterCut(h, cut, label = txt('focus.afterCutting')) {
     if (!cut) return;
     const s = el('small', 'rx-after', label);
     s.appendChild(small(cut.t, 16));
@@ -244,7 +247,7 @@ export function createRiichiLayouts(d) {
     return g;
   }
 
-  const SORTS = { targets: [['likely', 'Most likely'], ['value', 'Most valuable']], waits: [['likely', 'Most tiles'], ['value', 'Best value']] };
+  const SORTS = { targets: [['likely', txt('focus.sort.likely')], ['value', txt('focus.sort.valuable')]], waits: [['likely', txt('focus.sort.tiles')], ['value', txt('focus.sort.value')]] };
   function sortToggle(kind = 'targets') {
     const s = el('div', 'rx-seg');
     for (const [k, label] of SORTS[kind]) {
@@ -264,7 +267,7 @@ export function createRiichiLayouts(d) {
   function dangerHtml(a, x) {
     if (!a.anyThreat) return '<span class="muted">–</span>';
     const v = pct(x);
-    if (!v) return '<span class="rx-safe">safe</span>';
+    if (!v) return `<span class="rx-safe">${txt('focus.safe')}</span>`;
     return `<span class="rx-bar"><i style="width:${v}%;background:${dgColor(v)}"></i></span><span class="rx-n">${v}%</span>`;
   }
   function small(t, w, cls = '') {
@@ -275,18 +278,18 @@ export function createRiichiLayouts(d) {
   }
 
   // Shown beside shanten when every ready hand in reach has no yaku without riichi.
-  const RQ_ALL = '<span class="rx-rq-all" title="None of the ready hands in reach has a yaku without riichi. Keep your hand closed and declare riichi to win.">Needs riichi</span>';
+  const RQ_ALL = `<span class="rx-rq-all" title="${txt('focus.needsRiichiTitle')}">${txt('focus.needsRiichi')}</span>`;
   // The F beside a wait's tile count: furiten on that wait in every hand, or only in some.
   const furitenWait = (f) => (f === 'some'
-    ? 'In some of these hands you’re in furiten on this wait, so you could only win on it by drawing it yourself.'
-    : 'You’re in furiten on this wait, so you can only win on it by drawing it yourself.');
+    ? txt('focus.furiten.someTitle')
+    : txt('focus.furiten.title'));
   // A key under a waits table for the F markers in it, so a phone (no hover) can read them too.
   function furitenKey(gs) {
     const kinds = new Set(gs.map((x) => x.furiten).filter(Boolean));
     if (!kinds.size) return null;
     const k = el('div', 'rx-note rx-key');
-    if ([...kinds].some((f) => f !== 'some')) k.appendChild(el('span', '', '<span class="rx-f">F</span> You’re in furiten on that wait, so you can only win on it by drawing the tile yourself.'));
-    if (kinds.has('some')) k.appendChild(el('span', '', '<span class="rx-f some">F</span> You’re in furiten on that wait in some of your hands.'));
+    if ([...kinds].some((f) => f !== 'some')) k.appendChild(el('span', '', `<span class="rx-f">${txt('focus.furiten.f')}</span> ${txt('focus.furiten.key')}`));
+    if (kinds.has('some')) k.appendChild(el('span', '', `<span class="rx-f some">${txt('focus.furiten.f')}</span> ${txt('focus.furiten.someKey')}`));
     return k;
   }
   const needsRiichi = (T) => !!(T && T.res && allNeedRiichi(T.res.targets));
@@ -294,9 +297,9 @@ export function createRiichiLayouts(d) {
   function shRow(a, T) {
     const r = el('div', 'rx-sh');
     const w = (s) => (s === null || s === undefined ? '–' : shWord(s));
-    const lbl = needsRiichi(T) ? `<span class="lbl-col"><span class="lbl">Shanten</span>${RQ_ALL}</span>` : '<span class="lbl">Shanten</span>';
+    const lbl = needsRiichi(T) ? `<span class="lbl-col"><span class="lbl">${txt('focus.shanten')}</span>${RQ_ALL}</span>` : `<span class="lbl">${txt('focus.shanten')}</span>`;
     r.innerHTML = `${lbl}<b class="big ${a.s <= 0 ? 'win' : ''}">${shWord(a.s)}</b>`
-      + `<span class="kinds"><span><b>${w(a.std)}</b><small>Standard</small></span><span><b>${w(a.pairs)}</b><small>Chiitoitsu</small></span><span><b>${w(a.orphans)}</b><small>Kokushi M.</small></span></span>`;
+      + `<span class="kinds"><span><b>${w(a.std)}</b><small>${txt('focus.kind.std')}</small></span><span><b>${w(a.pairs)}</b><small>${txt('focus.kind.pairs')}</small></span><span><b>${w(a.orphans)}</b><small>${txt('focus.kind.orphans')}</small></span></span>`;
     return r;
   }
 
@@ -336,12 +339,12 @@ export function createRiichiLayouts(d) {
     const rows = targets.length ? helpers(targets, a.rem, pin) : plainHelpers(a, cut);
     // ready (or one cut from it): nothing left to draw but the waits themselves
     if (!rows.length && targets.length) return waitsPanel(a, T, targets, cut);
-    const h = el('h4', '', `Tiles that help${pin ? ' <span class="rx-pinned">★ pinned</span>' : ''}`);
+    const h = el('h4', '', `${txt('focus.help')}${pin ? ` <span class="rx-pinned">${txt('focus.pinnedTag')}</span>` : ''}`);
     afterCut(h, cut);
     p.appendChild(h);
     const sc = el('div', 'rx-scroll');
     const tb = el('table', 'rx-tbl');
-    tb.innerHTML = `<thead><tr><th></th><th class="ctr">Left</th><th>${targets.length || T.loading ? 'Value' : ''}</th></tr></thead>`;
+    tb.innerHTML = `<thead><tr><th></th><th class="ctr">${txt('focus.col.left')}</th><th>${targets.length || T.loading ? txt('focus.col.value') : ''}</th></tr></thead>`;
     const body = el('tbody');
     for (const h of rows) {
       const tr = el('tr', h.left ? '' : 'gone');
@@ -350,7 +353,7 @@ export function createRiichiLayouts(d) {
       tr.appendChild(el('td', 'rx-v', T.loading ? '<span class="rx-wait">…</span>' : h.value === null ? '' : `${vbar(h.value, 'gold')}<span class="rx-n">+${h.value}</span>`));
       body.appendChild(tr);
     }
-    if (!rows.length) body.appendChild(el('tr', '', `<td colspan="3" class="muted rx-empty">${a.s < 0 ? 'Complete hand' : 'Nothing gets you closer'}</td>`));
+    if (!rows.length) body.appendChild(el('tr', '', `<td colspan="3" class="muted rx-empty">${a.s < 0 ? txt('focus.complete') : txt('focus.nothingHelps')}</td>`));
     tb.appendChild(body); sc.appendChild(tb); p.appendChild(sc);
     return p;
   }
@@ -359,7 +362,7 @@ export function createRiichiLayouts(d) {
   // value, sorted by tiles or value. Without a raised tile, each row names the cut that gets it.
   function waitsPanel(a, T, targets, cut) {
     const p = el('section', 'rx-panel rx-wpanel');
-    const h = el('h4', '', 'Waits');
+    const h = el('h4', '', txt('focus.waits'));
     afterCut(h, cut);
     p.appendChild(h);
     p.appendChild(sortToggle('waits'));
@@ -367,20 +370,20 @@ export function createRiichiLayouts(d) {
     const top = Math.max(1, ...gs.map((x) => x.best.pts));
     const sc = el('div', 'rx-scroll');
     const tb = el('table', 'rx-tbl');
-    tb.innerHTML = '<thead><tr><th>Wait</th><th class="ctr">Left</th><th>Value</th></tr></thead>';
+    tb.innerHTML = `<thead><tr><th>${txt('focus.col.wait')}</th><th class="ctr">${txt('focus.col.left')}</th><th>${txt('focus.col.value')}</th></tr></thead>`;
     const body = el('tbody');
     for (const g of gs) {
       const tr = el('tr', g.left ? '' : 'gone');
       const td = el('td', 'tg');
       td.appendChild(waitTiles(g.ts, 20));
       if (!cut && g.cuts.length) {
-        const c = el('span', 'rx-wcut', 'cut');
+        const c = el('span', 'rx-wcut', txt('focus.cutSmall'));
         for (const t of g.cuts) c.appendChild(small(t, 14));
         td.appendChild(c);
       }
       tr.appendChild(td);
-      tr.appendChild(el('td', 'ctr strong', String(g.left) + (g.furiten ? ` <span class="rx-f ${g.furiten}" title="${furitenWait(g.furiten)}">F</span>` : '')));
-      tr.appendChild(el('td', 'rx-v', T.loading ? '<span class="rx-wait">…</span>' : g.best.pts ? `${vbar(Math.round((g.best.pts / top) * 99), 'gold')}<span class="rx-n">${short(g.best.pts)}</span>` : '<span class="neg">no yaku</span>'));
+      tr.appendChild(el('td', 'ctr strong', String(g.left) + (g.furiten ? ` <span class="rx-f ${g.furiten}" title="${furitenWait(g.furiten)}">${txt('focus.furiten.f')}</span>` : '')));
+      tr.appendChild(el('td', 'rx-v', T.loading ? '<span class="rx-wait">…</span>' : g.best.pts ? `${vbar(Math.round((g.best.pts / top) * 99), 'gold')}<span class="rx-n">${short(g.best.pts)}</span>` : `<span class="neg">${txt('focus.noYakuSmall')}</span>`));
       if (!cut && g.cuts.length === 1 && ui.turn) {
         const id = a.p.hand.find((x) => typeOf(x) === g.cuts[0]);
         if (id !== undefined) tr.onclick = lift({ id });
@@ -396,16 +399,16 @@ export function createRiichiLayouts(d) {
   function discPanel(a, T, pin) {
     const p = el('section', 'rx-panel');
     const has = !!(T.res && T.res.targets.length);
-    p.appendChild(el('h4', '', a.full ? 'Discards' : 'Your tiles'));
+    p.appendChild(el('h4', '', a.full ? txt('focus.discards') : txt('focus.yourTiles')));
     const sc = el('div', 'rx-scroll');
     const tb = el('table', 'rx-tbl rx-disc');
-    tb.innerHTML = `<thead><tr><th></th><th class="ctr">${has || T.loading ? 'Hands' : 'Tiles'}</th><th>Danger</th></tr></thead>`;
+    tb.innerHTML = `<thead><tr><th></th><th class="ctr">${has || T.loading ? txt('focus.col.hands') : txt('focus.col.tiles')}</th><th>${txt('focus.col.danger')}</th></tr></thead>`;
     const body = el('tbody');
     const rows = discardRows(a, T, pin);
     rows.forEach((r, i) => {
       const tr = el('tr', (!T.loading && isBest(a, rows, r) ? 'best' : '') + (r.back ? ' back' : '') + (r.pin === false ? ' breaks' : '') + (ui.selected === r.id ? ' on' : ''));
       const td = el('td', 'tc'); td.appendChild(small(r.t, 24)); tr.appendChild(td);
-      const n = r.back ? `<span class="neg">${r.s} (–)</span>` : T.loading ? '<span class="rx-wait">…</span>' : has ? `${r.hands}${r.pin ? ' <span class="rx-pinned">★</span>' : ''}` : r.tiles === null ? '–' : String(r.tiles);
+      const n = r.back ? `<span class="neg">${txt('focus.setBack', { s: r.s })}</span>` : T.loading ? '<span class="rx-wait">…</span>' : has ? `${r.hands}${r.pin ? ' <span class="rx-pinned">★</span>' : ''}` : r.tiles === null ? '–' : String(r.tiles);
       tr.appendChild(el('td', 'ctr strong', n));
       tr.appendChild(el('td', 'rx-v', dangerHtml(a, r.danger)));
       tr.onclick = lift(r);
@@ -417,12 +420,12 @@ export function createRiichiLayouts(d) {
 
   function cardHead(title, i, n, loading, right = '') {
     const head = el('div', 'rx-th');
-    head.innerHTML = `<h4>${title} <small>${n ? `${i + 1} / ${n}` : ''}</small></h4>${loading ? '<span class="rx-spin" role="status" aria-label="Updating"></span><small class="rx-upd">Updating…</small>' : ''}${right}`;
+    head.innerHTML = `<h4>${title} <small>${n ? `${i + 1} / ${n}` : ''}</small></h4>${loading ? `<span class="rx-spin" role="status" aria-label="${txt('focus.updatingAria')}"></span><small class="rx-upd">${txt('focus.updating')}</small>` : ''}${right}`;
     return head;
   }
   function arrows(row, n, i, onMove) {
     const prev = el('button', 'rx-arr', '‹'), next = el('button', 'rx-arr', '›');
-    prev.setAttribute('aria-label', 'Previous'); next.setAttribute('aria-label', 'Next');
+    prev.setAttribute('aria-label', txt('focus.prev')); next.setAttribute('aria-label', txt('focus.next'));
     prev.disabled = next.disabled = n < 2;
     prev.onclick = () => onMove((i + n - 1) % n);
     next.onclick = () => onMove((i + 1) % n);
@@ -430,27 +433,27 @@ export function createRiichiLayouts(d) {
     row.appendChild(next);
   }
   // A wait's points, with a score badge that lists its yaku when tapped.
-  const valueLine = (w, tsumo = false) => (w.pts ? `<b>${fmtPts(w.pts)}</b>${scoreBadge(w)}${tsumo ? '<small>tsumo only</small>' : ''}${w.needsRiichi ? '<small class="rx-rq">requires riichi</small>' : ''}` : '<b class="neg">No yaku</b>');
+  const valueLine = (w, tsumo = false) => (w.pts ? `<b>${fmtPts(w.pts)}</b>${scoreBadge(w)}${tsumo ? `<small>${txt('focus.tsumoOnly')}</small>` : ''}${w.needsRiichi ? `<small class="rx-rq">${txt('focus.requiresRiichi')}</small>` : ''}` : `<b class="neg">${txt('focus.noYaku')}</b>`);
   // Pon / Chi chips on a tile you could call toward a target, with the open hand's best value
   const callChips = (h, compact = false) => ['pon', 'chi'].filter((k) => k in h && h[k] > 0)
-    .map((k) => `<span class="rx-call" title="If you call ${k} on this tile, the open hand is worth up to ${fmtPts(h[k])}.">${compact ? k[0].toUpperCase() : (k === 'pon' ? 'Pon ' : 'Chi ') + short(h[k])}</span>`).join('');
-  const FURITEN = { discard: 'Furiten (tsumo only)', riichi: 'Riichi furiten (tsumo only)', temp: 'Furiten until you discard' };
-  const furitenTag = (why) => `<span class="rx-furi" title="You’re in furiten, so you can’t win on someone’s discard. You can only win by drawing the tile yourself.">${why}</span>`;
+    .map((k) => `<span class="rx-call" title="${txt(`focus.call.${k}Title`, { pts: fmtPts(h[k]) })}">${compact ? txt(`focus.call.${k}Short`) : txt(`focus.call.${k}`, { pts: short(h[k]) })}</span>`).join('');
+  const FURITEN = { discard: txt('focus.furiten.discard'), riichi: txt('focus.furiten.riichi'), temp: txt('focus.furiten.temp') };
+  const furitenTag = (why) => `<span class="rx-furi" title="${txt('focus.furiten.tagTitle')}">${why}</span>`;
 
   // Tags for a target hand: closed or open, whether it needs riichi to win, furiten, its limit, calls.
   function targetTags(tg, best) {
     const scoring = tg.waits.filter((w) => w.pts);
-    const tags = [tg.closed ? '<span class="rx-tag">Closed</span>' : '<span class="rx-tag open">Open</span>'];
+    const tags = [tg.closed ? `<span class="rx-tag">${txt('focus.tag.closed')}</span>` : `<span class="rx-tag open">${txt('focus.tag.open')}</span>`];
     if (tg.closed && scoring.length) {
       const rq = scoring.filter((w) => w.needsRiichi).length;
-      if (rq === scoring.length) tags.push('<span class="rx-tag rq" title="This hand has no yaku without riichi, so you need to declare riichi to win with it.">Needs riichi</span>');
-      else if (rq) tags.push('<span class="rx-tag rq some" title="Some of this hand’s waits have no yaku unless you declare riichi.">Riichi on some waits</span>');
-      else tags.push('<span class="rx-tag ok" title="This hand can win without declaring riichi (dama).">Dama OK</span>');
+      if (rq === scoring.length) tags.push(`<span class="rx-tag rq" title="${txt('focus.tag.needsRiichiTitle')}">${txt('focus.needsRiichi')}</span>`);
+      else if (rq) tags.push(`<span class="rx-tag rq some" title="${txt('focus.tag.someRiichiTitle')}">${txt('focus.tag.someRiichi')}</span>`);
+      else tags.push(`<span class="rx-tag ok" title="${txt('focus.tag.damaTitle')}">${txt('focus.tag.dama')}</span>`);
     }
     if (tg.furiten) tags.push(furitenTag(FURITEN[tg.furiten]));
-    tags.push(`<span class="rx-tag dim">${tg.waits.length} wait${tg.waits.length === 1 ? '' : 's'}</span>`);
+    tags.push(`<span class="rx-tag dim">${txt('focus.tag.waits', { n: tg.waits.length })}</span>`);
     const nc = Object.keys(tg.calls || {}).length;
-    if (nc) tags.push(`<span class="rx-tag dim" title="How many tiles you could call pon or chi on to build toward this hand.">${nc} callable</span>`);
+    if (nc) tags.push(`<span class="rx-tag dim" title="${txt('focus.tag.callableTitle')}">${txt('focus.tag.callable', { n: nc })}</span>`);
     return tags.join('');
   }
   // The target hand's badge for its best wait. When every wait needs riichi, it carries the same
@@ -459,7 +462,7 @@ export function createRiichiLayouts(d) {
     const scoring = tg.waits.filter((w) => w.pts);
     const badge = scoreBadge({ ...best, yakuHan: targetYaku(tg, best) });
     const allRq = tg.closed && scoring.length && scoring.every((w) => w.needsRiichi);
-    return `<span class="rx-hf${allRq ? ' rq' : ''}">${badge}${allRq ? '<small class="rx-rq">requires riichi</small>' : ''}</span>`;
+    return `<span class="rx-hf${allRq ? ' rq' : ''}">${badge}${allRq ? `<small class="rx-rq">${txt('focus.requiresRiichi')}</small>` : ''}</span>`;
   }
   // Every yaku the target scores, with its han on the best wait, as [name, han, onlySomeWaits].
   function targetYaku(tg, best) {
@@ -486,17 +489,17 @@ export function createRiichiLayouts(d) {
     const i = pin ? list.indexOf(pin) : Math.min(view.idx, Math.max(0, list.length - 1));
     const tg = list[i];
     if (!tg) {
-      const head = cardHead('Target hand', 0, 0, T.loading);
-      afterCut(head.querySelector('h4'), cut, 'after');
+      const head = cardHead(txt('focus.target'), 0, 0, T.loading);
+      afterCut(head.querySelector('h4'), cut, txt('focus.after'));
       card.appendChild(head);
       card.appendChild(sortToggle());
-      card.appendChild(el('div', 'rx-empty', T.loading ? 'Finding the ready hands in reach…' : cut && cut.disc && cut.disc.s > a.s ? 'Discarding this sets you back a step, and no ready hand is in reach.' : cut ? 'No ready hand is in reach after this discard.' : 'No ready hand is in reach yet.'));
+      card.appendChild(el('div', 'rx-empty', T.loading ? txt('focus.finding') : cut && cut.disc && cut.disc.s > a.s ? txt('focus.none.back') : cut ? txt('focus.none.cut') : txt('focus.none.yet')));
       return card;
     }
     const best = tg.waits.reduce((x, w) => (w.pts > x.pts ? w : x), tg.waits[0]);
-    const head = cardHead('Target hand', i, list.length, T.loading, best.pts ? headValue(tg, best) : '<span class="rx-hf neg">No yaku</span>');
-    afterCut(head.querySelector('h4'), cut, 'after');
-    const pinBtn = el('button', 'rx-pin' + (pin ? ' on' : ''), pin ? '★ Pinned' : '☆ Pin');
+    const head = cardHead(txt('focus.target'), i, list.length, T.loading, best.pts ? headValue(tg, best) : `<span class="rx-hf neg">${txt('focus.noYaku')}</span>`);
+    afterCut(head.querySelector('h4'), cut, txt('focus.after'));
+    const pinBtn = el('button', 'rx-pin' + (pin ? ' on' : ''), pin ? txt('focus.pinned') : txt('focus.pin'));
     pinBtn.onclick = () => { view.pin = pin ? null : tg.key; d.render(); };
     head.appendChild(pinBtn);
     card.appendChild(head);
@@ -510,15 +513,15 @@ export function createRiichiLayouts(d) {
     card.appendChild(el('div', 'rx-tags', targetTags(tg, best)));
     if (tg.needs.length || tg.cuts.length) {
       const path = el('div', 'rx-path');
-      if (tg.needs.length) { path.appendChild(el('span', '', 'Draw')); for (const t of tg.needs) path.appendChild(small(t, 18, 'rx-new')); }
-      if (tg.cuts.length) { path.appendChild(el('span', 'sep', 'Cut')); for (const t of tg.cuts) path.appendChild(small(t, 18, 'rx-cut')); }
+      if (tg.needs.length) { path.appendChild(el('span', '', txt('focus.draw'))); for (const t of tg.needs) path.appendChild(small(t, 18, 'rx-new')); }
+      if (tg.cuts.length) { path.appendChild(el('span', 'sep', txt('focus.cut'))); for (const t of tg.cuts) path.appendChild(small(t, 18, 'rx-cut')); }
       card.appendChild(path);
     }
     const ws = el('div', 'rx-waits');
     for (const w of tg.waits) {
       const x = el('div', 'rx-w' + (w.left ? '' : ' gone') + (w.discarded ? ' furi' : ''));
       x.appendChild(small(w.t, 22));
-      x.appendChild(el('span', 'wl', `<b>${w.left}</b> left${w.discarded ? '<small class="neg">discarded</small>' : ''}`));
+      x.appendChild(el('span', 'wl', `${txt('focus.leftCount', { n: `<b>${w.left}</b>` })}${w.discarded ? `<small class="neg">${txt('focus.youDiscarded')}</small>` : ''}`));
       x.appendChild(el('span', 'wv', valueLine(w, !!tg.furiten)));
       ws.appendChild(x);
     }
@@ -557,8 +560,8 @@ export function createRiichiLayouts(d) {
       cols.appendChild(helpPanel(a, T, null, cut));
       cols.appendChild(discPanel(a, T, null));
       box.appendChild(cols);
-      if (cut && T.res && T.res.targets.length) box.appendChild(el('div', 'rx-note', 'No ready hand is in reach after this discard.'));
-      else if (a.s >= 0) box.appendChild(el('div', 'rx-note', `Waits show up once you’re ${MAX_SHANTEN} or fewer tiles away from ready.`));
+      if (cut && T.res && T.res.targets.length) box.appendChild(el('div', 'rx-note', txt('focus.none.cut')));
+      else if (a.s >= 0) box.appendChild(el('div', 'rx-note', txt('focus.waitsTooFar', { n: MAX_SHANTEN })));
       return;
     }
     // each wait shape you could end up on (3m6m), not each tile
@@ -566,29 +569,29 @@ export function createRiichiLayouts(d) {
     const i = Math.min(view.idx, Math.max(0, gs.length - 1));
     const g = gs[i];
     const card = el('section', 'rx-target rx-wait' + (T.loading ? ' loading' : ''));
-    const head = cardHead('Target wait', i, gs.length, T.loading);
-    afterCut(head.querySelector('h4'), cut, 'after');
+    const head = cardHead(txt('focus.targetWait'), i, gs.length, T.loading);
+    afterCut(head.querySelector('h4'), cut, txt('focus.after'));
     card.appendChild(head);
     card.appendChild(sortToggle('waits'));
     if (!g) {
-      card.appendChild(el('div', 'rx-empty', 'Finding the waits in reach…'));
+      card.appendChild(el('div', 'rx-empty', txt('focus.findingWaits')));
       box.appendChild(card);
       return;
     }
     const row = el('div', 'rx-wrow');
     const mid = el('div', 'rx-wmid');
     mid.appendChild(waitTiles(g.ts, g.ts.length > 3 ? 30 : 38, 'rx-win'));
-    mid.appendChild(el('div', 'rx-wnum', `<b>${g.left}</b><small>left to win on</small>`));
-    const range = g.worst.pts !== g.best.pts ? `<span class="rng">from ${short(g.worst.pts)}</span>` : '';
+    mid.appendChild(el('div', 'rx-wnum', `<b>${g.left}</b><small>${txt('focus.leftToWin')}</small>`));
+    const range = g.worst.pts !== g.best.pts ? `<span class="rng">${txt('focus.from', { pts: short(g.worst.pts) })}</span>` : '';
     mid.appendChild(el('div', 'rx-wval', `${valueLine(g.best, g.furiten === 'all')}${range}`));
     row.appendChild(mid);
     arrows(row, gs.length, i, (k) => { view.idx = k; d.render(); });
     card.appendChild(row);
     if (g.furiten) card.appendChild(el('div', 'rx-furirow', g.furiten === 'all'
-      ? furitenTag(g.discarded ? 'Furiten (you discarded one of these)' : 'Furiten (tsumo only)') + '<small>You can’t win on a discard with this wait.</small>'
-      : furitenTag(`Furiten in ${g.furitenHands} of ${g.hands} hands`) + '<small>Those hands can only win by drawing the tile yourself.</small>'));
+      ? furitenTag(g.discarded ? txt('focus.furiten.yours') : txt('focus.furiten.discard')) + `<small>${txt('focus.furiten.allNote')}</small>`
+      : furitenTag(txt('focus.furiten.inSome', { n: g.furitenHands, of: g.hands })) + `<small>${txt('focus.furiten.someNote')}</small>`));
     if (g.lead.length) {
-      card.appendChild(el('div', 'rx-lh', `<span>Tiles that lead here</span><b>${g.leadN}</b><small>tiles · ${g.lead.length} kind${g.lead.length === 1 ? '' : 's'} · ${g.hands} ready hand${g.hands === 1 ? '' : 's'}</small>`));
+      card.appendChild(el('div', 'rx-lh', `<span>${txt('focus.lead')}</span><b>${g.leadN}</b><small>${txt('focus.leadSub', { kinds: g.lead.length, hands: g.hands })}</small>`));
       const chips = el('div', 'rx-lead');
       for (const x of g.lead) {
         const c = el('div', 'rx-lc' + (x.left ? '' : ' gone'));
@@ -597,27 +600,27 @@ export function createRiichiLayouts(d) {
         chips.appendChild(c);
       }
       card.appendChild(chips);
-      if (g.lead.some((x) => callChips(x, true))) card.appendChild(el('div', 'rx-note rx-key', 'P or C on a tile means you could call pon or chi on it.'));
+      if (g.lead.some((x) => callChips(x, true))) card.appendChild(el('div', 'rx-note rx-key', txt('focus.callKey')));
     } else if (g.cuts.length && !cut) {
-      const lh = el('div', 'rx-lh', '<span>Cut</span>');
+      const lh = el('div', 'rx-lh', `<span>${txt('focus.cut')}</span>`);
       for (const t of g.cuts) lh.appendChild(small(t, 22));
-      lh.appendChild(el('small', '', 'to wait on this.'));
+      lh.appendChild(el('small', '', txt('focus.toWait')));
       card.appendChild(lh);
-    } else card.appendChild(el('div', 'rx-lh', '<span>You’re ready</span><small>You can win on this wait now.</small>'));
+    } else card.appendChild(el('div', 'rx-lh', `<span>${txt('focus.youreReady')}</span><small>${txt('focus.youreReadyNote')}</small>`));
     box.appendChild(card);
 
     const all = el('section', 'rx-panel rx-list');
-    all.appendChild(el('h4', '', 'All waits in reach'));
+    all.appendChild(el('h4', '', txt('focus.allWaits')));
     const tb = el('table', 'rx-tbl');
-    tb.innerHTML = '<thead><tr><th>Wait</th><th class="ctr">Left</th><th class="ctr">Lead</th><th class="num">Value</th></tr></thead>';
+    tb.innerHTML = `<thead><tr><th>${txt('focus.col.wait')}</th><th class="ctr">${txt('focus.col.left')}</th><th class="ctr">${txt('focus.col.lead')}</th><th class="num">${txt('focus.col.value')}</th></tr></thead>`;
     const body = el('tbody');
     const topV = Math.max(1, ...gs.map((x) => x.best.pts));
     gs.forEach((x, k) => {
       const tr = el('tr', k === i ? 'on' : '');
       const td = el('td', 'tg'); td.appendChild(waitTiles(x.ts, 22)); tr.appendChild(td);
-      tr.appendChild(el('td', 'ctr strong', String(x.left) + (x.furiten ? ` <span class="rx-f ${x.furiten}" title="${furitenWait(x.furiten)}">F</span>` : '')));
+      tr.appendChild(el('td', 'ctr strong', String(x.left) + (x.furiten ? ` <span class="rx-f ${x.furiten}" title="${furitenWait(x.furiten)}">${txt('focus.furiten.f')}</span>` : '')));
       tr.appendChild(el('td', 'ctr', x.lead.length ? String(x.leadN) : '–'));
-      tr.appendChild(el('td', 'num rx-wv2', x.best.pts ? `${vbar(Math.round((x.best.pts / topV) * 100), 'gold')}<b>${short(x.best.pts)}</b><small>${x.best.han}h${x.best.fu}</small>` : '<span class="neg">no yaku</span>'));
+      tr.appendChild(el('td', 'num rx-wv2', x.best.pts ? `${vbar(Math.round((x.best.pts / topV) * 100), 'gold')}<b>${short(x.best.pts)}</b><small>${txt('focus.hanFuShort', { han: x.best.han, fu: x.best.fu })}</small>` : `<span class="neg">${txt('focus.noYakuSmall')}</span>`));
       tr.onclick = () => { view.idx = k; d.render(); };
       body.appendChild(tr);
     });
@@ -695,7 +698,7 @@ export function createRiichiLayouts(d) {
     const rows = [['m', 0, 9], ['p', 9, 9], ['s', 18, 9], ['z', 27, 7]];
     for (const [nm, start, n] of rows) {
       const row = el('div', 'lx-mrow');
-      row.appendChild(el('span', 'lx-mname', { m: 'Man', p: 'Pin', s: 'Sou', z: 'Hon' }[nm]));
+      row.appendChild(el('span', 'lx-mname', { m: txt('log.rows.man'), p: txt('log.rows.pin'), s: txt('log.rows.sou'), z: txt('focus.honShort') }[nm]));
       for (let t = start; t < start + n; t++) {
         const held = a.c[t];
         const o = disc.get(t);
@@ -718,17 +721,17 @@ export function createRiichiLayouts(d) {
     wrap.appendChild(grid);
     const side = el('div', 'lx-mside');
     const st = el('div', 'lx-strip small');
-    const sh = stat('Shanten', shWord(a.s), shSub(a), a.s <= 0 ? 'win' : a.s === 1 ? 'near' : '');
+    const sh = stat(txt('focus.shanten'), shWord(a.s), shSub(a), a.s <= 0 ? 'win' : a.s === 1 ? 'near' : '');
     if (needsRiichi(T)) sh.querySelector('b').insertAdjacentHTML('afterend', RQ_ALL);
     st.appendChild(sh);
-    st.appendChild(stat(a.s === 0 && !a.full ? 'Waits' : 'Help', String(a.accN), `${a.acc.length} kinds`));
+    st.appendChild(stat(a.s === 0 && !a.full ? txt('focus.waits') : txt('focus.helpShort'), String(a.accN), txt('focus.kinds', { n: a.acc.length })));
     st.appendChild(doraStat(a));
-    st.appendChild(stat('Wall', String(a.wall)));
+    st.appendChild(stat(txt('focus.wall'), String(a.wall)));
     side.appendChild(st);
     side.appendChild(yakuTable(a, { why: false }));
     wrap.appendChild(side);
     box.appendChild(wrap);
-    box.appendChild(el('div', 'lx-legend', `<span><i class="k held"></i>in hand ×n</span><span><i class="k helps"></i>would help</span><span><i class="k best"></i>best cut</span><span>Right of each tile: <b class="hd">×n</b> held · <b>12</b> ${T.res && T.res.targets.length ? 'ready hands kept' : 'tiles that help'} if you cut it (– goes backwards a step) · <b class="lft">3</b> unseen</span>` + (a.anyThreat ? '<span><i class="k dg"></i>dangerous</span>' : '')));
+    box.appendChild(el('div', 'lx-legend', `<span><i class="k held"></i>${txt('focus.legend.held')}</span><span><i class="k helps"></i>${txt('focus.legend.helps')}</span><span><i class="k best"></i>${txt('focus.legend.best')}</span><span>${txt('focus.legend.numbers', { what: T.res && T.res.targets.length ? txt('focus.legend.kept') : txt('focus.legend.tiles') })}</span>` + (a.anyThreat ? `<span><i class="k dg"></i>${txt('focus.legend.danger')}</span>` : '')));
   }
 
   return { split, waits, matrix, hints, holding };

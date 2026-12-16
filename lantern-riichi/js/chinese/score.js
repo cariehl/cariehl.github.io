@@ -8,9 +8,10 @@
 //     self-drawn win all three pay double.
 // No DOM here.
 
-import { counts, typeOf, isHonor, isTerminal, isDragon, isWind, isYaochu, suitOf, YAOCHU } from '../tiles.js';
+import { WIND_NAMES, counts, typeOf, isHonor, isTerminal, isDragon, isWind, isYaochu, suitOf, YAOCHU } from '../tiles.js';
 import { decompositions } from '../score.js';
 import { cnType, bonusSet, bonusSeat, BONUS_NAMES } from './tiles.js';
+import { txt } from '../text.js';
 
 export const MIN_FAAN = 3;
 export const MAX_FAAN = 10;
@@ -23,43 +24,42 @@ export function payment(faan, selfDrawn) {
   return selfDrawn ? { each: 2 * b } : { discarder: 2 * b, others: b };
 }
 
-const DRAGON_NAMES = { 31: 'White Dragon', 32: 'Green Dragon', 33: 'Red Dragon' };
-const WIND_NAMES = ['East', 'South', 'West', 'North'];
+const DRAGON_NAMES = { 31: txt('faan.white'), 32: txt('faan.green'), 33: txt('faan.red') };
 
 // Faan items: name, Chinese name, faan. `limit` marks a limit hand.
 const F = {
-  selfDrawn: ['Self-Drawn', '自摸', 1],
-  concealed: ['Concealed Hand', '門前清', 1],
-  noFlowers: ['No Flowers', '無花', 1],
-  seatFlower: ['Seat Flower', '正花', 1],
-  flowerSet: ['Full Set of Flowers', '一台花', 2],
-  seasonSet: ['Full Set of Seasons', '一台花', 2],
-  dragon: ['Dragon Pung', '箭刻', 1],
-  seatWind: ['Seat Wind Pung', '門風', 1],
-  roundWind: ['Round Wind Pung', '圈風', 1],
-  allChows: ['All Chows', '平糊', 1],
-  allPungs: ['All Pungs', '對對糊', 3],
-  halfFlush: ['Half Flush', '混一色', 3],
-  fullFlush: ['Full Flush', '清一色', 7],
-  mixedTerminals: ['Mixed Terminals', '混么九', 1],
-  smallDragons: ['Small Three Dragons', '小三元', 5],
-  bigDragons: ['Great Three Dragons', '大三元', 8],
-  smallWinds: ['Small Four Winds', '小四喜', 6],
-  lastTile: ['Last Tile Self-Drawn', '海底撈月', 1],
-  lastDiscard: ['Last Discard', '河底撈魚', 1],
-  replacement: ['Win on a Replacement Tile', '槓上開花', 1],
-  robbing: ['Robbing a Kong', '搶槓', 1],
+  selfDrawn: [txt('faan.selfDrawn'), txt('faan.selfDrawn.cn'), 1],
+  concealed: [txt('faan.concealed'), txt('faan.concealed.cn'), 1],
+  noFlowers: [txt('faan.noFlowers'), txt('faan.noFlowers.cn'), 1],
+  seatFlower: [txt('faan.seatFlower'), txt('faan.seatFlower.cn'), 1],
+  flowerSet: [txt('faan.flowerSet'), txt('faan.flowerSet.cn'), 2],
+  seasonSet: [txt('faan.seasonSet'), txt('faan.seasonSet.cn'), 2],
+  dragon: [txt('faan.dragon'), txt('faan.dragon.cn'), 1],
+  seatWind: [txt('faan.seatWind'), txt('faan.seatWind.cn'), 1],
+  roundWind: [txt('faan.roundWind'), txt('faan.roundWind.cn'), 1],
+  allChows: [txt('faan.allChows'), txt('faan.allChows.cn'), 1],
+  allPungs: [txt('faan.allPungs'), txt('faan.allPungs.cn'), 3],
+  halfFlush: [txt('faan.halfFlush'), txt('faan.halfFlush.cn'), 3],
+  fullFlush: [txt('faan.fullFlush'), txt('faan.fullFlush.cn'), 7],
+  mixedTerminals: [txt('faan.mixedTerminals'), txt('faan.mixedTerminals.cn'), 1],
+  smallDragons: [txt('faan.smallDragons'), txt('faan.smallDragons.cn'), 5],
+  bigDragons: [txt('faan.bigDragons'), txt('faan.bigDragons.cn'), 8],
+  smallWinds: [txt('faan.smallWinds'), txt('faan.smallWinds.cn'), 6],
+  lastTile: [txt('faan.lastTile'), txt('faan.lastTile.cn'), 1],
+  lastDiscard: [txt('faan.lastDiscard'), txt('faan.lastDiscard.cn'), 1],
+  replacement: [txt('faan.replacement'), txt('faan.replacement.cn'), 1],
+  robbing: [txt('faan.robbing'), txt('faan.robbing.cn'), 1],
   // limit hands
-  thirteenOrphans: ['Thirteen Orphans', '十三么', 'limit'],
-  nineGates: ['Nine Gates', '九蓮寶燈', 'limit'],
-  allHonors: ['All Honors', '字一色', 'limit'],
-  allTerminals: ['All Terminals', '清么九', 'limit'],
-  fourConcealed: ['Four Concealed Pungs', '坎坎糊', 'limit'],
-  fourKongs: ['Four Kongs', '十八羅漢', 'limit'],
-  bigWinds: ['Great Four Winds', '大四喜', 'limit'],
-  heavenly: ['Heavenly Hand', '天糊', 'limit'],
-  earthly: ['Earthly Hand', '地糊', 'limit'],
-  eightFlowers: ['All Eight Flowers', '八仙過海', 'limit'],
+  thirteenOrphans: [txt('faan.thirteenOrphans'), txt('faan.thirteenOrphans.cn'), 'limit'],
+  nineGates: [txt('faan.nineGates'), txt('faan.nineGates.cn'), 'limit'],
+  allHonors: [txt('faan.allHonors'), txt('faan.allHonors.cn'), 'limit'],
+  allTerminals: [txt('faan.allTerminals'), txt('faan.allTerminals.cn'), 'limit'],
+  fourConcealed: [txt('faan.fourConcealed'), txt('faan.fourConcealed.cn'), 'limit'],
+  fourKongs: [txt('faan.fourKongs'), txt('faan.fourKongs.cn'), 'limit'],
+  bigWinds: [txt('faan.bigWinds'), txt('faan.bigWinds.cn'), 'limit'],
+  heavenly: [txt('faan.heavenly'), txt('faan.heavenly.cn'), 'limit'],
+  earthly: [txt('faan.earthly'), txt('faan.earthly.cn'), 'limit'],
+  eightFlowers: [txt('faan.eightFlowers'), txt('faan.eightFlowers.cn'), 'limit'],
 };
 export const FAAN_ITEMS = F;
 
@@ -159,7 +159,7 @@ function scoreSets(pair, sets, ctx) {
 
   // flowers and seasons
   if (!ft.length) items.push(item('noFlowers'));
-  for (const t of ft) if (bonusSeat(t) === seatWind) items.push(item('seatFlower', `Seat ${bonusSet(t) ? 'Season' : 'Flower'} (${BONUS_NAMES[t - 36]})`));
+  for (const t of ft) if (bonusSeat(t) === seatWind) items.push(item('seatFlower', txt(bonusSet(t) ? 'faan.seatSeasonOf' : 'faan.seatFlowerOf', { name: BONUS_NAMES[t - 36] })));
   if (ft.filter((t) => bonusSet(t) === 0).length === 4) items.push(item('flowerSet'));
   if (ft.filter((t) => bonusSet(t) === 1).length === 4) items.push(item('seasonSet'));
 
@@ -167,14 +167,14 @@ function scoreSets(pair, sets, ctx) {
   const dr = tripT.filter(isDragon);
   if (dr.length === 3) items.push(item('bigDragons'));
   else if (dr.length === 2 && isDragon(pair)) items.push(item('smallDragons'));
-  else for (const t of dr) items.push(item('dragon', `${DRAGON_NAMES[t]} Pung`));
+  else for (const t of dr) items.push(item('dragon', txt('faan.dragonOf', { dragon: DRAGON_NAMES[t] })));
 
   // winds
   const wi = tripT.filter(isWind);
   if (wi.length === 3 && isWind(pair)) items.push(item('smallWinds'));
   else {
-    if (wi.includes(27 + seatWind)) items.push(item('seatWind', `Seat Wind Pung (${WIND_NAMES[seatWind]})`));
-    if (wi.includes(27 + roundWind)) items.push(item('roundWind', `Round Wind Pung (${WIND_NAMES[roundWind]})`));
+    if (wi.includes(27 + seatWind)) items.push(item('seatWind', txt('faan.seatWindOf', { wind: WIND_NAMES[seatWind] })));
+    if (wi.includes(27 + roundWind)) items.push(item('roundWind', txt('faan.roundWindOf', { wind: WIND_NAMES[roundWind] })));
   }
 
   // shape

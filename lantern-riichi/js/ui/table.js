@@ -13,6 +13,7 @@ import { AM, FOCUS } from './play.js';
 import { discardStyle, game, latinWinds, saveSettings, seats, settings, shownScores, shownSticks, ui } from './state.js';
 import { flowersEl, meldEl, setDoraTypes, tType, tileEl, typeTile } from './tile-els.js';
 import { cnShanten, cnWaits, CN_RULES } from '../chinese/game.js';
+import { txt } from '../text.js';
 
 // Opponents' cards are hidden at the table; tapping its centre shows them for 10 seconds.
 let oppsTimer = null;
@@ -50,13 +51,13 @@ export function render(fresh = false) {
   const cn = g.mode === 'chinese';
   // Each part is built afresh and morphed onto the page (js/morph.js): only what changed is touched.
   // Hong Kong has no dora, honba or riichi sticks: the counter shows how long the dealer has kept the deal.
-  const counter = cn ? (g.repeat ? `Dealer’s ${ordinal(g.repeat + 1)} hand` : '') : `${g.honba} honba · ${shownSticks(g)} riichi`;
-  setText($('.bar-dora small'), 'Dora');
+  const counter = cn ? (g.repeat ? txt('table.dealerRepeat', { nth: ordinal(g.repeat + 1) }) : '') : txt('table.counter', { honba: g.honba, sticks: shownSticks(g) });
+  setText($('.bar-dora small'), txt('table.dora'));
   setText($('#roundName'), roundName(g.round));
   setText($('#roundSub'), counter);
   setText($('#wallLeft'), H.wall.length);
   setText($('#centerRound'), roundName(g.round));
-  setText($('#centerWall'), `${H.wall.length} left`);
+  setText($('#centerWall'), txt('table.wallCount', { n: H.wall.length }));
   setText($('#centerCount'), counter);
   setDoraTypes(new Set(H.doraInd.slice(0, H.doraShown).map((id) => doraOf(typeOf(id)))));
   if (!cn) {
@@ -87,7 +88,7 @@ export function render(fresh = false) {
     const plate = $(`.plate[data-rel="${s}"]`);
     if (plate) {
       const st = seats[s];
-      morphHTML(plate, `<span class="av" style="--c:${st.color}">${st.emoji}</span><span class="who"><b>${esc(st.tag || st.name)}</b><small>${p.riichi ? '<span class="riichi-tag">Riichi</span>' : ''}${WIND_NAMES[wind]}${wind === 0 ? ' · dealer' : ''}</small>${s ? `<small>${st.style}</small>` : ''}</span><span class="dir">${['you', 'right', 'across', 'left'][s]}</span>`);
+      morphHTML(plate, `<span class="av" style="--c:${st.color}">${st.emoji}</span><span class="who"><b>${esc(st.tag || st.name)}</b><small>${p.riichi ? `<span class="riichi-tag">${txt('table.riichiTag')}</span>` : ''}${wind === 0 ? txt('table.plateDealer', { wind: WIND_NAMES[wind] }) : WIND_NAMES[wind]}</small>${s ? `<small>${st.style}</small>` : ''}</span><span class="dir">${[txt('table.dir.you'), txt('table.dir.right'), txt('table.dir.across'), txt('table.dir.left')][s]}</span>`);
       plate.classList.toggle('turn', turnSeat === s);
     }
   }
@@ -183,7 +184,7 @@ function waitYaku(hand, p) {
   return { waits, closed, riichi: p.riichi, ron, any };
 }
 
-const ordinal = (n) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
+const ordinal = (n) => txt(n % 10 === 1 && n % 100 !== 11 ? 'common.nth.st' : n % 10 === 2 && n % 100 !== 12 ? 'common.nth.nd' : n % 10 === 3 && n % 100 !== 13 ? 'common.nth.rd' : 'common.nth.th', { n });
 
 // Hong Kong: for a ready 13-tile hand, the waits and the best faan each makes, by a discard and
 // self-drawn. Situational faan (last tile, replacement tiles) are left out.
@@ -239,32 +240,32 @@ function renderActions() { morph($('#actions'), fillActions); }
 function fillActions(box) {
   // Hong Kong calls go by their Hong Kong names, and a win is Mahjong either way
   const cn = game.mode === 'chinese';
-  const N = cn ? { tsumo: 'Mahjong', ron: 'Mahjong', kan: 'Kong', pon: 'Pung', chi: 'Chow' } : { tsumo: 'Tsumo', ron: 'Ron', kan: 'Kan', pon: 'Pon', chi: 'Chi' };
+  const N = cn ? { tsumo: txt('table.cn.mahjong'), ron: txt('table.cn.mahjong'), kan: txt('table.cn.kong'), pon: txt('table.cn.pung'), chi: txt('table.cn.chow') } : { tsumo: txt('table.tsumo'), ron: txt('table.ron'), kan: txt('table.kan'), pon: txt('table.pon'), chi: txt('table.chi') };
   if (ui.turn) {
     const o = ui.turn.opts;
     if (ui.kanPick) {
       for (const t of o.ankan) box.appendChild(chiLikeBtn([t, t, t, t], () => ui.turn.resolve({ type: 'ankan', t })));
       for (const t of o.kakan) box.appendChild(chiLikeBtn([t, t, t, t], () => ui.turn.resolve({ type: 'kakan', t })));
-      box.appendChild(btn('Back', 'pass', () => { ui.kanPick = false; render(); }));
+      box.appendChild(btn(txt('table.back'), 'pass', () => { ui.kanPick = false; render(); }));
       return;
     }
     if (o.canTsumo) box.appendChild(btn(N.tsumo, 'ron', () => ui.turn.resolve({ type: 'tsumo' })));
-    if (o.riichi.length && !ui.riichiMode) box.appendChild(btn('Riichi', '', () => { ui.riichiMode = true; ui.selected = null; render(); }));
+    if (o.riichi.length && !ui.riichiMode) box.appendChild(btn(txt('table.riichi'), '', () => { ui.riichiMode = true; ui.selected = null; render(); }));
     if (ui.riichiMode) {
-      box.appendChild(el('span', 'note', 'Pick the tile to discard with your riichi.'));
-      box.appendChild(btn('Cancel', 'pass', () => { ui.riichiMode = false; render(); }));
+      box.appendChild(el('span', 'note', txt('table.riichiPick')));
+      box.appendChild(btn(txt('table.cancel'), 'pass', () => { ui.riichiMode = false; render(); }));
     }
     const kans = o.ankan.length + o.kakan.length;
     if (kans && !ui.riichiMode) box.appendChild(btn(N.kan, '', () => {
       if (kans === 1) ui.turn.resolve(o.ankan.length ? { type: 'ankan', t: o.ankan[0] } : { type: 'kakan', t: o.kakan[0] });
       else { ui.kanPick = true; render(); }
     }));
-    if (o.kyuushu) box.appendChild(btn('Abort the hand (9 terminals)', 'pass', () => ui.turn.resolve({ type: 'kyuushu' })));
-    if (game.h.players[0].riichi && (o.canTsumo || o.ankan.length)) box.appendChild(btn('Discard', 'pass', () => ui.turn.resolve({ type: 'discard', tile: o.drawn })));
+    if (o.kyuushu) box.appendChild(btn(txt('table.kyuushu'), 'pass', () => ui.turn.resolve({ type: 'kyuushu' })));
+    if (game.h.players[0].riichi && (o.canTsumo || o.ankan.length)) box.appendChild(btn(txt('table.discard'), 'pass', () => ui.turn.resolve({ type: 'discard', tile: o.drawn })));
     else if (discardStyle() === 'button') {
       const allowed = ui.riichiMode ? o.riichi : o.discards;
       const id = allowed.includes(ui.selected) ? ui.selected : null;
-      const b = id === null ? btn('Discard', 'discard-btn') : chiLikeBtn([typeOf(id)], () => discardTile(id), 'Discard');
+      const b = id === null ? btn(txt('table.discard'), 'discard-btn') : chiLikeBtn([typeOf(id)], () => discardTile(id), txt('table.discard'));
       b.classList.add('discard-btn');
       b.disabled = id === null;
       if (b.disabled) b.style.opacity = 0.5;
@@ -285,7 +286,7 @@ function fillActions(box) {
       box.appendChild(cn ? chiLikeBtn([...combo.map(typeOf), t].sort((a, b) => a - b), () => ui.react.resolve({ type: 'chi', combo }), N.chi)
         : meldBtn([...combo, tile], () => ui.react.resolve({ type: 'chi', combo }), N.chi));
     }
-    box.appendChild(btn('Skip', 'pass', () => ui.react.resolve({ type: 'pass' })));
+    box.appendChild(btn(txt('table.skip'), 'pass', () => ui.react.resolve({ type: 'pass' })));
   }
 }
 
@@ -312,7 +313,7 @@ function fillWaits(box) {
   if (!settings.showWaits || !game || !game.h) return;
   const H = game.h, p = H.players[0];
   let hand = p.hand.slice();
-  let label = 'Waiting on', preview = false;
+  let label = txt('table.waitingOn'), preview = false;
   // in riichi the drawn tile goes straight back out, so the waits stay up while it's drawn,
   // unless it wins (then the turn looks as it always does, with Tsumo to press)
   const ld = H.lastDraw;
@@ -323,7 +324,7 @@ function fillWaits(box) {
     const pick = ui.selected ?? ui.hover;
     if (pick === null || !ui.turn || !hand.includes(pick)) return;
     hand.splice(hand.indexOf(pick), 1);
-    label = 'Discard this tile to wait on';
+    label = txt('table.discardToWait');
     preview = true;
   }
   const c = counts(hand);
@@ -335,13 +336,13 @@ function fillWaits(box) {
   const y = waitYaku(hand, p);
   addWaitTiles(box, label, waits, y.any, rem);
   const furiten = p.discards.some((d) => waits.includes(typeOf(d.id))) || (!preview && (p.furitenTemp || p.furitenRiichi));
-  if (furiten) box.appendChild(el('span', 'furiten', 'You’re in furiten, so you can’t win on a discard.'));
+  if (furiten) box.appendChild(el('span', 'furiten', txt('table.furiten')));
   const noRon = waits.filter((w) => !y.ron.has(w)).length;
   if (noRon && !y.riichi) {
     let msg;
-    if (y.closed) msg = noRon === waits.length ? 'This hand has no yaku. Declare riichi, or win by drawing the tile yourself.' : 'Some of these waits have no yaku if you win on a discard. Declare riichi to be safe.';
-    else if (waits.every((w) => !y.any.has(w))) msg = 'This hand has no yaku, so it can’t win.';
-    else msg = noRon === waits.length && y.any.size ? 'This hand has no yaku for a win on a discard. You can only win by drawing the tile yourself.' : 'The crossed-out waits have no yaku.';
+    if (y.closed) msg = noRon === waits.length ? txt('table.noYaku.closedAll') : txt('table.noYaku.closedSome');
+    else if (waits.every((w) => !y.any.has(w))) msg = txt('table.noYaku.none');
+    else msg = noRon === waits.length && y.any.size ? txt('table.noYaku.tsumoOnly') : txt('table.noYaku.crossed');
     box.appendChild(el('span', 'furiten', msg));
   }
   box.hidden = false;
@@ -358,9 +359,9 @@ function cnFillWaits(box, hand, label, p) {
   addWaitTiles(box, label, y.waits, y.any, rem);
   const short = y.waits.filter((w) => !y.any.has(w)).length;
   const selfOnly = y.waits.filter((w) => y.any.has(w) && (y.ron.get(w) || 0) < min).length;
-  if (short === y.waits.length) box.appendChild(el('span', 'furiten', `This hand can’t reach ${min} faan, so it can’t win yet.`));
-  else if (short) box.appendChild(el('span', 'furiten', `The crossed-out waits can’t reach ${min} faan.`));
-  if (selfOnly) box.appendChild(el('span', 'furiten', selfOnly === y.waits.length - short ? `You need the extra faan for drawing the tile yourself, so you can’t win on a discard.` : `Some waits only reach ${min} faan if you draw the tile yourself.`));
+  if (short === y.waits.length) box.appendChild(el('span', 'furiten', txt('table.cn.short', { min })));
+  else if (short) box.appendChild(el('span', 'furiten', txt('table.cn.crossed', { min })));
+  if (selfOnly) box.appendChild(el('span', 'furiten', selfOnly === y.waits.length - short ? txt('table.cn.selfOnly') : txt('table.cn.selfSome', { min })));
   box.hidden = false;
 }
 
@@ -371,7 +372,7 @@ function addWaitTiles(box, label, waits, winnable, rem) {
   for (const w of waits) {
     const it = el('span', 'w' + (winnable.has(w) ? '' : ' noyaku'));
     it.appendChild(typeTile(w));
-    it.appendChild(el('span', 'n', `×${rem[w]}`));
+    it.appendChild(el('span', 'n', txt('table.left', { n: rem[w] })));
     box.appendChild(it);
   }
 }

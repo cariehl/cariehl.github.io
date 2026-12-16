@@ -5,6 +5,7 @@ import { BONUS_NAMES, cnTileLongName, cnTileName, cnType } from '../chinese/tile
 import { faceUrl } from '../tileart.js';
 import { isRed, tileLongName, tileName, typeOf } from '../tiles.js';
 import { el } from './dom.js';
+import { txt } from '../text.js';
 
 // Dora tile types of the hand on the table, for the gold shading.
 let doraTypes = new Set();
@@ -31,8 +32,8 @@ export function tileEl(id, { back = false, side = false, cls = '', dora = true, 
     f.style.backgroundImage = faceUrl(t, red, undefined, v);
     e.appendChild(f);
     e.dataset.id = id;
-    e.title = am ? amTileLongName(t) + (t === 34 ? ` (${BONUS_NAMES[v].toLowerCase()})` : '') : t >= 36 ? cnTileLongName(t) : tileLongName(t) + (red ? ' (red)' : '');
-    const sfx = am ? 'cdb' : 'mps';
+    e.title = am ? (t === 34 ? txt('tiles.am.flowerTitle', { name: amTileLongName(t), painting: BONUS_NAMES[v].toLowerCase() }) : amTileLongName(t)) : t >= 36 ? cnTileLongName(t) : red ? txt('tiles.redTitle', { name: tileLongName(t) }) : tileLongName(t);
+    const sfx = am ? [txt('tiles.am.sfx.c'), txt('tiles.am.sfx.d'), txt('tiles.am.sfx.b')] : [txt('tiles.short.m'), txt('tiles.short.p'), txt('tiles.short.s')];
     const lbl = el('b', 'lbl s' + (t < 27 ? Math.floor(t / 9) : 3), t < 27 ? `${t % 9 + 1}<i class="sfx">${sfx[Math.floor(t / 9)]}</i>` : am ? amTileName(t) : t >= 36 ? cnTileName(t) : tileName(t));
     e.appendChild(lbl);
   }

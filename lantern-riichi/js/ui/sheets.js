@@ -2,6 +2,7 @@
 // yes/no pop-up (ask).
 
 import { $, btn, el } from './dom.js';
+import { txt } from '../text.js';
 
 // A sheet that calls sheetHead() is a menu panel: tapping outside it (or Escape) does what
 // its back arrow does, or its close button when it has no back arrow. Result sheets have no
@@ -25,17 +26,17 @@ export function openSheet(build) {
 export function sheetHead(card, title, { back = null, close = null, info = null } = {}) {
   const h = el('div', 'sh-head' + (info ? ' with-info' : ''));
   const b = el('button', 'icon-btn sh-back', '←');
-  b.setAttribute('aria-label', 'Back');
+  b.setAttribute('aria-label', txt('common.back'));
   if (back) b.onclick = back; else b.style.visibility = 'hidden';
   h.appendChild(b);
   h.appendChild(el('h2')).textContent = title;
   const x = el('button', 'icon-btn sh-close', '✕');
-  x.setAttribute('aria-label', 'Close');
+  x.setAttribute('aria-label', txt('common.close'));
   if (close) x.onclick = close; else x.style.visibility = 'hidden';
   if (info) {
     const right = el('div', 'sh-right');
     const i = el('button', 'icon-btn sh-info', 'i');
-    i.setAttribute('aria-label', 'How to read this');
+    i.setAttribute('aria-label', txt('common.howToRead'));
     i.setAttribute('aria-expanded', 'false');
     const panel = el('div', 'sh-panel');
     panel.hidden = true;
@@ -63,7 +64,7 @@ $('#sheet').addEventListener('click', (e) => { if (e.target === e.currentTarget 
 
 // A small yes/no pop-up above everything else. body may hold HTML.
 let askCancel = null;
-export function ask({ title, body = '', ok = 'OK', cancel = 'Cancel', danger = false }) {
+export function ask({ title, body = '', ok = txt('common.ok'), cancel = txt('common.cancel'), danger = false }) {
   return new Promise((resolve) => {
     const box = $('#ask'), card = $('#askCard');
     card.innerHTML = '';

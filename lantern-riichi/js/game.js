@@ -14,6 +14,7 @@ import { typeOf, isRed, counts, isYaochu, isWind, isDragon, YAOCHU, WIND_NAMES }
 import { shanten, waitsOf } from './shanten.js';
 import { scoreWin, payment } from './score.js';
 import { RoundGame, meldRecord, chowShapes } from './table-game.js';
+import { txt } from './text.js';
 
 export { mulberry32, rankSeats, roundName } from './table-game.js';
 
@@ -99,7 +100,7 @@ export class Game extends RoundGame {
       if (act.type === 'tsumo') {
         return this.settleWins([{ seat, from: null, tile: drawn, result: opts.tsumoResult }]);
       }
-      if (act.type === 'kyuushu') return this.abort('A player had nine different terminals and honors on their first draw.', seat);
+      if (act.type === 'kyuushu') return this.abort(txt('rounds.abort.nineTerminals'), seat);
       if (act.type === 'ankan' || act.type === 'kakan') {
         const robbed = await this.doKan(seat, act.type, act.t);
         if (robbed) return robbed;
@@ -131,7 +132,7 @@ export class Game extends RoundGame {
 
       const res = await this.reactions(seat, tile, {});
       if (res.rons.length) {
-        if (res.rons.length === 3) return this.abort('Three players called ron on the same tile.');
+        if (res.rons.length === 3) return this.abort(txt('rounds.abort.tripleRon'));
         return this.settleWins(res.rons);
       }
       if (declaring) {
@@ -142,12 +143,12 @@ export class Game extends RoundGame {
         this.scores[seat] -= 1000;
         this.sticks++;
         await this.emit('riichi', { seat });
-        if (H.players.every((q) => q.riichi)) return this.abort('All four players declared riichi.');
+        if (H.players.every((q) => q.riichi)) return this.abort(txt('rounds.abort.fourRiichi'));
       }
       if (H.uninterrupted && H.discardsMade === 4 && !res.call && H.firstWinds.every((t) => isWind(t) && t === H.firstWinds[0])) {
-        return this.abort('All four players discarded the same wind on their first turn.');
+        return this.abort(txt('rounds.abort.fourWinds'));
       }
-      if (H.kans === 4 && new Set(H.kanSeats).size > 1 && !res.call) return this.abort('Four kans were declared by more than one player.');
+      if (H.kans === 4 && new Set(H.kanSeats).size > 1 && !res.call) return this.abort(txt('rounds.abort.fourKans'));
 
       if (res.call) {
         seat = res.call.seat;
@@ -351,7 +352,7 @@ export class Game extends RoundGame {
     await this.emit('kan', { seat, kind, meld });
     const res = await this.reactions(seat, robTile, kind === 'ankan' ? { ankan: true } : { chankan: true });
     if (res.rons.length) {
-      if (res.rons.length === 3) return this.abort('Three players called ron on the same tile.');
+      if (res.rons.length === 3) return this.abort(txt('rounds.abort.tripleRon'));
       return this.settleWins(res.rons);
     }
     if (kind === 'ankan') await this.revealDora(1);

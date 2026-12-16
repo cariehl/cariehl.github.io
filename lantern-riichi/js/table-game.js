@@ -18,7 +18,8 @@
 //   finalPoints(seat, place, start)         the points a seat takes from the game
 //   resultNotes()                           extra fields on the game's result
 
-import { typeOf } from './tiles.js';
+import { WIND_NAMES, typeOf } from './tiles.js';
+import { txt } from './text.js';
 
 export function mulberry32(seed) {
   let a = seed >>> 0;
@@ -41,8 +42,7 @@ export function rankSeats(scores, firstDealer) {
 }
 
 export function roundName(round) {
-  const wind = ['East', 'South', 'West', 'North'][Math.floor(round / 4) % 4];
-  return `${wind} ${(round % 4) + 1}`;
+  return txt('rounds.round', { wind: WIND_NAMES[Math.floor(round / 4) % 4], n: (round % 4) + 1 });
 }
 
 export const meldRecord = (m) => ({ kind: m.kind, tiles: m.tiles.slice(), called: m.called, added: m.added, rel: m.rel });

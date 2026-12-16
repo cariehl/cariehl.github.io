@@ -4,6 +4,7 @@
 import { backupFileName, deleteEverything, isPersisted, loadMeta, makeBackup, readBackup, requestPersist, restoreBackup, saveMeta, summarize } from '../backup.js';
 import { btn, coins, el, esc } from './dom.js';
 import { ask } from './sheets.js';
+import { txt } from '../text.js';
 
 // Whether the browser has promised to keep this site's data (navigator.storage.persisted).
 let dataKept = false;
@@ -14,7 +15,7 @@ export function keepData() {
 }
 
 const fmtDate = (iso) => new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-const summaryText = (s) => `${s.games} game${s.games === 1 ? '' : 's'}${s.coins === null ? '' : `, ${coins(s.coins)}`}${s.cards ? `, ${s.cards} card${s.cards === 1 ? '' : 's'} you typed in` : ''}${s.inProgress ? ', a game in progress' : ''}`;
+const summaryText = (s) => [txt('data.sum.games', { n: s.games }), s.coins === null ? null : coins(s.coins), s.cards ? txt('data.sum.cards', { n: s.cards }) : null, s.inProgress ? txt('data.sum.inProgress') : null].filter((x) => x !== null).join(', ');
 
 // Save a backup file: the share sheet on phones (Files, AirDrop, Drive), a download elsewhere.
 async function exportBackup() {
@@ -24,7 +25,7 @@ async function exportBackup() {
   try {
     const file = new File([blob], name, { type: 'application/json' });
     if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({ files: [file], title: 'Lantern Mahjong backup' });
+      await navigator.share({ files: [file], title: txt('data.shareTitle') });
       shared = true;
     }
   } catch (e) {
@@ -51,12 +52,12 @@ async function importBackup(file, status) {
   if (res.error) { status.innerHTML = `<b class="neg">${esc(res.error)}</b>`; return; }
   const now = summarize(makeBackup().data);
   const ok = await ask({
-    title: 'Replace your saved data?',
-    body: `The backup from ${esc(fmtDate(res.backup.exported || Date.now()))} has ${esc(summaryText(res.summary))}. It replaces everything saved in this browser now (${esc(summaryText(now))}).`,
-    ok: 'Replace', danger: true,
+    title: txt('data.import.title'),
+    body: txt('data.import.body', { date: esc(fmtDate(res.backup.exported || Date.now())), has: esc(summaryText(res.summary)), now: esc(summaryText(now)) }),
+    ok: txt('data.import.ok'), danger: true,
   });
   if (!ok) return;
-  if (!restoreBackup(res.backup)) { status.innerHTML = '<b class="neg">This browser wouldn’t store the backup (it may be out of space). Nothing was changed.</b>'; return; }
+  if (!restoreBackup(res.backup)) { status.innerHTML = `<b class="neg">${txt('data.import.failed')}</b>`; return; }
   location.reload();
 }
 
@@ -64,27 +65,27 @@ async function importBackup(file, status) {
 function lossText() {
   const s = summarize(makeBackup().data);
   const parts = [];
-  if (s.coins !== null) parts.push(`your ${coins(s.coins)} coins`);
-  if (s.games) parts.push(`the history of your ${s.games} game${s.games === 1 ? '' : 's'}`);
-  if (s.cards) parts.push(`the ${s.cards} card${s.cards === 1 ? '' : 's'} you typed in`);
-  if (s.inProgress) parts.push('the game you are in the middle of');
-  const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
-  return list ? `You will lose ${esc(list)} for good.` : 'You will lose your coins and game history for good.';
+  if (s.coins !== null) parts.push(txt('data.lose.coins', { coins: coins(s.coins) }));
+  if (s.games) parts.push(txt('data.lose.games', { n: s.games }));
+  if (s.cards) parts.push(txt('data.lose.cards', { n: s.cards }));
+  if (s.inProgress) parts.push(txt('data.lose.inProgress'));
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} ${txt('common.and')} ${parts[parts.length - 1]}` : parts[0];
+  return list ? txt('data.lose', { list: esc(list) }) : txt('data.lose.default');
 }
 
 // Delete everything the game keeps in this browser after two confirmations, then reload so
 // the game starts as if for the first time.
 async function deleteData() {
   const first = await ask({
-    title: 'Delete all your data?',
-    body: 'This deletes everything Lantern Mahjong has saved in this browser, including your settings, your name and look, your coins and anything you bought, your game history, any cards you typed in and any game in progress. The welcome tour will start again as if you were new here. If you might want any of it back, export a backup first.',
-    ok: 'Continue', danger: true,
+    title: txt('data.delete.title'),
+    body: txt('data.delete.body'),
+    ok: txt('data.delete.ok'), danger: true,
   });
   if (!first) return;
   const second = await ask({
-    title: 'Are you sure?',
-    body: `${lossText()} This can’t be undone unless you have a backup. The page will reload once everything is deleted.`,
-    ok: 'Delete everything', cancel: 'Keep my data', danger: true,
+    title: txt('data.delete.sureTitle'),
+    body: txt('data.delete.sureBody', { loss: lossText() }),
+    ok: txt('data.delete.sureOk'), cancel: txt('data.delete.keep'), danger: true,
   });
   if (!second) return;
   await deleteEverything();
@@ -94,14 +95,14 @@ async function deleteData() {
 // The Your data section: whether the browser keeps your saves, the last backup, Export,
 // Import and Delete my data.
 export function dataControls(card) {
-  const h = el('h3', 'set-head', 'Your data');
-  h.appendChild(el('small', '', 'Back up your games, coins, cards and settings.'));
+  const h = el('h3', 'set-head', txt('data.head'));
+  h.appendChild(el('small', '', txt('data.headNote')));
   card.appendChild(h);
   const meta = loadMeta();
   card.appendChild(el('p', 'sub data-note', dataKept
-    ? 'Your browser has agreed to keep everything saved here. A backup still lets you move to another device.'
-    : 'Everything is saved only in this browser, and browsers can clear it. Safari does this after 7 days without a visit. Export a backup to keep your data safe or to move it to another device. On iPhone and iPad, the Home Screen app keeps its own data, so export a backup here and import it there.'));
-  const last = el('p', 'sub data-last', meta.lastExport ? `Last backup: ${esc(fmtDate(meta.lastExport))}` : 'You haven’t made a backup yet.');
+    ? txt('data.kept')
+    : txt('data.notKept')));
+  const last = el('p', 'sub data-last', meta.lastExport ? txt('data.last', { date: esc(fmtDate(meta.lastExport)) }) : txt('data.never'));
   card.appendChild(last);
   const status = el('div', 'data-status');
   const file = el('input');
@@ -110,11 +111,11 @@ export function dataControls(card) {
   file.hidden = true;
   file.onchange = () => { const f = file.files[0]; file.value = ''; if (f) importBackup(f, status); };
   const btns = el('div', 'sheet-btns data-btns');
-  btns.appendChild(btn('Import backup', 'ghost', () => { status.innerHTML = ''; file.click(); }));
-  btns.appendChild(btn('Export backup', '', async () => {
+  btns.appendChild(btn(txt('data.import'), 'ghost', () => { status.innerHTML = ''; file.click(); }));
+  btns.appendChild(btn(txt('data.export'), '', async () => {
     status.innerHTML = '';
     if (await exportBackup()) {
-      last.textContent = `Last backup: ${fmtDate(new Date().toISOString())}`;
+      last.textContent = txt('data.last', { date: fmtDate(new Date().toISOString()) });
     }
   }));
   card.appendChild(file);
@@ -122,6 +123,6 @@ export function dataControls(card) {
   card.appendChild(status);
   // on its own row under the backups, so it is not pressed by mistake for one of them
   const del = el('div', 'sheet-btns data-del-row');
-  del.appendChild(btn('Delete my data', 'danger data-delete', () => { status.innerHTML = ''; deleteData(); }));
+  del.appendChild(btn(txt('data.deleteBtn'), 'danger data-delete', () => { status.innerHTML = ''; deleteData(); }));
   card.appendChild(del);
 }

@@ -14,71 +14,71 @@
 <div id="menu" class="screen intro">
   <div class="menu-card">
     <div class="lanterns" data-g="1" aria-hidden="true"><span><i>🏮</i></span><span><i>🏮</i></span><span><i>🏮</i></span></div>
-    <h1 data-g="1">Lantern Mahjong</h1>
+    <h1 data-g="1" data-t="page.name">Lantern Mahjong</h1>
 
     <div class="wallet" data-g="2">
-      <button class="av av-btn" id="walletAv" aria-label="Edit your name and icon">🙂</button>
-      <span class="wallet-txt"><button class="pname" id="playerName" aria-label="Edit your name and icon">Player</button><b id="walletCoins">🪙 10,000</b><small id="walletDebt">No debt</small></span>
-      <button class="btn ghost small" id="bankBtn">Bank</button>
-      <button class="btn ghost small" id="shopBtn">Customize</button>
+      <button class="av av-btn" id="walletAv" data-t-aria="menu.editProfile" aria-label="Edit your name and icon">🙂</button>
+      <span class="wallet-txt"><button class="pname" id="playerName" data-t-aria="menu.editProfile" aria-label="Edit your name and icon"></button><b id="walletCoins"></b><small id="walletDebt"></small></span>
+      <button class="btn ghost small" id="bankBtn" data-t="menu.bank">Bank</button>
+      <button class="btn ghost small" id="shopBtn" data-t="menu.customize">Customize</button>
     </div>
 
-    <h2 class="h-info" data-g="3">Game Type<button class="info-btn" id="rulesBtn" aria-label="Game rules and info">i</button></h2>
+    <h2 class="h-info" data-g="3" data-t="menu.gameType">Game Type<button class="info-btn" id="rulesBtn" data-t-aria="menu.rulesInfo" aria-label="Game rules and info">i</button></h2>
     <div class="seg" id="modeSeg" data-g="3">
-      <button data-v="riichi"><svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="6" fill="#bc002d"/></svg>Riichi</button>
-      <button data-v="american"><svg class="flag" viewBox="0 0 38 20" aria-hidden="true"><rect width="38" height="20" fill="#b22234"/><path d="M0 2.3h38M0 5.4h38M0 8.5h38M0 11.5h38M0 14.6h38M0 17.7h38" stroke="#fff" stroke-width="1.54"/><rect width="15.2" height="10.8" fill="#3c3b6e"/><g fill="#fff"><circle cx="2.5" cy="2" r=".6"/><circle cx="5.5" cy="2" r=".6"/><circle cx="8.5" cy="2" r=".6"/><circle cx="11.5" cy="2" r=".6"/><circle cx="4" cy="4.3" r=".6"/><circle cx="7" cy="4.3" r=".6"/><circle cx="10" cy="4.3" r=".6"/><circle cx="13" cy="4.3" r=".6"/><circle cx="2.5" cy="6.6" r=".6"/><circle cx="5.5" cy="6.6" r=".6"/><circle cx="8.5" cy="6.6" r=".6"/><circle cx="11.5" cy="6.6" r=".6"/><circle cx="4" cy="8.9" r=".6"/><circle cx="7" cy="8.9" r=".6"/><circle cx="10" cy="8.9" r=".6"/><circle cx="13" cy="8.9" r=".6"/></g></svg>American</button>
-      <button data-v="chinese"><svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#de2910"/><g transform="translate(15 10)"><g transform="rotate(0)"><path d="M0 0C-1.2-1.6-3.6-3.4-3.3-6.2C-3-8.4-.4-9.2 1.3-8.4C.2-7.4-.3-5.8.6-4.3C1.3-3.1.9-1.2 0 0Z" fill="#fff"/><path d="M-.2-1.5C-1.4-3-1.9-4.8-1.4-6.6" stroke="#de2910" stroke-width=".35" fill="none"/><circle cx="-1" cy="-5.6" r=".55" fill="#de2910"/></g><g transform="rotate(72)"><path d="M0 0C-1.2-1.6-3.6-3.4-3.3-6.2C-3-8.4-.4-9.2 1.3-8.4C.2-7.4-.3-5.8.6-4.3C1.3-3.1.9-1.2 0 0Z" fill="#fff"/><path d="M-.2-1.5C-1.4-3-1.9-4.8-1.4-6.6" stroke="#de2910" stroke-width=".35" fill="none"/><circle cx="-1" cy="-5.6" r=".55" fill="#de2910"/></g><g transform="rotate(144)"><path d="M0 0C-1.2-1.6-3.6-3.4-3.3-6.2C-3-8.4-.4-9.2 1.3-8.4C.2-7.4-.3-5.8.6-4.3C1.3-3.1.9-1.2 0 0Z" fill="#fff"/><path d="M-.2-1.5C-1.4-3-1.9-4.8-1.4-6.6" stroke="#de2910" stroke-width=".35" fill="none"/><circle cx="-1" cy="-5.6" r=".55" fill="#de2910"/></g><g transform="rotate(216)"><path d="M0 0C-1.2-1.6-3.6-3.4-3.3-6.2C-3-8.4-.4-9.2 1.3-8.4C.2-7.4-.3-5.8.6-4.3C1.3-3.1.9-1.2 0 0Z" fill="#fff"/><path d="M-.2-1.5C-1.4-3-1.9-4.8-1.4-6.6" stroke="#de2910" stroke-width=".35" fill="none"/><circle cx="-1" cy="-5.6" r=".55" fill="#de2910"/></g><g transform="rotate(288)"><path d="M0 0C-1.2-1.6-3.6-3.4-3.3-6.2C-3-8.4-.4-9.2 1.3-8.4C.2-7.4-.3-5.8.6-4.3C1.3-3.1.9-1.2 0 0Z" fill="#fff"/><path d="M-.2-1.5C-1.4-3-1.9-4.8-1.4-6.6" stroke="#de2910" stroke-width=".35" fill="none"/><circle cx="-1" cy="-5.6" r=".55" fill="#de2910"/></g></g></svg>Hong Kong</button>
+      <button data-v="riichi" data-t="common.riichi"><svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="6" fill="#bc002d"/></svg>Riichi</button>
+      <button data-v="american" data-t="common.american"><svg class="flag" viewBox="0 0 38 20" aria-hidden="true"><rect width="38" height="20" fill="#b22234"/><path d="M0 2.3h38M0 5.4h38M0 8.5h38M0 11.5h38M0 14.6h38M0 17.7h38" stroke="#fff" stroke-width="1.54"/><rect width="15.2" height="10.8" fill="#3c3b6e"/><g fill="#fff"><circle cx="2.5" cy="2" r=".6"/><circle cx="5.5" cy="2" r=".6"/><circle cx="8.5" cy="2" r=".6"/><circle cx="11.5" cy="2" r=".6"/><circle cx="4" cy="4.3" r=".6"/><circle cx="7" cy="4.3" r=".6"/><circle cx="10" cy="4.3" r=".6"/><circle cx="13" cy="4.3" r=".6"/><circle cx="2.5" cy="6.6" r=".6"/><circle cx="5.5" cy="6.6" r=".6"/><circle cx="8.5" cy="6.6" r=".6"/><circle cx="11.5" cy="6.6" r=".6"/><circle cx="4" cy="8.9" r=".6"/><circle cx="7" cy="8.9" r=".6"/><circle cx="10" cy="8.9" r=".6"/><circle cx="13" cy="8.9" r=".6"/></g></svg>American</button>
+      <button data-v="chinese" data-t="common.chinese"><svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#de2910"/><g transform="translate(15 10)"><g transform="rotate(0)"><path d="M0 0C-1.2-1.6-3.6-3.4-3.3-6.2C-3-8.4-.4-9.2 1.3-8.4C.2-7.4-.3-5.8.6-4.3C1.3-3.1.9-1.2 0 0Z" fill="#fff"/><path d="M-.2-1.5C-1.4-3-1.9-4.8-1.4-6.6" stroke="#de2910" stroke-width=".35" fill="none"/><circle cx="-1" cy="-5.6" r=".55" fill="#de2910"/></g><g transform="rotate(72)"><path d="M0 0C-1.2-1.6-3.6-3.4-3.3-6.2C-3-8.4-.4-9.2 1.3-8.4C.2-7.4-.3-5.8.6-4.3C1.3-3.1.9-1.2 0 0Z" fill="#fff"/><path d="M-.2-1.5C-1.4-3-1.9-4.8-1.4-6.6" stroke="#de2910" stroke-width=".35" fill="none"/><circle cx="-1" cy="-5.6" r=".55" fill="#de2910"/></g><g transform="rotate(144)"><path d="M0 0C-1.2-1.6-3.6-3.4-3.3-6.2C-3-8.4-.4-9.2 1.3-8.4C.2-7.4-.3-5.8.6-4.3C1.3-3.1.9-1.2 0 0Z" fill="#fff"/><path d="M-.2-1.5C-1.4-3-1.9-4.8-1.4-6.6" stroke="#de2910" stroke-width=".35" fill="none"/><circle cx="-1" cy="-5.6" r=".55" fill="#de2910"/></g><g transform="rotate(216)"><path d="M0 0C-1.2-1.6-3.6-3.4-3.3-6.2C-3-8.4-.4-9.2 1.3-8.4C.2-7.4-.3-5.8.6-4.3C1.3-3.1.9-1.2 0 0Z" fill="#fff"/><path d="M-.2-1.5C-1.4-3-1.9-4.8-1.4-6.6" stroke="#de2910" stroke-width=".35" fill="none"/><circle cx="-1" cy="-5.6" r=".55" fill="#de2910"/></g><g transform="rotate(288)"><path d="M0 0C-1.2-1.6-3.6-3.4-3.3-6.2C-3-8.4-.4-9.2 1.3-8.4C.2-7.4-.3-5.8.6-4.3C1.3-3.1.9-1.2 0 0Z" fill="#fff"/><path d="M-.2-1.5C-1.4-3-1.9-4.8-1.4-6.6" stroke="#de2910" stroke-width=".35" fill="none"/><circle cx="-1" cy="-5.6" r=".55" fill="#de2910"/></g></g></svg>Hong Kong</button>
     </div>
-    <h2 id="cardHead" data-g="3" hidden>Selected Card</h2>
+    <h2 id="cardHead" data-g="3" data-t="menu.selectedCard" hidden>Selected Card</h2>
     <div class="card-cur" id="cardCur" data-g="3" hidden>
-      <b class="cc-name" id="cardName">Lantern 2026</b>
-      <button class="btn ghost small" id="cardBtn">Change</button>
+      <b class="cc-name" id="cardName"></b>
+      <button class="btn ghost small" id="cardBtn" data-t="menu.changeCard">Change</button>
     </div>
 
 
-    <h2 class="h-act" data-g="4"><span></span>Opponents<button class="link-btn" id="oppRandom" aria-label="Pick three random opponents">🎲 Random</button></h2>
+    <h2 class="h-act" data-g="4" data-t="menu.opponents"><span></span>Opponents<button class="link-btn" id="oppRandom" data-t="menu.random" data-t-aria="menu.randomAria" aria-label="Pick three random opponents">🎲 Random</button></h2>
     <div id="oppRow" class="opp-row" data-g="4"></div>
 
-    <h2 data-g="5">Game Length</h2>
+    <h2 data-g="5" data-t="menu.gameLength">Game Length</h2>
     <div class="seg" id="lengthSeg" data-g="5">
-      <button data-v="east"><span class="len-name">East round</span> <small class="len-sub">4+ hands</small></button>
-      <button data-v="south"><span class="len-name">Half game</span> <small class="len-sub">East + South</small></button>
-      <button data-v="endless"><span class="len-name">Endless</span> <small class="len-sub">No hand limit</small></button>
+      <button data-v="east"><span class="len-name"></span> <small class="len-sub"></small></button>
+      <button data-v="south"><span class="len-name"></span> <small class="len-sub"></small></button>
+      <button data-v="endless"><span class="len-name"></span> <small class="len-sub"></small></button>
     </div>
 
-    <h2 class="h-info" data-g="6">Table Stakes<button class="info-btn" id="stakeInfoBtn" aria-label="How table stakes work">i</button></h2>
+    <h2 class="h-info" data-g="6" data-t="menu.tableStakes">Table Stakes<button class="info-btn" id="stakeInfoBtn" data-t-aria="menu.stakesInfo" aria-label="How table stakes work">i</button></h2>
     <div class="seg stakes" id="stakeSeg" data-g="6"></div>
     <div class="bring" id="bringRow" data-g="6" hidden>
-      <div class="bring-top"><label class="bring-amt">Bring 🪙 <input type="number" id="bringInput" inputmode="numeric" aria-label="Coins to bring (type an amount)"></label><small id="bringPts"></small></div>
-      <input type="range" id="bringRange" aria-label="Coins to bring to the table">
+      <div class="bring-top"><label class="bring-amt" data-t="menu.bringLabel">Bring 🪙 <input type="number" id="bringInput" inputmode="numeric" data-t-aria="menu.bringTyped" aria-label="Coins to bring (type an amount)"></label><small id="bringPts"></small></div>
+      <input type="range" id="bringRange" data-t-aria="menu.bringSlider" aria-label="Coins to bring to the table">
     </div>
     <p class="short-note" id="shortNote" data-g="6" hidden></p>
 
     <div class="menu-btns" data-g="7">
-      <button class="btn big" id="startBtn">Sit down</button>
-      <button class="btn big ghost" id="continueBtn" hidden>Continue<small>Your saved game</small></button>
+      <button class="btn big" id="startBtn"></button>
+      <button class="btn big ghost" id="continueBtn" data-t-html="menu.continue" hidden>Continue<small>Your saved game</small></button>
     </div>
     <div class="menu-links" data-g="7">
-      <button class="btn ghost" id="historyBtn">Game History</button>
-      <button class="btn ghost gear tour-btn" id="tourBtn" aria-label="Take a guided tour">?</button>
-      <button class="btn ghost gear" id="settingsBtn" aria-label="Settings" title="Settings">⚙</button>
+      <button class="btn ghost" id="historyBtn" data-t="menu.history">Game History</button>
+      <button class="btn ghost gear tour-btn" id="tourBtn" data-t-aria="menu.tourAria" aria-label="Take a guided tour">?</button>
+      <button class="btn ghost gear" id="settingsBtn" data-t-aria="menu.settings" data-t-title="menu.settings" aria-label="Settings" title="Settings">⚙</button>
     </div>
   </div>
 </div>
 
 <div id="game" class="screen" hidden>
   <header id="bar">
-    <div class="bar-round"><b id="roundName">East 1</b><small id="roundSub">0 honba</small></div>
-    <div class="bar-dora"><small>Dora</small><div id="doraRow" class="tiles"></div></div>
-    <div class="bar-wall"><b id="wallLeft">70</b><small>left</small></div>
+    <div class="bar-round"><b id="roundName"></b><small id="roundSub"></small></div>
+    <div class="bar-dora"><small data-t="table.dora">Dora</small><div id="doraRow" class="tiles"></div></div>
+    <div class="bar-wall"><b id="wallLeft"></b><small data-t="table.wallLeft">left</small></div>
     <div class="bar-btns">
-      <button class="icon-btn" id="helpBtn" aria-label="Help" title="Rules, yaku and how to read the screen">?</button>
-      <button class="icon-btn" id="pauseBtn" aria-label="Settings and menu" title="Settings and menu">⚙</button>
-      <button class="icon-btn" id="exitBtn" aria-label="Leave table" title="Leave the table. Your game is saved."><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h5v16h-5"/><path d="M15 12H4"/><path d="M8 8l-4 4 4 4"/></svg></button>
+      <button class="icon-btn" id="helpBtn" data-t-aria="table.helpAria" data-t-title="table.helpTitle" aria-label="Help" title="Rules, yaku and how to read the screen">?</button>
+      <button class="icon-btn" id="pauseBtn" data-t-aria="table.pause" data-t-title="table.pause" aria-label="Settings and menu" title="Settings and menu">⚙</button>
+      <button class="icon-btn" id="exitBtn" data-t-aria="table.exitAria" data-t-title="table.exitTitle" aria-label="Leave table" title="Leave the table. Your game is saved."><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h5v16h-5"/><path d="M15 12H4"/><path d="M8 8l-4 4 4 4"/></svg></button>
     </div>
   </header>
-  <div id="tableBtns"><button class="icon-btn" id="hintBtn" aria-label="Discard hints" aria-pressed="false" title="Discard hints"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button><button class="icon-btn" id="focusBtn" aria-label="Focus mode" aria-pressed="false" title="Focus mode">◎</button></div>
-  <button class="icon-btn" id="cardFab" aria-label="Your card" title="Your card">Card</button>
+  <div id="tableBtns"><button class="icon-btn" id="hintBtn" data-t-aria="table.hints" aria-pressed="false" data-t-title="table.hints" aria-label="Discard hints" title="Discard hints"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button><button class="icon-btn" id="focusBtn" data-t-aria="table.focus" aria-pressed="false" data-t-title="table.focus" aria-label="Focus mode" title="Focus mode">◎</button></div>
+  <button class="icon-btn" id="cardFab" data-t="table.card" data-t-aria="table.cardAria" data-t-title="table.cardAria" aria-label="Your card" title="Your card">Card</button>
   <div id="opps">
     <div class="plate me" data-rel="0"></div>
     <div class="plate" data-rel="3"></div>
@@ -86,13 +86,13 @@
     <div class="plate" data-rel="1"></div>
   </div>
   <div id="tableWrap">
-    <div id="tableDora"><small>Dora</small><div class="tiles" id="tableDoraRow"></div></div>
+    <div id="tableDora"><small data-t="table.dora">Dora</small><div class="tiles" id="tableDoraRow"></div></div>
     <div id="table">
       <div class="layer" data-rel="0"><div class="river"></div><div class="melds"></div><div class="seatinfo"></div><div class="stick"></div></div>
       <div class="layer" data-rel="1"><div class="river"></div><div class="melds"></div><div class="seatinfo"></div><div class="stick"></div></div>
       <div class="layer" data-rel="2"><div class="river"></div><div class="melds"></div><div class="seatinfo"></div><div class="stick"></div></div>
       <div class="layer" data-rel="3"><div class="river"></div><div class="melds"></div><div class="seatinfo"></div><div class="stick"></div></div>
-      <div id="center" role="button" tabindex="0" aria-label="Show opponents"><b id="centerRound">East 1</b><small id="centerWall">70 left</small><small id="centerCount"></small></div>
+      <div id="center" role="button" tabindex="0" data-t-aria="table.centerAria" aria-label="Show opponents"><b id="centerRound"></b><small id="centerWall"></small><small id="centerCount"></small></div>
       <div id="callout" hidden></div>
     </div>
   </div>
@@ -110,12 +110,12 @@
 </div>
 
 <div id="history" class="screen" hidden>
-  <header class="page-bar"><button class="icon-btn" id="historyBack" aria-label="Back">←</button><h1>Game History</h1><span></span></header>
+  <header class="page-bar"><button class="icon-btn" id="historyBack" data-t-aria="history.back" aria-label="Back">←</button><h1 data-t="menu.history">Game History</h1><span></span></header>
   <div id="historyBody" class="page-body"></div>
 </div>
 
 <div id="replay" class="screen" hidden>
-  <header class="page-bar"><button class="icon-btn" id="replayBack" aria-label="Back">←</button><h1 id="replayTitle">Replay</h1><span></span></header>
+  <header class="page-bar"><button class="icon-btn" id="replayBack" data-t-aria="history.back" aria-label="Back">←</button><h1 id="replayTitle"></h1><span></span></header>
   <div id="replayBody" class="replay-body"></div>
 </div>
 

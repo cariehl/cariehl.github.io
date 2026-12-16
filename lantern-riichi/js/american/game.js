@@ -17,6 +17,7 @@ import { amType, amCounts, isJoker, JOKER, TILE_COUNT } from './tiles.js';
 import { compileCard, bestWin, exposuresFit } from './hands.js';
 import { cardById } from './card.js';
 import { TableGame } from '../table-game.js';
+import { txt } from '../text.js';
 
 export const AM_RULES = {
   hands: { east: 4, south: 8 }, // short game: everyone deals once; long game: twice
@@ -45,7 +46,7 @@ export class AmericanGame extends TableGame {
 
   get dealer() { return (this.firstDealer + this.handNo) % 4; }
   seatWind(seat) { return (seat - this.dealer + 4) % 4; }
-  handName() { return this.endless ? `Hand ${this.handNo + 1}` : `Hand ${this.handNo + 1} of ${this.totalHands}`; }
+  handName() { return this.endless ? txt('rounds.amHand', { n: this.handNo + 1 }) : txt('rounds.amHandOf', { n: this.handNo + 1, total: this.totalHands }); }
 
   // ---------------------------------------------------------------- one hand
 

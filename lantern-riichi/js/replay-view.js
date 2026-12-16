@@ -3,11 +3,12 @@
 
 import { replayStates } from './replay.js';
 import { scoreBadge } from './score-badge.js';
+import { txt } from './text.js';
 
-const WIND = ['E', 'S', 'W', 'N'];
-const DIR = ['', 'right', 'across', 'left'];
+const WIND = ['east', 'south', 'west', 'north'].map((k) => txt(`tiles.short.${k}`));
+const DIR = ['', txt('table.dir.right'), txt('table.dir.across'), txt('table.dir.left')];
 const SPEEDS = [[1, 900], [2, 450], [4, 200]];
-const PASS_NAME = { 1: 'right', 2: 'across', 3: 'left' };
+const PASS_NAME = { 1: txt('replay.pass.right'), 2: txt('replay.pass.across'), 3: txt('replay.pass.left') };
 
 export function createReplayView(d) {
   const { $, el, tileEl, meldEl, exposureEl, show, roundName, tileName, signed, fmt, onBack } = d;
@@ -32,17 +33,17 @@ export function createReplayView(d) {
 
   const am = () => game.mode === 'american';
   const cn = () => game.mode === 'chinese';
-  const CN_CALL = { pon: 'pung', chi: 'chow', minkan: 'kong' };
+  const CN_CALL = { pon: 'log.call.pung', chi: 'log.call.chow', minkan: 'log.call.kong' };
   const names = () => game.seats.map((s) => s.name);
   const handTitle = () => {
     const rep = game.replays[handIdx];
-    if (am()) return `Hand ${rep.start.handNo + 1}`;
-    return `${roundName(rep.start.round)}${rep.start.honba ? `-${rep.start.honba}` : ''}`;
+    if (am()) return txt('rounds.amHand', { n: rep.start.handNo + 1 });
+    return rep.start.honba ? txt('replay.roundHonba', { round: roundName(rep.start.round), honba: rep.start.honba }) : roundName(rep.start.round);
   };
   const tn = (id) => tileName(id, am());
   const deals = (st) => {
     const n = names();
-    return `${n[st.turn]} deals. Everyone has 13 tiles, and ${n[st.turn]} ${n[st.turn] === 'You' ? 'have' : 'has'} 14.`;
+    return txt(n[st.turn] === txt('common.you') ? 'replay.deals.you' : 'replay.deals', { who: n[st.turn] });
   };
 
   // The page is built once per hand; draw() fills it for the current step.
@@ -50,13 +51,13 @@ export function createReplayView(d) {
   function build() {
     const b = body();
     b.innerHTML = '';
-    $('#replayTitle').textContent = `Replay · ${handTitle()}`;
+    $('#replayTitle').textContent = txt('replay.title', { hand: handTitle() });
     // hand picker: the other recorded hands of this game
     const top = el('div', 'rp-top');
     const prev = el('button', 'icon-btn', '‹');
-    prev.setAttribute('aria-label', 'Previous hand');
+    prev.setAttribute('aria-label', txt('replay.prevHand'));
     const next = el('button', 'icon-btn', '›');
-    next.setAttribute('aria-label', 'Next hand');
+    next.setAttribute('aria-label', txt('replay.nextHand'));
     const has = (i) => i >= 0 && i < game.replays.length && game.replays[i];
     const find = (dir) => { for (let i = handIdx + dir; i >= 0 && i < game.replays.length; i += dir) if (has(i)) return i; return -1; };
     prev.disabled = find(-1) < 0;
@@ -73,7 +74,7 @@ export function createReplayView(d) {
     const panels = [0, 1, 2, 3].map((s) => {
       const st = game.seats[s];
       const p = el('section', 'rp-seat');
-      p.innerHTML = `<div class="rp-who"><span class="av" style="--c:${st.color}">${st.emoji}</span><b>${st.name}</b><span class="rp-wind"></span>${s ? `<small>${DIR[s]}</small>` : ''}<span class="rp-score"></span></div><div class="rp-tiles"><div class="rp-handrow"></div><div class="rp-melds"></div></div><div class="rp-river"></div>`;
+      p.innerHTML = `<div class="rp-who"><span class="av" style="--c:${st.color}">${st.emoji}</span><b>${st.name}</b><span class="rp-wind"></span>${s ? `<small>${DIR[s]}</small>` : ''}<span class="rp-score" data-riichi="${txt('replay.riichiTag')}"></span></div><div class="rp-tiles"><div class="rp-handrow"></div><div class="rp-melds"></div></div><div class="rp-river"></div>`;
       seats.appendChild(p);
       return p;
     });
@@ -90,21 +91,21 @@ export function createReplayView(d) {
     bar.min = 0;
     bar.max = states.length - 1;
     bar.value = 0;
-    bar.setAttribute('aria-label', 'Move');
+    bar.setAttribute('aria-label', txt('replay.move'));
     bar.oninput = () => { stop(); step = +bar.value; draw(); };
     const row = el('div', 'rp-btns');
     const mk = (label, aria, fn, cls = '') => { const x = el('button', 'rp-b ' + cls, label); x.setAttribute('aria-label', aria); x.onclick = fn; row.appendChild(x); return x; };
-    mk('⏮', 'Start of the hand', () => go(0));
-    mk('‹', 'Back one move', () => go(step - 1), 'big');
-    const play = mk('▶', 'Play', () => (timer ? stop() : start()), 'play');
-    mk('›', 'Forward one move', () => go(step + 1), 'big');
-    mk('⏭', 'End of the hand', () => go(states.length - 1));
-    const sp = mk('1×', 'Speed', () => { speed = (speed + 1) % SPEEDS.length; sp.textContent = `${SPEEDS[speed][0]}×`; if (timer) { stop(); start(); } }, 'speed');
+    mk('⏮', txt('replay.start'), () => go(0));
+    mk('‹', txt('replay.back'), () => go(step - 1), 'big');
+    const play = mk('▶', txt('replay.play'), () => (timer ? stop() : start()), 'play');
+    mk('›', txt('replay.forward'), () => go(step + 1), 'big');
+    mk('⏭', txt('replay.end'), () => go(states.length - 1));
+    const sp = mk('1×', txt('replay.speed'), () => { speed = (speed + 1) % SPEEDS.length; sp.textContent = `${SPEEDS[speed][0]}×`; if (timer) { stop(); start(); } }, 'speed');
     sp.textContent = `${SPEEDS[speed][0]}×`;
     const mine = el('div', 'rp-mine');
     const mineBtn = (label, dir) => { const x = el('button', 'btn ghost small', label); x.onclick = () => jumpMine(dir); mine.appendChild(x); };
-    mineBtn('‹ Your last move', -1);
-    mineBtn('Your next move ›', 1);
+    mineBtn(txt('replay.lastMine'), -1);
+    mineBtn(txt('replay.nextMine'), 1);
     ctrl.appendChild(bar);
     ctrl.appendChild(row);
     ctrl.appendChild(mine);
@@ -130,7 +131,7 @@ export function createReplayView(d) {
   function start() {
     if (step >= states.length - 1) step = 0;
     refs.play.textContent = '❚❚';
-    refs.play.setAttribute('aria-label', 'Pause');
+    refs.play.setAttribute('aria-label', txt('replay.pause'));
     const tick = () => {
       if (step >= states.length - 1) { stop(); return; }
       step++;
@@ -143,35 +144,35 @@ export function createReplayView(d) {
   function stop() {
     if (timer) clearTimeout(timer);
     timer = null;
-    if (refs) { refs.play.textContent = '▶'; refs.play.setAttribute('aria-label', 'Play'); }
+    if (refs) { refs.play.textContent = '▶'; refs.play.setAttribute('aria-label', txt('replay.play')); }
   }
 
   function caption(st) {
     const m = st.move, n = names();
-    if (!m) return am() || cn() ? deals(st) : `${n[st.turn]} deals. The dora indicator is ${tn(st.dora[0])}.`;
+    if (!m) return am() || cn() ? deals(st) : txt('replay.dealsDora', { who: n[st.turn], tile: tn(st.dora[0]) });
     switch (m.type) {
-      case 'draw': return `${n[m.seat]} drew ${tn(m.tile)}${m.rinshan ? (cn() ? ' from the back of the wall' : ' from the dead wall') : ''}`;
+      case 'draw': return txt(m.rinshan ? (cn() ? 'replay.drewBack' : 'replay.drewDead') : 'replay.drew', { who: n[m.seat], tile: tn(m.tile) });
       case 'flower': {
         const what = m.flowers.map(tn).join(', ');
-        return `${n[m.seat]} set aside ${what} and drew ${m.replaced.length === 1 ? 'a replacement' : `${m.replaced.length} replacements`}`;
+        return txt('replay.flower', { who: n[m.seat], tiles: what, n: m.replaced.length });
       }
-      case 'discard': return `${n[m.seat]} discarded ${tn(m.tile)}${m.riichi ? ' and declared riichi' : ''}${st.discards[m.seat].at(-1).tsumogiri ? ' (just drawn)' : ''}`;
+      case 'discard': return txt(m.riichi ? 'log.discardRiichi' : 'log.discard', { who: n[m.seat], tile: tn(m.tile) }) + (st.discards[m.seat].at(-1).tsumogiri ? txt('replay.justDrawn') : '');
       case 'call': {
-        const what = am() ? { 3: 'pung', 4: 'kong', 5: 'quint', 6: 'sextet' }[m.rest.length + 1] : cn() ? CN_CALL[m.kind] : { pon: 'pon', chi: 'chi', minkan: 'kan' }[m.kind];
-        return `${n[m.seat]} called ${what} on ${tn(m.called)} from ${n[m.from]}`;
+        const what = txt(am() ? { 3: 'log.call.pung', 4: 'log.call.kong', 5: 'log.call.quint', 6: 'log.call.sextet' }[m.rest.length + 1] : cn() ? CN_CALL[m.kind] : { pon: 'log.call.pon', chi: 'log.call.chi', minkan: 'log.call.kan' }[m.kind]);
+        return txt('log.call', { who: n[m.seat], what, tile: tn(m.called), from: n[m.from] });
       }
-      case 'kan': return cn() ? `${n[m.seat]} declared ${m.kind === 'ankan' ? 'a concealed kong' : 'an added kong'} of ${tn(m.tiles[0])}` : `${n[m.seat]} declared ${m.kind === 'ankan' ? 'a closed kan' : 'an added kan'} of ${tn(m.tiles[0])}`;
+      case 'kan': return txt(cn() ? (m.kind === 'ankan' ? 'replay.cn.concealedKong' : 'replay.cn.addedKong') : m.kind === 'ankan' ? 'replay.closedKan' : 'replay.addedKan', { who: n[m.seat], tile: tn(m.tiles[0]) });
       case 'pass': {
         // blind passes only happen on the last pass of a Charleston, never the courtesy pass
-        const stage = st.passes <= 3 ? 'the first Charleston' : st.passes <= 6 && (m.got || m.passed.every((x) => x.length === 3)) ? 'the second Charleston' : 'the courtesy pass';
+        const stage = st.passes <= 3 ? txt('replay.stage.first') : st.passes <= 6 && (m.got || m.passed.every((x) => x.length === 3)) ? txt('replay.stage.second') : txt('replay.stage.courtesy');
         if (m.got) {
-          const blind = m.passed.map((x, s) => (x.length < 3 ? `${n[s]} ${3 - x.length} blind` : null)).filter(Boolean);
-          return `In ${stage}, everyone passed ${PASS_NAME[m.dir]} (${blind.join(', ')})`;
+          const blind = m.passed.map((x, s) => (x.length < 3 ? txt('replay.blindOne', { who: n[s], n: 3 - x.length }) : null)).filter(Boolean);
+          return txt('replay.passedBlind', { stage, dir: PASS_NAME[m.dir], blind: blind.join(', ') });
         }
         const counts = m.passed.map((x) => x.length);
-        return `In ${stage}, everyone passed ${PASS_NAME[m.dir]}${counts.some((c) => c !== 3) ? ` (${counts.join(', ')} tiles)` : ''}`;
+        return counts.some((c) => c !== 3) ? txt('replay.passedCounts', { stage, dir: PASS_NAME[m.dir], counts: counts.join(', ') }) : txt('replay.passed', { stage, dir: PASS_NAME[m.dir] });
       }
-      case 'swap': return `${n[m.seat]} swapped a tile for a joker in ${m.owner === m.seat ? 'their own' : `${n[m.owner]}’s`} exposure`;
+      case 'swap': return m.owner === m.seat ? txt('replay.swapOwn', { who: n[m.seat] }) : txt('replay.swap', { who: n[m.seat], owner: n[m.owner] });
     }
     return '';
   }
@@ -183,10 +184,10 @@ export function createReplayView(d) {
     const a = am();
     const opts = { am: a, cn: cn(), dora: false };
     refs.mid.innerHTML = '';
-    const info = el('div', 'rp-meta', `<b>${handTitle()}</b><span>${st.wall} left${st.sticks ? ` · ${st.sticks} riichi` : ''}</span>`);
+    const info = el('div', 'rp-meta', `<b>${handTitle()}</b><span>${st.sticks ? txt('replay.wallSticks', { n: st.wall, sticks: st.sticks }) : txt('table.wallCount', { n: st.wall })}</span>`);
     refs.mid.appendChild(info);
     if (!a && st.dora.length) {
-      const dr = el('div', 'rp-dora', '<small>Dora</small>');
+      const dr = el('div', 'rp-dora', `<small>${txt('table.dora')}</small>`);
       for (const id of st.dora) dr.appendChild(tileEl(id, opts));
       refs.mid.appendChild(dr);
     }
@@ -197,7 +198,7 @@ export function createReplayView(d) {
       p.classList.toggle('on', !!m && m.seat === s);
       p.classList.toggle('riichi', st.riichi[s]);
       // American has no seat winds that matter: only the dealer is marked
-      $('.rp-wind', p).textContent = a ? (w === 0 ? 'Dealer' : '') : WIND[w];
+      $('.rp-wind', p).textContent = a ? (w === 0 ? txt('replay.dealer') : '') : WIND[w];
       $('.rp-wind', p).hidden = a && w !== 0;
       $('.rp-wind', p).classList.toggle('dealer', w === 0);
       $('.rp-score', p).textContent = a ? signed(st.scores[s]) : fmt(st.scores[s]);
@@ -243,23 +244,23 @@ export function createReplayView(d) {
     const n = names();
     const box = el('div', 'rp-res');
     if (!h) return box;
-    let title = 'Draw';
+    let title = txt('replay.end.draw');
     let sub = '';
     if (h.kind === 'mahjong') {
       const w = h.wins[0];
-      title = `${n[w.seat]} made Mahjong ${w.from === null ? 'by drawing the winning tile' : `on ${n[w.from]}’s discard`}.`;
-      sub = `${w.section}: ${w.handText}${w.jokerless ? ' · jokerless' : ''}`;
+      title = w.from === null ? txt('replay.end.mahjongSelf', { who: n[w.seat] }) : txt('replay.end.mahjong', { who: n[w.seat], from: n[w.from] });
+      sub = `${w.section}: ${w.handText}${w.jokerless ? txt('history.bestJokerless') : ''}`;
     } else if ((h.kind === 'ron' || h.kind === 'tsumo') && cn()) {
       const w = h.wins[0];
-      title = `${n[w.seat]} made Mahjong ${w.from === null ? 'by drawing the winning tile' : `on ${n[w.from]}’s discard`}.`;
-      sub = `${w.limit && w.items.some((x) => x.limit) ? 'Limit hand' : `${w.faan} faan`}: ${w.items.map((y) => y.name).join(', ')}`;
+      title = w.from === null ? txt('replay.end.mahjongSelf', { who: n[w.seat] }) : txt('replay.end.mahjong', { who: n[w.seat], from: n[w.from] });
+      sub = `${w.limit && w.items.some((x) => x.limit) ? txt('results.cn.limitHand') : txt('results.cn.faan', { n: w.faan })}: ${w.items.map((y) => y.name).join(', ')}`;
     } else if (h.kind === 'ron' || h.kind === 'tsumo') {
-      title = h.wins.map((w) => (h.kind === 'tsumo' ? `${n[w.seat]} wins by tsumo` : `${n[w.seat]} wins by ron from ${n[w.from]}`)).join(' · ');
+      title = h.wins.map((w) => (h.kind === 'tsumo' ? txt('results.winTsumo', { who: n[w.seat] }) : txt('results.winRon', { who: n[w.seat], from: n[w.from] }))).join(' · ');
       sub = h.wins.map((w) => `${h.wins.length > 1 ? `${n[w.seat]} ` : ''}${scoreBadge(w)} ${w.points ? `<span class="rp-pts">${w.points.toLocaleString('en-US')}</span>` : ''}`).join(' ');
-    } else if (h.kind === 'wall') title = 'Wall game. Nobody made Mahjong.';
-    else if (h.kind === 'draw' && cn()) title = 'Wall game. Nobody made Mahjong.';
-    else if (h.kind === 'draw') title = `Exhaustive draw. ${h.tenpai.length ? `Ready: ${h.tenpai.map((s) => n[s]).join(', ')}.` : 'Nobody was ready.'}`;
-    else if (h.kind === 'abort') title = `Abortive draw. ${h.reason}`;
+    } else if (h.kind === 'wall') title = txt('replay.end.wall');
+    else if (h.kind === 'draw' && cn()) title = txt('replay.end.wall');
+    else if (h.kind === 'draw') title = h.tenpai.length ? txt('replay.end.draw.ready', { ready: h.tenpai.map((s) => n[s]).join(', ') }) : txt('replay.end.draw.none');
+    else if (h.kind === 'abort') title = txt('replay.end.abort', { reason: h.reason });
     box.appendChild(el('b', '', title));
     if (sub) box.appendChild(el('small', '', sub));
     const dl = el('div', 'rp-deltas');

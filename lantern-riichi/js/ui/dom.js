@@ -1,7 +1,7 @@
 // Small page helpers every part of the interface shares: element lookup and creation,
 // buttons, number formatting and switching screens.
 
-
+import { txt } from '../text.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const el = (tag, cls, html) => {
@@ -19,7 +19,7 @@ export const coins = (n) => `🪙 ${fmt(n)}`;
 export const esc = (t) => String(t).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
 
 // "A, B and C"
-export const andList = (xs, word = 'and') => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${word} ${xs.at(-1)}`);
+export const andList = (xs, word = txt('common.and')) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} ${word} ${xs.at(-1)}`);
 
 export function btn(label, cls, fn) {
   const b = el('button', 'btn ' + (cls || ''), label);
