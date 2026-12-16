@@ -1,11 +1,12 @@
 {
  "shell": {
-  "version": "17baf28f761b",
-  "bytes": 958899,
+  "version": "9292948abc9f",
+  "bytes": 970747,
   "files": [
    "./",
    "index.html",
    "manifest.webmanifest",
+   "move.js",
    "offline.js",
    "icons/apple-touch-icon.png",
    "icons/icon-192.png",
@@ -28,6 +29,66 @@
   ]
  },
  "games": {
+  "lantern-riichi": {
+   "version": "3fd6eaff47a7",
+   "bytes": 664239,
+   "files": [
+    "lantern-riichi/",
+    "lantern-riichi/css/style.css",
+    "lantern-riichi/index.html",
+    "lantern-riichi/js/american/bots.js",
+    "lantern-riichi/js/american/card.js",
+    "lantern-riichi/js/american/custom.js",
+    "lantern-riichi/js/american/game.js",
+    "lantern-riichi/js/american/hands.js",
+    "lantern-riichi/js/american/record.js",
+    "lantern-riichi/js/american/table.js",
+    "lantern-riichi/js/american/tiles.js",
+    "lantern-riichi/js/backup.js",
+    "lantern-riichi/js/bots.js",
+    "lantern-riichi/js/chinese/bots.js",
+    "lantern-riichi/js/chinese/faan-guide.js",
+    "lantern-riichi/js/chinese/game.js",
+    "lantern-riichi/js/chinese/score.js",
+    "lantern-riichi/js/chinese/tiles.js",
+    "lantern-riichi/js/focus-riichi.js",
+    "lantern-riichi/js/focus.js",
+    "lantern-riichi/js/game.js",
+    "lantern-riichi/js/hand-order.js",
+    "lantern-riichi/js/help.js",
+    "lantern-riichi/js/history.js",
+    "lantern-riichi/js/morph.js",
+    "lantern-riichi/js/replay-view.js",
+    "lantern-riichi/js/replay.js",
+    "lantern-riichi/js/score-badge.js",
+    "lantern-riichi/js/score.js",
+    "lantern-riichi/js/shanten.js",
+    "lantern-riichi/js/table-game.js",
+    "lantern-riichi/js/targets-worker.js",
+    "lantern-riichi/js/targets.js",
+    "lantern-riichi/js/tileart.js",
+    "lantern-riichi/js/tiles.js",
+    "lantern-riichi/js/ui/cards.js",
+    "lantern-riichi/js/ui/data.js",
+    "lantern-riichi/js/ui/dom.js",
+    "lantern-riichi/js/ui/history-page.js",
+    "lantern-riichi/js/ui/looks.js",
+    "lantern-riichi/js/ui/menu-intro.js",
+    "lantern-riichi/js/ui/menu.js",
+    "lantern-riichi/js/ui/play.js",
+    "lantern-riichi/js/ui/results.js",
+    "lantern-riichi/js/ui/settings-sheet.js",
+    "lantern-riichi/js/ui/sheets.js",
+    "lantern-riichi/js/ui/state.js",
+    "lantern-riichi/js/ui/table.js",
+    "lantern-riichi/js/ui/tile-els.js",
+    "lantern-riichi/js/ui/tour.js",
+    "lantern-riichi/js/ui/wallet-sheets.js",
+    "lantern-riichi/js/ui.js",
+    "lantern-riichi/js/wallet.js",
+    "lantern-riichi/js/yaku-guide.js"
+   ]
+  },
   "orbs": {
    "version": "bbfa7c1dfd4e",
    "bytes": 1399788,
@@ -39,15 +100,6 @@
     "commentary/orbs-1.jpg",
     "commentary/orbs-2.jpg",
     "commentary/orbs.md"
-   ]
-  },
-  "guidle": {
-   "version": "5bd4967018fa",
-   "bytes": 113534,
-   "files": [
-    "guidle/",
-    "guidle/index.html",
-    "commentary/guidle.md"
    ]
   },
   "hexbound": {
@@ -87,6 +139,15 @@
    "files": [
     "hexmancer/",
     "hexmancer/index.html"
+   ]
+  },
+  "guidle": {
+   "version": "5bd4967018fa",
+   "bytes": 113534,
+   "files": [
+    "guidle/",
+    "guidle/index.html",
+    "commentary/guidle.md"
    ]
   },
   "deep-space": {
@@ -224,66 +285,6 @@
     "whistlebrook/js/voxels.js",
     "whistlebrook/js/world.js",
     "whistlebrook/vendor/three/build/three.module.js"
-   ]
-  },
-  "lantern-riichi": {
-   "version": "3fd6eaff47a7",
-   "bytes": 664239,
-   "files": [
-    "lantern-riichi/",
-    "lantern-riichi/css/style.css",
-    "lantern-riichi/index.html",
-    "lantern-riichi/js/american/bots.js",
-    "lantern-riichi/js/american/card.js",
-    "lantern-riichi/js/american/custom.js",
-    "lantern-riichi/js/american/game.js",
-    "lantern-riichi/js/american/hands.js",
-    "lantern-riichi/js/american/record.js",
-    "lantern-riichi/js/american/table.js",
-    "lantern-riichi/js/american/tiles.js",
-    "lantern-riichi/js/backup.js",
-    "lantern-riichi/js/bots.js",
-    "lantern-riichi/js/chinese/bots.js",
-    "lantern-riichi/js/chinese/faan-guide.js",
-    "lantern-riichi/js/chinese/game.js",
-    "lantern-riichi/js/chinese/score.js",
-    "lantern-riichi/js/chinese/tiles.js",
-    "lantern-riichi/js/focus-riichi.js",
-    "lantern-riichi/js/focus.js",
-    "lantern-riichi/js/game.js",
-    "lantern-riichi/js/hand-order.js",
-    "lantern-riichi/js/help.js",
-    "lantern-riichi/js/history.js",
-    "lantern-riichi/js/morph.js",
-    "lantern-riichi/js/replay-view.js",
-    "lantern-riichi/js/replay.js",
-    "lantern-riichi/js/score-badge.js",
-    "lantern-riichi/js/score.js",
-    "lantern-riichi/js/shanten.js",
-    "lantern-riichi/js/table-game.js",
-    "lantern-riichi/js/targets-worker.js",
-    "lantern-riichi/js/targets.js",
-    "lantern-riichi/js/tileart.js",
-    "lantern-riichi/js/tiles.js",
-    "lantern-riichi/js/ui/cards.js",
-    "lantern-riichi/js/ui/data.js",
-    "lantern-riichi/js/ui/dom.js",
-    "lantern-riichi/js/ui/history-page.js",
-    "lantern-riichi/js/ui/looks.js",
-    "lantern-riichi/js/ui/menu-intro.js",
-    "lantern-riichi/js/ui/menu.js",
-    "lantern-riichi/js/ui/play.js",
-    "lantern-riichi/js/ui/results.js",
-    "lantern-riichi/js/ui/settings-sheet.js",
-    "lantern-riichi/js/ui/sheets.js",
-    "lantern-riichi/js/ui/state.js",
-    "lantern-riichi/js/ui/table.js",
-    "lantern-riichi/js/ui/tile-els.js",
-    "lantern-riichi/js/ui/tour.js",
-    "lantern-riichi/js/ui/wallet-sheets.js",
-    "lantern-riichi/js/ui.js",
-    "lantern-riichi/js/wallet.js",
-    "lantern-riichi/js/yaku-guide.js"
    ]
   },
   "faraday": {

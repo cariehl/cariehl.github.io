@@ -55,7 +55,7 @@ const slugs = [...index.matchAll(/<a class="game" href="([\w-]+)\/"/g)].map(m =>
 const optional = name => existsSync(join(site, name)) ? [join(site, name)] : [];
 const shellFiles = [
   join(site, 'index.html'),
-  ...['manifest.webmanifest', 'offline.js'].flatMap(optional),
+  ...['manifest.webmanifest', 'move.js', 'offline.js'].flatMap(optional),
   ...['icons', 'img'].flatMap(d => existsSync(join(site, d)) ? walk(join(site, d)) : []),
 ];
 const manifest = { shell: entry(shellFiles, ['./']), games: {} };
