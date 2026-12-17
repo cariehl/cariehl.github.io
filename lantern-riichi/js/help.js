@@ -164,7 +164,7 @@ export function createHelp(d) {
   // the menu), and the game-type row at the top switches between all three without changing
   // what the menu has picked. The row under it switches between that game type's sections.
   function open(tab = lastTab, start = d.mode()) {
-    let mode = TABS[start] ? start : 'riichi';
+    let mode = TABS[start] ? start : 'chinese';
     const release = d.pauseFor();
     return d.openSheet((card, done) => {
       card.classList.add('help-card');

@@ -70,15 +70,25 @@ const withHead = (s) => () => { const e = $(s); return e ? [e.previousElementSib
 const INFO = '<span class="tour-i">i</span>';
 
 // the game type picked on the menu tour's last step, for the table tour that may follow
-let tourMode = 'riichi';
+let tourMode = 'chinese';
 
 function menuSteps() {
-  const am = modeName(settings.mode) === 'american';
+  const am = () => modeName(settings.mode) === 'american';
   tourMode = modeName(settings.mode);
   return [
     {
       title: txt('tour.menu.welcome.title'),
       text: paras(txt('tour.menu.welcome')),
+      // which game to play, picked right away; this does change the menu's pick, and the
+      // steps after it follow (the American card step comes and goes)
+      extra: (t) => {
+        const wrap = el('div', 'tour-ask');
+        wrap.appendChild(el('p', '', txt('tour.menu.welcome.pick')));
+        wrap.appendChild(modePicker(modeName(settings.mode), (m) => {
+          settings.mode = m; tourMode = m; saveSettings(); renderMenu(); t.repick();
+        }));
+        return wrap;
+      },
     },
     {
       target: () => [$('#walletAv')],
@@ -96,7 +106,7 @@ function menuSteps() {
       text: paras(txt('tour.menu.gameType', { info: INFO })),
     },
     {
-      when: () => am,
+      when: am,
       target: () => [$('#cardHead'), $('#cardCur')],
       title: txt('tour.menu.card.title'),
       text: paras(txt('tour.menu.card')),
@@ -357,7 +367,7 @@ function runTour(all, { ready = null, scroller = null } = {}) {
       card.appendChild(head);
       card.appendChild(el('h2', '', s.title));
       card.appendChild(el('div', 'tour-text', typeof s.text === 'function' ? s.text() : s.text));
-      if (s.extra) card.appendChild(s.extra());
+      if (s.extra) card.appendChild(s.extra({ repick: () => { pick(); i = steps.indexOf(cur); draw(); } }));
       const dots = el('div', 'tour-dots');
       if (!waiting) for (let n = 0; n < steps.length; n++) dots.appendChild(el('i', n === i ? 'on' : n < i ? 'done' : ''));
       card.appendChild(dots);

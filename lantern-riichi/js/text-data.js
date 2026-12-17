@@ -1204,6 +1204,7 @@ export default {
   "tour.focusMode": "focus mode",
   "tour.menu.welcome.title": "Welcome to Lantern Mahjong",
   "tour.menu.welcome": "Late night? Mid-day? Lantern Mahjong is always open!\n\nThis short tour will show you around the main menu, one part at a time.\n\nTap <b>Next</b> to continue. You can skip the tour at any time with the ✕ in the corner.",
+  "tour.menu.welcome.pick": "Which version of mahjong would you like to play? (can be changed any time)",
   "tour.menu.avatar.title": "Your avatar",
   "tour.menu.avatar": "This is you. Looking good!\n\nYou can change your name and icon at any time by tapping them.",
   "tour.menu.wallet.title": "Your wallet",
