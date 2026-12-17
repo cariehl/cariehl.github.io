@@ -50,7 +50,7 @@ export function openTours() {
 function modePicker(mode, pick) {
   const seg = el('div', 'seg tour-modes');
   seg.setAttribute('aria-label', txt('tour.pick.modesAria'));
-  for (const m of ['riichi', 'american', 'chinese']) {
+  for (const m of ['chinese', 'riichi', 'american']) {
     const b = el('button', m === mode ? 'on' : '');
     b.dataset.v = m;
     const flag = document.querySelector(`#modeSeg button[data-v="${m}"] .flag`);

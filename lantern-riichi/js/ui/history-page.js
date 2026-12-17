@@ -42,7 +42,7 @@ function renderHistory() {
   const am = histMode === 'american', cn = histMode === 'chinese';
   setCnTiles(cn); // Hong Kong hands have no red fives
   const seg = el('div', 'hist-mode');
-  for (const [v, label] of [['riichi', txt('common.riichi')], ['american', txt('common.american')], ['chinese', txt('common.chinese')]]) {
+  for (const [v, label] of [['chinese', txt('common.chinese')], ['riichi', txt('common.riichi')], ['american', txt('common.american')]]) {
     const n = all.filter((g) => modeOf(g) === v).length;
     const b = el('button', histMode === v ? 'on' : '', `${label} <small>${n}</small>`);
     b.onclick = () => { histMode = v; renderHistory(); };

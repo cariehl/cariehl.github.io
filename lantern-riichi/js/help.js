@@ -158,7 +158,7 @@ export function createHelp(d) {
     american: [['rules', txt('help.tab.rules'), amRules], ['yaku', txt('help.tab.hands'), amHands], ['ui', txt('help.tab.ui'), amInterface]],
     chinese: [['rules', txt('help.tab.rules'), cnRules], ['yaku', txt('help.tab.faan'), cnFaan], ['ui', txt('help.tab.ui'), cnInterface]],
   };
-  const MODES = [['riichi', txt('common.riichi')], ['american', txt('common.american')], ['chinese', txt('common.chinese')]];
+  const MODES = [['chinese', txt('common.chinese')], ['riichi', txt('common.riichi')], ['american', txt('common.american')]];
 
   // The panel shows one game type at a time. It opens on the game type in play (or picked on
   // the menu), and the game-type row at the top switches between all three without changing
