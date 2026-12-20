@@ -51,6 +51,11 @@ function renderHistory() {
   body.appendChild(seg);
   const list = all.filter((g) => modeOf(g) === histMode);
   if (!list.length) {
+    // faded outlines of the game rows to come, so the empty page shows what will fill it
+    const ghost = el('div', 'hist-ghost');
+    ghost.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 3; i++) ghost.appendChild(el('div', 'hg-row', '<i class="hg-place"></i><span class="hg-lines"><i></i><i></i></span><i class="hg-num"></i>'));
+    body.appendChild(ghost);
     body.appendChild(el('p', 'empty', txt('history.empty', { mode: MODE_NAME[histMode] || MODE_NAME.riichi })));
     return;
   }

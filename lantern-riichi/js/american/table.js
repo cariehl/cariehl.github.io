@@ -19,6 +19,13 @@ const exps = (p) => p.exposures.map((e) => ({ t: e.t, n: e.n }));
 
 export function createAmericanTable(d) {
   const { $, el, btn, sleep, fmt, signed, tileEl, openSheet, sheetHead, callout, settings, saveSettings, ui } = d;
+  // An arrow pointing from you at the seat a pass goes to (1 right, 2 across, 3 left), named for screen readers.
+  function passArrow(dir) {
+    const a = el('span', 'pass-arrow d' + dir, '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h14M12 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+    a.setAttribute('role', 'img');
+    a.setAttribute('aria-label', txt('am.passDir', { dir: DIR_NAME[dir] }));
+    return a;
+  }
   const amTile = (id, opts = {}) => tileEl(id, { ...opts, am: true });
   const typeId = (t) => (t === 34 ? 136 : t === 35 ? 144 : t * 4 + 1);
   const typeTile = (t, opts) => amTile(typeId(t), opts);
@@ -300,15 +307,35 @@ export function createAmericanTable(d) {
     return b;
   }
 
+  // The pass, shown rather than told: a slot for each tile you give, filled as you pick (tap one
+  // to put it back), and an arrow pointing at the player who gets them. On a blind pass the
+  // empty slots are face-down tiles, since those go without being looked at.
+  function passSlots({ count, dir, sel, blind }) {
+    const box = el('span', 'note pass-slots');
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', txt('am.pass.note', { count, dir: DIR_NAME[dir] }));
+    for (let i = 0; i < count; i++) {
+      if (i < sel.length) {
+        const t = amTile(sel[i]);
+        t.removeAttribute('data-id');
+        t.classList.add('slot-tile');
+        const id = sel[i];
+        t.onclick = () => { if (!ui.pass) return; ui.pass.sel = ui.pass.sel.filter((x) => x !== id); render(); };
+        box.appendChild(t);
+      } else if (blind) box.appendChild(amTile(null, { back: true, cls: 'slot-blind' }));
+      else box.appendChild(el('span', 'slot'));
+    }
+    box.appendChild(passArrow(dir));
+    return box;
+  }
+
   function renderActions() { morph($('#actions'), fillActions); }
   function fillActions(box) {
     const g = game();
     if (ui.pass) {
       const { count, dir, sel, blind } = ui.pass;
       const blinds = count - sel.length;
-      box.appendChild(el('span', 'note', blind
-        ? txt('am.pass.blindNote', { count, dir: DIR_NAME[dir] })
-        : txt('am.pass.note', { count, dir: DIR_NAME[dir] })));
+      box.appendChild(passSlots(ui.pass));
       box.appendChild(btn(txt('am.pass.suggest'), 'pass', () => {
         ui.pass.sel = amBotPass(g, 0, count, d.helperPersona(), blind);
         render();
@@ -328,7 +355,8 @@ export function createAmericanTable(d) {
         box.appendChild(b);
         return;
       }
-      const b = btn(txt('am.pass.count', { n: sel.length, count }), '', () => ui.pass.resolve(sel.slice()));
+      // the slots above already count the picks, so the button just says Pass
+      const b = btn(txt('am.pass.all'), '', () => ui.pass.resolve(sel.slice()));
       b.disabled = sel.length !== count;
       if (b.disabled) b.style.opacity = 0.5;
       box.appendChild(b);

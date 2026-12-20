@@ -38,7 +38,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
    ratios, and Chrome on Android then let the whole page scroll (and its address bar slide away) for no reason. */
 #menu { position: fixed; inset: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; justify-content: center; padding: max(14px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); background: radial-gradient(ellipse at 50% -10%, rgba(232, 163, 61, 0.22), transparent 60%), var(--bg); }
 .menu-card { width: 100%; max-width: 640px; }
-.lanterns { display: flex; justify-content: center; gap: 28px; font-size: 28px; height: 44px; filter: drop-shadow(0 0 14px rgba(232, 120, 40, 0.7)); }
+.lanterns { display: flex; justify-content: center; gap: 28px; font-size: 28px; height: 50px; filter: drop-shadow(0 0 14px rgba(232, 120, 40, 0.7)); }
 /* each lantern bobs and sways on its own slow cycle, so they never move in step */
 /* each lantern drifts slowly around its spot (outer span) while it sways on its string (inner i) */
 .lanterns span { display: inline-block; animation: lantern-drift 26s ease-in-out infinite; }
@@ -54,8 +54,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes lantern-drift {
   0%, 100% { transform: translate(0, 0); }
   20% { transform: translate(14px, -6px); }
-  45% { transform: translate(-10px, 5px); }
-  70% { transform: translate(8px, 9px); }
+  45% { transform: translate(-10px, 2px); }
+  70% { transform: translate(8px, 3px); }
   85% { transform: translate(-13px, -3px); }
 }
 /* The menu's entrance, once per page load. The rows stay hidden (.intro) until the menu has been
@@ -136,7 +136,9 @@ h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; letter-sp
 .icon-grid button.on, .swatches button.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 10px; }
 .swatches button { aspect-ratio: 1; border-radius: 50%; border: 2px solid rgba(0, 0, 0, 0.25); background: var(--c); padding: 0; }
-.profile-more { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
+.icon-grid button.locked { position: relative; border-style: dashed; cursor: default; align-content: center; gap: 0; }
+.icon-grid button.locked { font-size: 22px; filter: grayscale(1); opacity: 0.55; }
+.icon-grid button.locked small { font-size: 9px; color: var(--muted); line-height: 1; margin-top: 2px; white-space: nowrap; }
 .wallet-txt small { color: var(--muted); font-size: 12px; }
 .wallet-txt small.neg { color: var(--bad); }
 .seg.stakes { grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -253,6 +255,12 @@ h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; letter-sp
 .stick { position: absolute; left: 41%; top: 64.6%; width: 18%; height: 1.3%; border-radius: 99px; background: #f5f0e4; display: none; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
 .stick::after { content: ''; position: absolute; left: 50%; top: 50%; width: 1cqw; height: 1cqw; border-radius: 50%; background: var(--accent-2); transform: translate(-50%, -50%); }
 .stick.on { display: block; }
+/* the honba and riichi counters, drawn as the sticks (ui/table.js sticksHTML) */
+.sticks { display: inline-flex; align-items: center; gap: 0.3em; white-space: nowrap; }
+.sk { display: inline-block; width: 1.9em; height: 0.4em; border-radius: 99px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); }
+.sk.s100 { background: radial-gradient(circle, #2b2b2b 0 0.06em, transparent 0.075em) 0.15em 50% / 0.25em 0.25em repeat-x, #f5f0e4; background-clip: content-box, border-box; padding: 0 0.15em; box-sizing: border-box; }
+.sk.s1000 { background: radial-gradient(circle, var(--accent-2) 0 0.13em, transparent 0.15em) 50% 50% / 100% 100% no-repeat, #f5f0e4; margin-left: 0.45em; }
+.sk-n { font-weight: 600; font-variant-numeric: tabular-nums; margin-left: 0.1em; }
 .layer > .melds { position: absolute; right: 0.5%; bottom: 0.4%; display: flex; flex-direction: row-reverse; gap: 0.8cqw; align-items: flex-end; }
 .layer > .melds .tile { --w: 3.7cqw; }
 .meld { display: flex; align-items: flex-end; }
@@ -398,6 +406,50 @@ h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; letter-sp
 .style-tiles .tile { --w: min(22px, 5.4vw); }
 .tile.show-lbl .lbl { display: block; }
 .labels .tile.no-lbl .lbl { display: none; }
+/* Settings rows show what they change: a small live example under each name (js/ui/settings-sheet.js) */
+.set-txt { min-width: 0; }
+.set-demo { display: flex; margin: 6px 0 2px; }
+.set-demo .tile { --w: 22px; flex: none; }
+.set-demo > * { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.set-demo .sd-off { opacity: 0.35; filter: grayscale(0.8); }
+.sd-tiles { gap: 3px; }
+.sd-waits { font-size: 12px; color: var(--muted); gap: 6px; }
+.sd-waits .w { display: inline-flex; align-items: flex-end; gap: 2px; }
+.sd-waits .n { font-size: 11px; }
+.sd-waits .w.noyaku { opacity: 0.45; }
+.sd-waits .w.noyaku .tile::after { content: ''; position: absolute; left: -10%; right: -10%; top: 50%; height: 2px; background: var(--bad); transform: rotate(-35deg); }
+.sd-tag { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 5px; }
+.sd-tag.bad { color: var(--bad); box-shadow: inset 0 0 0 1px rgba(226, 121, 95, 0.5); }
+.sd-btn { font-size: 12px; font-weight: 650; padding: 3px 9px; border-radius: 7px; background: #24372f; color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+.sd-btn.primary { background: var(--accent); color: #2a1a05; box-shadow: none; }
+.sd-calls .sd-btn { position: relative; }
+.sd-calls.struck .sd-btn { opacity: 0.45; }
+.sd-calls.struck .sd-btn::after { content: ''; position: absolute; left: 4px; right: 4px; top: 50%; height: 2px; background: var(--bad); transform: rotate(-12deg); }
+.sd-round { width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 15px; color: var(--muted); background: #1b2c27; box-shadow: inset 0 0 0 1px var(--line); }
+.sd-speed { gap: 6px; }
+.sd-speed i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.14); animation: sd-turn calc(var(--turn) * 4) step-end infinite; animation-delay: calc(var(--turn) * var(--i)); }
+@keyframes sd-turn { 0% { background: var(--accent); } 25% { background: rgba(255, 255, 255, 0.14); } }
+.sd-tap { gap: 5px; }
+.sd-step { display: inline-flex; align-items: flex-end; gap: 1px; }
+.sd-finger { font-size: 12px; line-height: 1; }
+.tile.sd-lift { transform: translateY(-5px); box-shadow: 0 0 0 2px var(--accent); }
+.sd-arrow { color: var(--muted); font-size: 13px; }
+.sd-river { padding: 2px; border-radius: 5px; background: rgba(0, 0, 0, 0.22); }
+.sd-river .tile { --w: 17px; }
+.sd-drag { position: relative; gap: 2px; padding-top: 12px; }
+.sd-gap { width: 22px; height: 29px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px rgba(232, 163, 61, 0.6); background: rgba(232, 163, 61, 0.08); }
+.sd-drag .tile.sd-moving { transform: translate(4px, -7px) rotate(5deg); margin-left: 4px; }
+.sd-drag-arrow { position: absolute; left: 28px; top: -2px; width: 100px; height: 13px; color: var(--accent); }
+.sd-drag-arrow svg { width: 100%; height: 100%; display: block; }
+.sd-hints { flex-direction: column; align-items: flex-start !important; gap: 4px; }
+.sd-hint-row { display: inline-flex; align-items: flex-end; gap: 3px; }
+.sd-hint-row .sd-flag { align-self: center; margin-right: 4px; display: inline-flex; }
+.sd-hint-row .flag { height: 12px; }
+.sd-hint { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
+.sd-num { font: 700 11px/1.25 system-ui, sans-serif; padding: 0 4px; border-radius: 5px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.sd-num.best { background: var(--good); color: #10251a; }
+.sd-num.back, .sd-num.zero { color: var(--bad); }
+@media (prefers-reduced-motion: reduce) { .sd-speed i { animation-duration: calc(var(--turn) * 8); } }
 .toggle select { background: #24372f; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px; }
 .standings { width: 100%; border-collapse: collapse; margin: 10px 0; }
 .standings td { padding: 8px 4px; border-bottom: 1px solid var(--line); }
@@ -488,6 +540,15 @@ h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; letter-sp
 .hand-log .res-hand { margin: 4px 0 0; }
 .hand-log .res-hand .tile, .hand-log .tg-row .tile { --w: min(20px, calc((100vw - 90px) / 15)); }
 .empty { color: var(--muted); text-align: center; padding: 30px 0; }
+.hist-ghost { margin-top: 14px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; -webkit-mask-image: linear-gradient(#000, transparent); mask-image: linear-gradient(#000, transparent); }
+.hist-ghost + .empty { padding-top: 6px; }
+.hg-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.hg-row i { display: block; border-radius: 99px; background: rgba(255, 255, 255, 0.08); }
+.hg-place { width: 30px; height: 30px; border-radius: 50% !important; flex: none; }
+.hg-lines { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.hg-lines i { height: 9px; width: 60%; }
+.hg-lines i + i { width: 35%; height: 7px; }
+.hg-num { width: 44px; height: 10px; flex: none; }
 
 /* ---------------------------------------------------------------- help (js/help.js) */
 .help-card { max-width: 600px; }
@@ -597,6 +658,18 @@ body.american .layer > .melds { gap: 0.6cqw; }
 body.american #actions .note { flex-basis: 100%; text-align: center; text-shadow: 0 1px 2px #000; }
 /* blind passes (first left, last right): the word "blind" and the face-down tiles share one colour */
 .blind-word { color: #8fc1ff; font-weight: 750; }
+/* the pass: a slot per tile to give, filled as you pick, and an arrow at the player who gets them */
+#actions .pass-slots { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.pass-slots .slot, .pass-slots .tile { --w: 24px; }
+.pass-slots .slot { width: 24px; height: 32px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.28); background: rgba(0, 0, 0, 0.18); }
+.pass-slots .slot-tile { cursor: pointer; }
+.pass-slots .slot-blind { box-shadow: 0 0 0 1.5px #8fc1ff; border-radius: 3px; }
+/* in landscape the slots sit beside the buttons, so the row above the hand stays clear of the table */
+@media (min-aspect-ratio: 1/1) { body.american #actions .pass-slots { flex-basis: auto; margin-right: 8px; } }
+.pass-arrow { display: inline-grid; place-items: center; width: 26px; height: 26px; margin-left: 4px; color: var(--accent); }
+.pass-arrow svg { width: 100%; height: 100%; }
+.pass-arrow.d2 svg { transform: rotate(-90deg); }
+.pass-arrow.d3 svg { transform: rotate(180deg); }
 #actions .btn.blind-pass { display: flex; align-items: center; gap: 6px; padding: 6px 14px; min-height: 40px; }
 #actions .btn.blind-pass .blind-word { color: #1d4f8c; }
 #actions .blind-backs { display: inline-flex; gap: 2px; }
@@ -960,7 +1033,7 @@ body.focus #hand:has(.rx-kp), body.focus #hand:has(.str) { padding-top: calc(var
 .lx-legend .k { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; }
 .lx-legend .k.held { background: rgba(232, 163, 61, 0.4); } .lx-legend .k.helps { background: rgba(124, 196, 143, 0.5); } .lx-legend .k.best { border: 2px solid var(--good); } .lx-legend .k.dg { box-shadow: inset 0 3px 0 var(--bad); background: rgba(255, 255, 255, 0.08); }
 .lx-legend b { color: var(--ink); } .lx-legend b.hd { color: var(--accent); } .lx-legend b.lft { color: var(--muted); font-weight: 400; }
-@media (max-width: 700px) { .lx-matrix { grid-template-columns: 1fr; } .lx-mc { width: calc((100vw - 74px) / 9); grid-template-columns: 1fr; justify-items: center; height: auto; padding: 2px 0; } .lx-nums { flex-direction: row; gap: 3px; } }
+@media (max-width: 700px) { .lx-matrix { grid-template-columns: 1fr; } .lx-mc { width: calc((100vw - 74px) / 9); grid-template-columns: 1fr; justify-items: center; height: auto; padding: 2px 0; } .lx-nums { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 0 3px; } }
 @media (max-height: 520px) { .lx-mc { height: 34px; } .lx-mrow, .lx-mgrid { gap: 2px; } .lx-mc .tile { --w: 18px; } }
 
 /* ---------------------------------------------------------------- replays */
@@ -1046,6 +1119,11 @@ body:not(.focus):not(.american):not(.chinese) #tableDora { position: fixed; left
 #center { cursor: pointer; padding-bottom: 0; gap: 0.3cqw; }
 #center:hover { background: rgba(0, 0, 0, 0.4); }
 #center small#centerCount { font-size: 2.3cqw; }
+/* in the middle of the table the sticks stand upright, each with its count beside it */
+#center .sticks { gap: 0.25em; }
+#center .sk { width: 0.42em; height: 1.7em; }
+#center .sk.s100 { background: radial-gradient(circle, #2b2b2b 0 0.06em, transparent 0.075em) 50% 0.15em / 0.25em 0.25em repeat-y, #f5f0e4; padding: 0.15em 0; }
+#center .sk.s1000 { margin-left: 0.8em; }
 body.show-opps #center { box-shadow: inset 0 0 0 1px var(--accent); }
 #cardFab { position: fixed; z-index: 7; width: 52px; height: 52px; border-radius: 50%; font-size: 24px; color: var(--muted); background: #1b2c27; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--line); }
 #cardFab { display: none; width: auto; height: 40px; padding: 0 14px; border-radius: 99px; font: 650 14px system-ui, sans-serif; color: var(--ink); }

@@ -51,14 +51,16 @@ export function render(fresh = false) {
   const cn = g.mode === 'chinese';
   // Each part is built afresh and morphed onto the page (js/morph.js): only what changed is touched.
   // Hong Kong has no dora, honba or riichi sticks: the counter shows how long the dealer has kept the deal.
-  const counter = cn ? (g.repeat ? txt('table.dealerRepeat', { nth: ordinal(g.repeat + 1) }) : '') : txt('table.counter', { honba: g.honba, sticks: shownSticks(g) });
+  // In riichi the counters are drawn as the sticks themselves: a 100-point honba stick (eight dots)
+  // and a 1,000-point riichi stick (one red dot), each with its count.
+  const counter = cn ? esc(g.repeat ? txt('table.dealerRepeat', { nth: ordinal(g.repeat + 1) }) : '') : sticksHTML(g.honba, shownSticks(g));
   setText($('.bar-dora small'), txt('table.dora'));
   setText($('#roundName'), roundName(g.round));
-  setText($('#roundSub'), counter);
+  morphHTML($('#roundSub'), counter);
   setText($('#wallLeft'), H.wall.length);
   setText($('#centerRound'), roundName(g.round));
   setText($('#centerWall'), txt('table.wallCount', { n: H.wall.length }));
-  setText($('#centerCount'), counter);
+  morphHTML($('#centerCount'), counter);
   setDoraTypes(new Set(H.doraInd.slice(0, H.doraShown).map((id) => doraOf(typeOf(id)))));
   if (!cn) {
     for (const row of [$('#doraRow'), $('#tableDoraRow')]) {
@@ -98,6 +100,12 @@ export function render(fresh = false) {
   $('#dock').classList.toggle('acting', !!$('#actions').childElementCount);
   updateMatches();
   FOCUS.render();
+}
+
+// The honba and riichi counters as sticks, for the table's centre and the focus bar.
+export function sticksHTML(honba, sticks) {
+  const n = (k) => `<span class="sk-n">${txt('table.stickCount', { n: k })}</span>`;
+  return `<span class="sticks" role="img" aria-label="${esc(txt('table.counter', { honba, sticks }))}"><i class="sk s100"></i>${n(honba)}<i class="sk s1000"></i>${n(sticks)}</span>`;
 }
 
 // Highlight tiles on the table (discards and open melds) that match the tile picked in hand.

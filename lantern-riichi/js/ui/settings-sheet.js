@@ -13,8 +13,10 @@ import { txt } from '../text.js';
 
 // Settings in sections: General, then the ones for each mode. only: 'riichi', 'american' or 'chinese'
 // shows General and that mode's section (the pause menu, during a game of that mode).
+// Rows show rather than tell: most carry a small live example (demo) of what they change, drawn
+// with the table's own tiles and buttons, and only a short line of text where a picture can't say it.
 export function settingToggles(card, only = null) {
-  // Rows whose hint or visibility depends on another setting refresh after every change.
+  // Rows whose hint, example or visibility depends on a setting refresh after every change.
   const refreshers = [];
   const refresh = () => { for (const f of refreshers) f(); };
   const onChange = () => { refresh(); saveSettings(); applyLooks(); if (game) render(); };
@@ -24,18 +26,31 @@ export function settingToggles(card, only = null) {
     card.appendChild(h);
   };
   // A hint is a sentence or a list of short paragraphs.
-  const hintHTML = (h) => [].concat(h).map((p) => `<small>${p}</small>`).join('');
-  // then: runs after the switch changes, before the settings are saved.
-  // hint can be a function of the settings; when (also a function) hides the row while it says no.
-  const tog = (key, label, hint, then, when) => {
-    const row = el('label', 'toggle', `<span>${label}<span class="hint"></span></span>`);
-    const text = row.querySelector('.hint');
+  const hintHTML = (h) => [].concat(h || []).map((p) => `<small>${p}</small>`).join('');
+  // The text column of a row: its name, an optional example (a function of the settings that
+  // returns an element) and an optional hint. say() redraws the example and the hint.
+  const textCol = (label, hint, demo, value) => {
+    const col = el('span', 'set-txt', label);
+    const pic = el('span', 'set-demo');
+    pic.setAttribute('aria-hidden', 'true');
+    const text = el('span', 'hint');
+    if (demo) col.appendChild(pic);
+    col.appendChild(text);
     const say = () => {
-      text.innerHTML = hintHTML(typeof hint === 'function' ? hint() : hint);
-      if (when) row.hidden = !when();
+      text.innerHTML = hintHTML(typeof hint === 'function' ? hint(value()) : hint);
+      if (demo) pic.replaceChildren(demo(value()));
     };
+    return { col, say };
+  };
+  // then: runs after the switch changes, before the settings are saved.
+  // when (a function) hides the row while it says no.
+  const tog = (key, label, { hint, demo, then, when } = {}) => {
+    const row = el('label', 'toggle');
+    const { col, say: sayText } = textCol(label, hint, demo, () => !!settings[key]);
+    const say = () => { sayText(); if (when) row.hidden = !when(); };
+    row.appendChild(col);
     say();
-    if (typeof hint === 'function' || when) refreshers.push(say);
+    refreshers.push(say);
     const input = el('input');
     input.type = 'checkbox';
     input.checked = !!settings[key];
@@ -43,62 +58,157 @@ export function settingToggles(card, only = null) {
     row.appendChild(input);
     card.appendChild(row);
   };
-  // hint: as for tog, or a function of the chosen value (each option explained on its own).
-  const sel = (key, label, hint, options) => {
-    const text = el('span', 'hint');
-    const row = el('label', 'toggle', `<span>${label}</span>`);
-    row.firstChild.appendChild(text);
-    const say = () => { text.innerHTML = hintHTML(typeof hint === 'function' ? hint(settings[key]) : hint); };
+  // hint and demo: as for tog, but functions of the chosen value (each option shown on its own).
+  const sel = (key, label, options, { hint, demo } = {}) => {
+    const row = el('label', 'toggle');
+    const { col, say } = textCol(label, hint, demo, () => settings[key]);
+    row.appendChild(col);
     const s = el('select');
     for (const [v, t] of options) { const o = el('option', '', t); o.value = v; s.appendChild(o); }
     s.value = settings[key];
-    s.onchange = () => { settings[key] = s.value; say(); onChange(); };
+    s.onchange = () => { settings[key] = s.value; onChange(); };
     say();
+    refreshers.push(say);
     row.appendChild(s);
     card.appendChild(row);
   };
 
-  const WAITS = {
-    riichi: txt('settings.showWaits.riichi'),
-    american: txt('settings.showWaits.american'),
-    chinese: txt('settings.showWaits.chinese'),
-    both: txt('settings.showWaits.all'),
-  };
+  const mode = only || 'riichi';
   section(txt('settings.general'), txt('settings.generalNote'));
-  tog('showWaits', txt('settings.showWaits'), WAITS[only || 'both']);
-  tog('autoWin', txt('settings.autoWin'), txt('settings.autoWin.hint'));
-  tog('noCalls', txt('settings.noCalls'), txt('settings.noCalls.hint'));
+  tog('showWaits', txt('settings.showWaits'), {
+    hint: { riichi: null, american: txt('settings.showWaits.american'), chinese: null, all: txt('settings.showWaits.all') }[only || 'all'],
+    demo: only === 'american' ? null : (on) => dim(waitsDemo(mode), !on),
+  });
+  tog('autoWin', txt('settings.autoWin'), { hint: txt('settings.autoWin.hint') });
+  tog('noCalls', txt('settings.noCalls'), { demo: (on) => callsDemo(mode, on) });
   styleRow(card);
-  sel('speed', txt('settings.speed'), txt('settings.speed.hint'), [['slow', txt('settings.speed.slow')], ['normal', txt('settings.speed.normal')], ['fast', txt('settings.speed.fast')]]);
-  sel('tapMode', txt('settings.tapMode'), (v) => ({
-    one: txt('settings.tapMode.one.hint'),
-    two: txt('settings.tapMode.two.hint'),
-    button: txt('settings.tapMode.button.hint'),
-  })[v], [['one', txt('settings.tapMode.one')], ['two', txt('settings.tapMode.two')], ['button', txt('settings.tapMode.button')]]);
-  tog('dragSort', txt('settings.dragSort'), txt('settings.dragSort.hint'));
+  sel('speed', txt('settings.speed'), [['slow', txt('settings.speed.slow')], ['normal', txt('settings.speed.normal')], ['fast', txt('settings.speed.fast')]], { demo: speedDemo });
+  sel('tapMode', txt('settings.tapMode'), [['one', txt('settings.tapMode.one')], ['two', txt('settings.tapMode.two')], ['button', txt('settings.tapMode.button')]], { demo: tapDemo });
+  tog('dragSort', txt('settings.dragSort'), { hint: (on) => (on ? txt('settings.dragSort.hint') : txt('settings.dragSort.off')), demo: dragDemo });
   // focus mode and discard hints aren't built for Hong Kong games yet, so its pause menu leaves them out
   if (only === 'chinese') return;
   // the ◎ button is the only way in and out of focus mode, so hiding it also turns focus mode off
-  tog('focusBtn', txt('settings.focusBtn'), txt('settings.focusBtn.hint'), (on) => { if (!on) settings.focus = false; });
-  const HINT_NUMS = {
-    riichi: [txt('settings.discardHint.riichi'), txt('settings.discardHint.riichi2')],
-    american: [txt('settings.discardHint.american')],
-  };
-  sel('discardHint', txt('settings.discardHint'), (v) => [({
-    never: txt('settings.discardHint.never.hint'),
-    focus: txt('settings.discardHint.focus.hint'),
-    always: txt('settings.discardHint.always.hint'),
-  })[v], ...(only ? HINT_NUMS[only] : [...HINT_NUMS.riichi, ...HINT_NUMS.american])], [['never', txt('settings.discardHint.never')], ['focus', txt('settings.discardHint.focus')], ['always', txt('settings.discardHint.always')]]);
+  tog('focusBtn', txt('settings.focusBtn'), { hint: txt('settings.focusBtn.hint'), demo: (on) => dim(roundBtn('◎'), !on), then: (on) => { if (!on) settings.focus = false; } });
+  sel('discardHint', txt('settings.discardHint'), [['never', txt('settings.discardHint.never')], ['focus', txt('settings.discardHint.focus')], ['always', txt('settings.discardHint.always')]], {
+    hint: (v) => txt(`settings.discardHint.${v}.hint`),
+    demo: () => hintDemo(only),
+  });
   // with the hints always on there's nothing for the button to do, so the switch hides too
-  tog('hintBtn', txt('settings.hintBtn'), txt('settings.hintBtn.hint'), null, () => settings.discardHint !== 'always');
+  tog('hintBtn', txt('settings.hintBtn'), { hint: txt('settings.hintBtn.hint'), demo: (on) => dim(roundBtn(BULB), !on), when: () => settings.discardHint !== 'always' });
 
   if (!only || only === 'riichi') {
     section(txt('settings.riichi'));
-    tog('redTint', txt('settings.redTint'), txt('settings.redTint.hint'));
-    tog('doraTint', txt('settings.doraTint'), () => (settings.redTint ? txt('settings.doraTint.hintRed') : txt('settings.doraTint.hint')));
-    tog('riichiAutoDiscard', txt('settings.autoDiscard'), txt('settings.autoDiscard.hint'));
+    // the shading itself comes from the body's classes (applyLooks), so these tiles show the live setting
+    tog('redTint', txt('settings.redTint'), { demo: () => tileRow([16, 52, 88]) });
+    tog('doraTint', txt('settings.doraTint'), { demo: () => tileRow([60, 16], [60, 16]) });
+    tog('riichiAutoDiscard', txt('settings.autoDiscard'), { hint: txt('settings.autoDiscard.hint') });
   }
 }
+
+const BULB = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>';
+
+// A tile for an example: no data-id, so nothing at the table treats it as a real tile.
+function demoTile(id, { dora = false, cls = '', am = false } = {}) {
+  const e = tileEl(id, { dora: false, cls, am });
+  e.removeAttribute('data-id');
+  e.removeAttribute('title');
+  if (dora) e.classList.add('dora');
+  return e;
+}
+function tileRow(ids, doras = []) {
+  const row = el('span', 'sd-tiles');
+  for (const id of ids) row.appendChild(demoTile(id, { dora: doras.includes(id) }));
+  return row;
+}
+const dim = (e, off) => { e.classList.toggle('sd-off', off); return e; };
+const roundBtn = (face) => el('span', 'sd-round', face);
+
+// What the waits strip above your hand looks like once you're one tile from winning.
+function waitsDemo(mode) {
+  const box = el('span', 'sd-waits');
+  box.appendChild(el('span', '', txt('table.waitingOn')));
+  // 1 and 4 of circles, each with how many are left; Hong Kong crosses out a wait short of 3 faan
+  [[9, 3], [12, 2]].forEach(([t, n], i) => {
+    const w = el('span', 'w' + (mode === 'chinese' && i === 1 ? ' noyaku' : ''));
+    w.appendChild(demoTile(t * 4));
+    w.appendChild(el('span', 'n', txt('table.left', { n })));
+    box.appendChild(w);
+  });
+  if (mode === 'riichi') box.appendChild(el('span', 'sd-tag bad', txt('settings.demo.furiten')));
+  return box;
+}
+
+// The call buttons you'd be offered, struck out when calls are off.
+function callsDemo(mode, off) {
+  const keys = { riichi: ['pon', 'chi', 'kan'], chinese: ['cn.pung', 'cn.chow', 'cn.kong'], american: ['cn.pung', 'cn.kong'] }[mode];
+  const box = el('span', 'sd-calls' + (off ? ' struck' : ''));
+  for (const k of keys) box.appendChild(el('span', 'sd-btn', txt(`table.${k}`)));
+  return box;
+}
+
+// Four seats taking turns at the chosen bot speed: the lit dot moves on once per turn.
+function speedDemo(v) {
+  const box = el('span', 'sd-speed');
+  box.style.setProperty('--turn', `${({ slow: 1500, normal: 900, fast: 520 })[v] || 900}ms`);
+  for (let i = 0; i < 4; i++) { const d = el('i'); d.style.setProperty('--i', i); box.appendChild(d); }
+  return box;
+}
+
+// How a discard goes: a tap (👆) on a tile, a lift, and then a second tap or the Discard button.
+function tapDemo(v) {
+  const box = el('span', 'sd-tap');
+  const step = (lifted, mark) => {
+    const s = el('span', 'sd-step');
+    s.appendChild(demoTile(20, { cls: lifted ? 'sd-lift' : '' }));
+    s.appendChild(el('span', 'sd-finger', mark));
+    return s;
+  };
+  const arrow = () => el('span', 'sd-arrow', '→');
+  const river = () => { const r = el('span', 'sd-river'); r.appendChild(demoTile(20)); return r; };
+  box.appendChild(step(false, '👆'));
+  if (v === 'two') { box.appendChild(arrow()); box.appendChild(step(true, '👆')); }
+  if (v === 'button') { box.appendChild(arrow()); box.appendChild(step(true, '')); box.appendChild(el('span', 'sd-btn primary', txt('table.discard'))); }
+  box.appendChild(arrow());
+  box.appendChild(river());
+  return box;
+}
+
+// A tile picked up and dragged back to a gap further left; when off, the hand stays in order.
+function dragDemo(on) {
+  const box = el('span', 'sd-drag');
+  if (!on) { for (const id of [0, 4, 8, 28, 112]) box.appendChild(demoTile(id)); return box; }
+  box.appendChild(demoTile(0));
+  box.appendChild(el('span', 'sd-gap'));
+  for (const id of [8, 28, 112]) box.appendChild(demoTile(id));
+  box.appendChild(demoTile(4, { cls: 'sd-lift sd-moving' }));
+  box.appendChild(el('span', 'sd-drag-arrow', '<svg viewBox="0 0 100 16" preserveAspectRatio="none"><path d="M96 14 Q52 -6 8 12" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3"/><path d="M3 9 L9 14 L13 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>'));
+  return box;
+}
+
+// The numbers a discard hint puts on your tiles, the best ones green. The menu shows the riichi
+// and the American kind, each under its flag; a game's pause menu shows its own.
+function hintDemo(only) {
+  const box = el('span', 'sd-hints');
+  const kinds = only ? [only] : ['riichi', 'american'];
+  for (const k of kinds) {
+    const row = el('span', 'sd-hint-row');
+    if (!only) row.appendChild(el('span', 'sd-flag', FLAGS[k]));
+    const am = k === 'american';
+    const tiles = am ? [[4, '8', 'best'], [20, '93', ''], [76, '99', ''], [124, '55', '']] : [[4, '36', 'best'], [20, '30', ''], [76, '–', 'back'], [124, '6', '']];
+    for (const [id, n, cls] of tiles) {
+      const t = el('span', 'sd-hint');
+      t.appendChild(el('b', 'sd-num ' + cls, n));
+      t.appendChild(demoTile(id, { am }));
+      row.appendChild(t);
+    }
+    box.appendChild(row);
+  }
+  return box;
+}
+const FLAGS = {
+  riichi: '<svg class="flag" viewBox="0 0 30 20"><rect width="30" height="20" fill="#fff"/><circle cx="15" cy="10" r="6" fill="#bc002d"/></svg>',
+  american: '<svg class="flag" viewBox="0 0 38 20"><rect width="38" height="20" fill="#b22234"/><path d="M0 2.3h38M0 5.4h38M0 8.5h38M0 11.5h38M0 14.6h38M0 17.7h38" stroke="#fff" stroke-width="1.54"/><rect width="15.2" height="10.8" fill="#3c3b6e"/></svg>',
+};
 
 // Tile style picker: each choice shows a few tiles drawn in that style, one of them a dora.
 function styleRow(card) {

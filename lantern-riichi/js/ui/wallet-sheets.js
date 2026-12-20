@@ -47,8 +47,6 @@ export function profileSheet() {
     card.appendChild(el('h3', 'shop-h', txt('profile.background')));
     const sw = el('div', 'swatches');
     card.appendChild(sw);
-    const locked = W.COSMETICS.filter((c) => c.kind === 'avatar' && !W.owns(wallet, c.id)).length;
-    if (locked) card.appendChild(el('p', 'profile-more', txt('profile.more', { n: locked })));
     const btns = el('div', 'sheet-btns');
     const ok = btn(first ? txt('profile.letsPlay') : txt('profile.save'), '', save);
     btns.appendChild(ok);
@@ -62,6 +60,14 @@ export function profileSheet() {
         const b = el('button', a.id === icon ? 'on' : '', a.emoji);
         b.setAttribute('aria-label', a.name);
         b.onclick = () => { icon = a.id; draw(); };
+        grid.appendChild(b);
+      }
+      // the icons you don't own yet sit after yours, greyed out with their price, to show what
+      // Customize has
+      for (const a of W.COSMETICS.filter((x) => x.kind === 'avatar' && !W.owns(wallet, x.id))) {
+        const b = el('button', 'locked', `${a.emoji}<small>${coins(a.price)}</small>`);
+        b.disabled = true;
+        b.setAttribute('aria-label', txt('profile.lockedAria', { name: a.name, price: coins(a.price) }));
         grid.appendChild(b);
       }
       sw.innerHTML = '';
