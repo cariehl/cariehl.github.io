@@ -10,7 +10,7 @@
 // No DOM.
 
 import { typeOf } from '../tiles.js';
-import { ANTES, ANTE_BASE, BASE, BLIND_MULT, BLIND_REWARD, BOSSES, CHARMS, PACKS, RARITY_WEIGHTS, SCROLLS, SCROLL_COST, TAGS, VOUCHERS, VOUCHER_COST, bossById, charmById, voucherById } from './rules.js';
+import { ANTES, ANTE_BASE, BASE, SINGLE, BLIND_MULT, BLIND_REWARD, BOSSES, CHARMS, PACKS, RARITY_WEIGHTS, SCROLLS, SCROLL_COST, TAGS, VOUCHERS, VOUCHER_COST, bossById, charmById, voucherById } from './rules.js';
 import { awayFromWin, completes, groupKind, hasGroup, scorePlay, splitGroups } from './score.js';
 
 export const RUN_VERSION = 1;
@@ -33,10 +33,10 @@ function shuffle(run, a) {
 
 // ---------------------------------------------------------------- a new run
 
-export function newRun(seed = (Math.random() * 2 ** 32) >>> 0, seat = 0) {
+export function newRun(seed = (Math.random() * 2 ** 32) >>> 0, seat = 0, single = false) {
   const run = {
     v: RUN_VERSION, seed, rng: seed >>> 0, ante: 1, blind: 0, phase: 'select',
-    seat, money: BASE.money, charms: [], scrolls: [], levels: {}, vouchers: [],
+    seat, single: !!single, money: BASE.money, charms: [], scrolls: [], levels: {}, vouchers: [],
     boss: null, deadSuit: 0, voucherOffer: null, coupon: false, tags: [],
     shop: null, pack: null, round: null, cashout: null, endless: false, usedBosses: [],
     stats: { best: 0, bestName: null, played: 0, wins: 0, rounds: 0 },
@@ -70,6 +70,9 @@ export function limits(run, blind = run.blind) {
     if (d.rerollOff) m.reroll -= d.rerollOff;
   }
   if (blind === 2) add(bossById(run.boss).mods);
+  // single discard mode: every discard (and every discard a charm, voucher or boss adds or takes)
+  // becomes SINGLE one-tile discards
+  if (run.single) { m.discards *= SINGLE; m.swap = 1; }
   m.discards = Math.max(0, m.discards);
   m.handSize = Math.max(14, m.handSize);
   m.reroll = Math.max(1, m.reroll);
@@ -97,6 +100,12 @@ export const seatWind = (run) => run.seat || 0;
 
 // Your seat wind (0 East .. 3 North) is picked before the run's first blind and then stays.
 export const canPickSeat = (run) => run.phase === 'select' && run.ante === 1 && run.blind === 0 && !run.stats.rounds && !run.endless;
+// The discard mode, like the seat, can change until the first blind.
+export function setSingle(run, on) {
+  if (!canPickSeat(run)) return false;
+  run.single = !!on;
+  return true;
+}
 export function pickSeat(run, seat) {
   if (!canPickSeat(run) || !(seat >= 0 && seat < 4)) return false;
   run.seat = seat;
@@ -113,7 +122,7 @@ export function selectBlind(run) {
   const ura = wall.splice(0, lim.dora).map(typeOf);
   run.round = {
     target: blindTarget(run), score: 0, discards: lim.discards,
-    wall, dora, ura, hand: [], melds: [], riichi: false, acted: false,
+    wall, dora, ura, hand: [], melds: [], riichi: false, acted: false, used: 0,
   };
   draw(run);
   run.phase = 'round';
@@ -146,13 +155,19 @@ export function scoreContext(run) {
   return {
     charms: run.charms, levels: run.levels, wind: roundWind(run.ante), seat: seatWind(run), dora: r.dora, ura: r.ura,
     riichi: r.riichi, ippatsu: run.charms.some((c) => charmById(c.id).ippatsu), noDora: !!boss?.noDora, boss, deadSuit: run.deadSuit,
-    money: run.money, discards: r.discards, melds: r.melds,
+    money: run.money, discards: r.discards, melds: r.melds, single: !!run.single,
   };
 }
 
 const inHand = (run, ids) => ids.length && new Set(ids).size === ids.length && ids.every((id) => run.round.hand.includes(id));
 
-const discardFee = (run) => (run.blind === 2 ? bossById(run.boss).discardFee || 0 : 0);
+// What the next discard costs: The Tax charges each discard, or in single discard mode every
+// fifth one (the 1st, 6th, 11th ...).
+export function discardFee(run) {
+  const fee = run.blind === 2 ? bossById(run.boss).discardFee || 0 : 0;
+  if (!fee || !run.single) return fee;
+  return (run.round.used || 0) % SINGLE === 0 ? fee : 0;
+}
 const canAnyDiscard = (run) => run.round.discards > 0 && run.money >= discardFee(run);
 
 export function canDiscard(run, ids) {
@@ -199,9 +214,10 @@ function checkStuck(run) {
 export function discard(run, ids) {
   if (!canDiscard(run, ids)) return false;
   const r = run.round;
-  r.discards--;
-  r.acted = true;
   run.money -= discardFee(run);
+  r.discards--;
+  r.used = (r.used || 0) + 1;
+  r.acted = true;
   r.hand = r.hand.filter((id) => !ids.includes(id));
   for (const c of run.charms) charmById(c.id).onDiscard?.(run, ids, c);
   draw(run);
@@ -250,7 +266,9 @@ function winRound(run) {
   const lim = limits(run);
   const lines = [];
   lines.push({ k: 'blind', n: BLIND_REWARD[run.blind] });
-  if (r.discards) lines.push({ k: 'discards', n: r.discards, count: r.discards });
+  // $1 a discard left, or in single discard mode $1 for every 5 left
+  const pay = run.single ? Math.floor(r.discards / SINGLE) : r.discards;
+  if (pay) lines.push({ k: run.single ? 'discardsSingle' : 'discards', n: pay, count: r.discards });
   for (const c of run.charms) {
     const m = charmById(c.id).money?.(run, c);
     if (m) lines.push({ k: 'charm', id: c.id, n: m });
@@ -301,15 +319,17 @@ export function goEndless(run) {
 
 // ---------------------------------------------------------------- the shop
 
+const inMode = (run, c) => !c.mode || c.mode === (run.single ? 'single' : 'sets');
+
 function weightedCharm(run, exclude) {
   const owned = new Set(run.charms.map((c) => c.id).concat(exclude));
   const roll = rand(run) * 100;
   let rarity = roll < RARITY_WEIGHTS[0] ? 0 : roll < RARITY_WEIGHTS[0] + RARITY_WEIGHTS[1] ? 1 : 2;
   for (; rarity >= 0; rarity--) {
-    const pool = CHARMS.filter((c) => c.rarity === rarity && !owned.has(c.id));
+    const pool = CHARMS.filter((c) => c.rarity === rarity && !owned.has(c.id) && inMode(run, c));
     if (pool.length) return pickOne(run, pool).id;
   }
-  const any = CHARMS.filter((c) => !owned.has(c.id));
+  const any = CHARMS.filter((c) => !owned.has(c.id) && inMode(run, c));
   return any.length ? pickOne(run, any).id : null;
 }
 

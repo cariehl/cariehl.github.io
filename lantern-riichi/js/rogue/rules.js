@@ -10,10 +10,13 @@
 //   mods           passive changes to the run: handSize, hands, discards, swap, dora, slots
 //   money(run, c)  coins it pays at the end of a won round
 //   onDiscard(run, ids, c), onScroll(run, c), burn (a 1 in `burn` chance to break at round end)
+//   mode           'sets' or 'single': only offered in that discard mode
 // ctx is described in js/rogue/score.js.
 
 import { isDragon, isHonor, isTerminal, isWind, numOf, suitOf } from '../tiles.js';
 
+// Single discard mode trades each discard of up to `swap` tiles for this many one-tile discards.
+export const SINGLE = 5;
 export const BASE = { discards: 4, handSize: 20, swap: 5, slots: 5, consumables: 2, dora: 1, money: 4, interestCap: 5, reroll: 5 };
 export const ANTES = 8;
 // the first blind's target in each ante; the small blind needs this, the big blind 1.5×, the boss 2×
@@ -72,14 +75,16 @@ export const CHARMS = [
   { id: 'ladder', rarity: 0, cost: 4, hand: (ctx) => (ctx.seqs > 0 ? { chips: 10 * ctx.seqs } : null) },
   { id: 'purse', rarity: 0, cost: 5, money: () => 3 },
   { id: 'hermit', rarity: 0, cost: 5, hand: (ctx) => (ctx.discards === 0 ? { mult: 15 } : null) },
-  { id: 'flags', rarity: 0, cost: 5, hand: (ctx) => (ctx.discards > 0 ? { chips: 30 * ctx.discards } : null) },
+  { id: 'flags', rarity: 0, cost: 5, hand: (ctx) => (ctx.discards > 0 ? { chips: (ctx.single ? 30 / SINGLE : 30) * ctx.discards } : null) },
   { id: 'paper', rarity: 0, cost: 5, hand: () => ({ mult: 15 }), burn: 6 },
   // ---- uncommon
   { id: 'gold-leaf', rarity: 1, cost: 6, tile: (ctx, t, id) => (ctx.isDora(t, id) ? { mult: 3 } : null) },
   { id: 'stick', rarity: 1, cost: 7, ippatsu: true },
   { id: 'indicator', rarity: 1, cost: 6, mods: { dora: 1 } },
   { id: 'pockets', rarity: 1, cost: 6, mods: { handSize: 1 } },
-  { id: 'sweep', rarity: 1, cost: 6, mods: { swap: 2 } },
+  { id: 'sweep', rarity: 1, cost: 6, mods: { swap: 2 }, mode: 'sets' },
+  // single discard mode's stand-in for Wide Sweep: discarding builds mult
+  { id: 'bucket', rarity: 1, cost: 6, mode: 'single', onDiscard: (run, ids, c) => { c.t = (c.t || 0) + ids.length; c.n = Math.floor(c.t / SINGLE); }, hand: (ctx, c) => (c.n ? { mult: c.n } : null) },
   { id: 'extra-wall', rarity: 1, cost: 6, mods: { discards: 1 } },
   { id: 'tide', rarity: 1, cost: 6, onDiscard: (run, ids, c) => { c.n = (c.n || 0) + 3 * ids.length; }, hand: (ctx, c) => (c.n ? { chips: c.n } : null) },
   { id: 'chain', rarity: 1, cost: 7, grow: (ctx, c) => { if (ctx.win) c.n = (c.n || 0) + 1; }, hand: (ctx, c) => (c.n ? { mult: c.n } : null) },
@@ -104,7 +109,7 @@ export const ICONS = {
   'lucky-cat': '🐱', abacus: '🧮', bamboo: '🎋', circles: '🌕', characters: '🖌️', vane: '🌬️', pearl: '🐉', gate: '⛩️',
   odd: '🎲', even: '⚖️', rice: '🍚', calm: '🍵', twins: '🎎', stone: '🪨', ladder: '🪜', purse: '👛', hermit: '🏔️',
   flags: '🎏', paper: '🏮', 'gold-leaf': '✨', stick: '🥢', indicator: '🔦', pockets: '👘', sweep: '🪭', 'extra-wall': '🧱',
-  tide: '🌊', chain: '⛓️', scholar: '🎓', thread: '🧵', bell: '🔔', 'closed-door': '🚪', 'open-road': '🛤️', fu: '🀄',
+  tide: '🌊', bucket: '🪣', chain: '⛓️', scholar: '🎓', thread: '🧵', bell: '🔔', 'closed-door': '🚪', 'open-road': '🛤️', fu: '🀄',
   lender: '💰', seasons: '🍂', stargazer: '🔭', golden: '🐲', kirin: '🦄', mirror: '🪞', crane: '🦢',
   broom: '🧹', tray: '🗄️', shelf: '🪑', haggler: '🏷️', reshuffle: '🔄', savings: '🏦', case: '🧰', lamp: '💡',
   coin: '🪙', 'charm-pack': '🎁', 'scroll-pack': '📜', coupon: '🎟️', charm: '🎁', scroll: '📜',

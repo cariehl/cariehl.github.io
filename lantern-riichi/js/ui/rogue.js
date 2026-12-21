@@ -3,11 +3,11 @@
 // after every action, so leaving and coming back carries on where you were.
 
 import * as R from '../rogue/run.js';
-import { BLIND_REWARD, FAMILIES, ICONS, bossById, charmById } from '../rogue/rules.js';
+import { BLIND_REWARD, FAMILIES, ICONS, charmById } from '../rogue/rules.js';
 import { awayFromWin, groupKind, scorePlay, winsInside } from '../rogue/score.js';
 import { WIND_NAMES, doraOf } from '../tiles.js';
 import { yakuName } from '../yaku-names.js';
-import { txt, paras } from '../text.js';
+import { hasTxt, txt, paras } from '../text.js';
 import { $, btn, el, fmt, show, sleep } from './dom.js';
 import { setDoraTypes, tileEl } from './tile-els.js';
 import { ask, openSheet, sheetHead } from './sheets.js';
@@ -22,6 +22,8 @@ let sel = [];
 let busy = false;
 // out of moves: the last hand stays on screen until you tap Game over
 let review = false;
+// the last tile tapped and when, for double-tap to discard
+let lastTap = {};
 let fast = false;
 let onExit = () => {};
 
@@ -29,12 +31,17 @@ const money = (n) => txt('rogue.money', { n: fmt(n) });
 const famName = (id) => txt(`rogue.fam.${id}`);
 const charmName = (id) => txt(`rogue.charm.${id}.name`);
 
+// In single discard mode a text with a .single version uses it (charms, bosses and vouchers
+// that work on discards).
+const modeKey = (key) => (run?.single && hasTxt(key + '.single') ? key + '.single' : key);
+
 // What a charm does, with its running count filled in.
 function charmText(c) {
   const n = c.n || 0;
-  return txt(`rogue.charm.${c.id}.text`, { n, x: fmt(1 + n / 10) });
+  return txt(modeKey(`rogue.charm.${c.id}.text`), { n, x: fmt(1 + n / 10) });
 }
-const bossText = (id) => txt(`rogue.boss.${id}.text`, { suit: txt(`rogue.suit.${run.deadSuit}`) });
+const bossText = (id) => txt(modeKey(`rogue.boss.${id}.text`), { suit: txt(`rogue.suit.${run.deadSuit}`) });
+const voucherText = (id) => txt(modeKey(`rogue.voucher.${id}.text`));
 const blindName = (b) => (b === 2 ? txt(`rogue.boss.${run.boss}.name`) : txt(`rogue.blind.${b}`));
 
 export const savedRun = () => { const r = readJSON(RUN_KEY); return r && r.v === R.RUN_VERSION && !['over', 'won'].includes(r.phase) ? r : null; };
@@ -44,7 +51,7 @@ export const rogueStats = () => Object.assign({ runs: 0, bestAnte: 0, bestHand: 
 // Opens the roguelite: the saved run, or a new one. exit() runs when you leave for the menu.
 export function openRogue({ exit, fresh = false } = {}) {
   onExit = exit || onExit;
-  run = (!fresh && savedRun()) || R.newRun();
+  run = (!fresh && savedRun()) || R.newRun(undefined, 0, settings.rogueSingle);
   let first = false;
   if (fresh || !savedRun()) { const s = rogueStats(); s.runs++; first = s.runs === 1; writeJSON(STATS_KEY, s); }
   sel = [];
@@ -94,7 +101,7 @@ function topBar() {
   bar.appendChild(info);
   const gear = el('button', 'icon-btn', '⚙');
   gear.setAttribute('aria-label', txt('menu.settings'));
-  gear.onclick = () => { if (!busy) openSheet((card, done) => { sheetHead(card, txt('menu.settings'), { close: () => { done(); render(); } }); settingToggles(card, 'rogue'); }); };
+  gear.onclick = () => { if (!busy) openSheet((card, done) => { sheetHead(card, txt('menu.settings'), { close: () => { done(); if (R.setSingle(run, settings.rogueSingle)) save(); render(); } }); settingToggles(card, 'rogue'); }); };
   bar.appendChild(gear);
   const help = el('button', 'icon-btn', '?');
   help.setAttribute('aria-label', txt('rogue.howTo'));
@@ -325,6 +332,18 @@ function drawHand() {
     t.setAttribute('aria-pressed', String(sel.includes(id)));
     t.onclick = () => {
       if (busy || run.phase !== 'round') return;
+      // with double-tap to discard on, a second tap on the same tile right away discards it alone
+      const now = Date.now();
+      if (settings.rogueDoubleTap && lastTap.id === id && now - lastTap.t < 400) {
+        lastTap = {};
+        const before = sel;
+        sel = [id];
+        if (R.canDiscard(run, sel)) { doDiscard(); return; }
+        sel = before.includes(id) ? before : before.concat(id);
+        drawHand();
+        return;
+      }
+      lastTap = { id, t: now };
       sel = sel.includes(id) ? sel.filter((x) => x !== id) : sel.concat(id);
       drawHand();
     };
@@ -418,8 +437,8 @@ function drawActions() {
   const playB = btn(kind === 'win' ? txt('rogue.playHand') : kind === 'group' ? txt('rogue.playGroup', { n: R.playGroups(run, sel).length }) : txt('rogue.play'), 'rg-play', () => doPlay());
   if (kind === 'group' && !r.melds.length) playB.appendChild(el('small', '', txt('rogue.opensHand')));
   playB.disabled = busy || !kind;
-  const fee = run.blind === 2 ? bossById(run.boss).discardFee || 0 : 0;
-  const disB = btn(sel.length > lim.swap ? txt('rogue.discardMax', { n: lim.swap }) : sel.length ? txt('rogue.discardN', { n: sel.length }) : txt('rogue.discard'), 'rg-discard', () => doDiscard());
+  const fee = R.discardFee(run);
+  const disB = btn(sel.length > lim.swap ? (lim.swap === 1 ? txt('rogue.discardOne') : txt('rogue.discardMax', { n: lim.swap })) : sel.length ? txt('rogue.discardN', { n: sel.length }) : txt('rogue.discard'), 'rg-discard', () => doDiscard());
   disB.disabled = busy || !R.canDiscard(run, sel);
   if (fee) disB.appendChild(el('small', '', txt('rogue.discardFee', { money: money(fee) })));
   const clear = btn(txt('rogue.clear'), 'ghost small', () => { sel = []; drawHand(); });
@@ -583,7 +602,7 @@ function offer(it, kind, i) {
     name = txt(`rogue.pack.${it.id}.name`); text = txt(`rogue.pack.${it.id}.text`);
   } else {
     card = el('div', 'rg-card voucher', `<span class="rg-icon">${ICONS[it.id]}</span><b>${txt(`rogue.voucher.${it.id}.name`)}</b>`);
-    name = txt(`rogue.voucher.${it.id}.name`); text = txt(`rogue.voucher.${it.id}.text`);
+    name = txt(`rogue.voucher.${it.id}.name`); text = voucherText(it.id);
   }
   o.appendChild(el('span', 'rg-price', it.sold ? txt('rogue.sold') : it.price ? money(it.price) : txt('rogue.free')));
   o.appendChild(card);
@@ -692,7 +711,7 @@ function runInfoSheet() {
     card.appendChild(t);
     card.appendChild(el('h3', 'rg-sub', txt('rogue.vouchers')));
     if (!run.vouchers.length) card.appendChild(el('p', 'sub', txt('rogue.noVouchers')));
-    for (const v of run.vouchers) card.appendChild(el('p', '', `${ICONS[v]} <b>${txt(`rogue.voucher.${v}.name`)}</b>: ${txt(`rogue.voucher.${v}.text`)}`));
+    for (const v of run.vouchers) card.appendChild(el('p', '', `${ICONS[v]} <b>${txt(`rogue.voucher.${v}.name`)}</b>: ${voucherText(v)}`));
     card.appendChild(el('h3', 'rg-sub', txt('rogue.thisBoss')));
     card.appendChild(el('p', '', `<b>${txt(`rogue.boss.${run.boss}.name`)}</b>: ${bossText(run.boss)}`));
   });

@@ -11,7 +11,8 @@
 // and charms add theirs, tile by tile and then for the hand.
 //
 // ctx, as charms see it: { win, open, names (Set of yaku names), yakuCount (yaku other than dora),
-//   han, fu, trips, seqs, tiles (types of the scored tiles), discards, money, isDora(t, id) }
+//   han, fu, trips, seqs, tiles (types of the scored tiles), discards, single (single discard
+//   mode), money, isDora(t, id) }
 
 import { counts, doraOf, isRed, isHonor, suitOf, typeOf } from '../tiles.js';
 import { basePoints, decompositions, scoreWin } from '../score.js';
@@ -229,7 +230,7 @@ function build(ids, w, r) {
   const base = { chips, mult };
   const ctx = {
     win: true, open: melds.length > 0, names: new Set(yaku.map((y) => y.name)), yakuCount: yaku.filter((y) => !DORA_NAMES.has(y.name)).length,
-    han, fu, trips, seqs, tiles: scored.map(typeOf), discards: r.discards, money: r.money, isDora,
+    han, fu, trips, seqs, tiles: scored.map(typeOf), discards: r.discards, single: !!r.single, money: r.money, isDora,
   };
   const active = activeCharms(r.charms);
   const apply = (eff, extra) => {

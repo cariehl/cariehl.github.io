@@ -80,6 +80,8 @@ export function settingToggles(card, only = null) {
     tog('redTint', txt('settings.redTint'), { demo: () => tileRow([16, 52, 88]) });
     tog('doraTint', txt('settings.doraTint'), { demo: () => tileRow([60, 16], [60, 16]) });
     tog('rogueHints', txt('settings.rogueHints'), { hint: txt('settings.rogueHints.hint') });
+    tog('rogueSingle', txt('settings.rogueSingle'), { hint: txt('settings.rogueSingle.hint') });
+    tog('rogueDoubleTap', txt('settings.rogueDoubleTap'), { hint: txt('settings.rogueDoubleTap.hint') });
     return;
   }
   const mode = only || 'riichi';
