@@ -1287,6 +1287,8 @@ export default {
   "settings.hintBtn.hint": "It turns the hints on until you discard, and hides while they’re already on.",
   "settings.redTint": "Red five shading",
   "settings.doraTint": "Dora shading",
+  "settings.rogueHints": "Winning hand hints",
+  "settings.rogueHints.hint": "A line above your tiles says how many tiles you are from a winning hand, and a Pick my best win button picks the best one when your tiles hold it.",
   "settings.autoDiscard": "Auto-discard in riichi",
   "settings.autoDiscard.hint": "After you declare riichi, each tile you draw is discarded for you.",
   "settings.demo.furiten": "Furiten",

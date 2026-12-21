@@ -11,7 +11,7 @@ import { txt, paras } from '../text.js';
 import { $, btn, el, fmt, show, sleep } from './dom.js';
 import { setDoraTypes, tileEl } from './tile-els.js';
 import { ask, openSheet, sheetHead } from './sheets.js';
-import { readJSON, writeJSON } from './state.js';
+import { readJSON, settings, writeJSON } from './state.js';
 import { settingToggles } from './settings-sheet.js';
 
 export const RUN_KEY = 'lantern-riichi.rogue.v1';
@@ -343,7 +343,9 @@ function drawPreview() {
   const name = $('#rgHname'), chips = $('#rgChips'), mult = $('#rgMult'), yk = $('#rgYaku');
   if (!name || busy) return;
   $('#rgStage').innerHTML = '';
+  // how far the hand is from a win: only with the hints setting on
   const away = awayFromWin(r.hand, r.melds.length);
+  $('#rgAway').hidden = !settings.rogueHints;
   $('#rgAway').innerHTML = away < 0 ? txt('rogue.awayWin') : txt('rogue.away', { n: away + 1 });
   $('#rgAway').classList.toggle('win', away < 0);
   const cm = $('.rg-cm');
@@ -397,7 +399,7 @@ function drawActions() {
     return;
   }
   const lim = R.limits(run);
-  const wins = winsInside(r.hand, r.melds.length);
+  const wins = settings.rogueHints ? winsInside(r.hand, r.melds.length) : [];
   const find = btn(txt('rogue.findWin'), 'ghost small rg-find', () => {
     if (busy) return;
     const ctx = R.scoreContext(run);

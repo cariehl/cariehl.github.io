@@ -79,6 +79,7 @@ export function settingToggles(card, only = null) {
     styleRow(card);
     tog('redTint', txt('settings.redTint'), { demo: () => tileRow([16, 52, 88]) });
     tog('doraTint', txt('settings.doraTint'), { demo: () => tileRow([60, 16], [60, 16]) });
+    tog('rogueHints', txt('settings.rogueHints'), { hint: txt('settings.rogueHints.hint') });
     return;
   }
   const mode = only || 'riichi';
