@@ -1,0 +1,148 @@
+// The roguelite's pieces: yaku families (levelled up by scrolls), charms, vouchers, boss blinds,
+// skip tags, and the numbers a run is built on. No DOM. Their names and descriptions are in
+// text/rogue.md (rogue.charm.<id>.name and .text, and so on).
+//
+// Each charm can have:
+//   tile(ctx, t)   once for every scored tile, in hand order: returns { chips, mult, xmult } or nothing
+//   again(ctx, t)  how many extra times a scored tile counts (each time runs the tile hooks again)
+//   hand(ctx)      once after the tiles: returns { chips, mult, xmult } or nothing
+//   grow(ctx, c)   before the hand is scored, to change the charm's own count (c.n)
+//   mods           passive changes to the run: handSize, hands, discards, swap, dora, slots
+//   money(run, c)  coins it pays at the end of a won round
+//   onDiscard(run, ids, c), onScroll(run, c), burn (a 1 in `burn` chance to break at round end)
+// ctx is described in js/rogue/score.js.
+
+import { isDragon, isHonor, isTerminal, isWind, numOf, suitOf } from '../tiles.js';
+
+export const BASE = { discards: 4, handSize: 20, swap: 5, slots: 5, consumables: 2, dora: 1, money: 4, interestCap: 5, reroll: 5 };
+export const ANTES = 8;
+// the first blind's target in each ante; the small blind needs this, the big blind 1.5×, the boss 2×
+export const ANTE_BASE = [240, 640, 1400, 3200, 6400, 12000, 20000, 32000];
+export const BLIND_MULT = [1, 1.5, 2];
+export const BLIND_REWARD = [3, 4, 5];
+
+// a scored tile's chips: its number, or 10 for winds and dragons
+export const tileChips = (t) => (isHonor(t) ? 10 : numOf(t));
+
+// Yaku families: each scroll levels one up. Above level 1, every yaku of the family in a played
+// hand adds `chips` and `mult` again for each extra level.
+export const FAMILIES = [
+  { id: 'tsumo', chips: 10, mult: 1, yaku: ['Fully Concealed Hand'] },
+  { id: 'pinfu', chips: 15, mult: 1, yaku: ['Pinfu'] },
+  { id: 'tanyao', chips: 15, mult: 1, yaku: ['All Simples'] },
+  { id: 'peiko', chips: 20, mult: 1, yaku: ['Pure Double Sequence', 'Twice Pure Double Sequence'] },
+  { id: 'yakuhai', chips: 15, mult: 1, yaku: ['White Dragon', 'Green Dragon', 'Red Dragon', 'Seat Wind', 'Round Wind'] },
+  { id: 'chiitoi', chips: 20, mult: 2, yaku: ['Seven Pairs'] },
+  { id: 'sanshoku', chips: 25, mult: 2, yaku: ['Mixed Triple Sequence', 'Triple Triplets'] },
+  { id: 'ittsu', chips: 25, mult: 2, yaku: ['Pure Straight'] },
+  { id: 'toitoi', chips: 25, mult: 2, yaku: ['All Triplets', 'Three Concealed Triplets'] },
+  { id: 'chanta', chips: 25, mult: 2, yaku: ['Half Outside Hand', 'Terminals in All Sets', 'All Terminals and Honors'] },
+  { id: 'honitsu', chips: 30, mult: 2, yaku: ['Half Flush'] },
+  { id: 'chinitsu', chips: 35, mult: 3, yaku: ['Full Flush'] },
+  { id: 'shousangen', chips: 30, mult: 2, yaku: ['Little Three Dragons'] },
+  { id: 'riichi', chips: 15, mult: 1, yaku: ['Riichi', 'Ippatsu'] },
+  { id: 'dora', chips: 10, mult: 1, yaku: ['Dora', 'Red Five', 'Ura Dora'] },
+  { id: 'yakuman', chips: 50, mult: 5, yaku: [] },
+];
+const FAMILY_OF = new Map(FAMILIES.flatMap((f) => f.yaku.map((y) => [y, f.id])));
+export const familyOf = (yakuName, yakuman) => (yakuman ? 'yakuman' : FAMILY_OF.get(yakuName) || 'tsumo');
+// families a scroll can level
+export const SCROLLS = FAMILIES.map((f) => f.id);
+
+const has = (ctx, ...names) => names.some((n) => ctx.names.has(n));
+const count = (tiles, f) => tiles.filter(f).length;
+
+export const CHARMS = [
+  // ---- common
+  { id: 'lucky-cat', rarity: 0, cost: 4, hand: () => ({ mult: 4 }) },
+  { id: 'abacus', rarity: 0, cost: 4, hand: () => ({ chips: 30 }) },
+  { id: 'bamboo', rarity: 0, cost: 5, tile: (ctx, t) => (t < 27 && suitOf(t) === 2 ? { mult: 1 } : null) },
+  { id: 'circles', rarity: 0, cost: 5, tile: (ctx, t) => (t < 27 && suitOf(t) === 1 ? { mult: 1 } : null) },
+  { id: 'characters', rarity: 0, cost: 5, tile: (ctx, t) => (t < 27 && suitOf(t) === 0 ? { mult: 1 } : null) },
+  { id: 'vane', rarity: 0, cost: 5, tile: (ctx, t) => (isWind(t) ? { chips: 12 } : null) },
+  { id: 'pearl', rarity: 0, cost: 5, tile: (ctx, t) => (isDragon(t) ? { mult: 2 } : null) },
+  { id: 'gate', rarity: 0, cost: 4, tile: (ctx, t) => (isTerminal(t) ? { chips: 8 } : null) },
+  { id: 'odd', rarity: 0, cost: 4, tile: (ctx, t) => (t < 27 && numOf(t) % 2 === 1 ? { chips: 5 } : null) },
+  { id: 'even', rarity: 0, cost: 4, tile: (ctx, t) => (t < 27 && numOf(t) % 2 === 0 ? { mult: 1 } : null) },
+  { id: 'rice', rarity: 0, cost: 5, hand: (ctx) => (has(ctx, 'All Simples') ? { mult: 8 } : null) },
+  { id: 'calm', rarity: 0, cost: 5, hand: (ctx) => (has(ctx, 'Pinfu') ? { mult: 8 } : null) },
+  { id: 'twins', rarity: 0, cost: 5, hand: (ctx) => (has(ctx, 'Seven Pairs') ? { mult: 15 } : null) },
+  { id: 'stone', rarity: 0, cost: 5, hand: (ctx) => (ctx.trips > 0 ? { chips: 50 } : null) },
+  { id: 'ladder', rarity: 0, cost: 4, hand: (ctx) => (ctx.seqs > 0 ? { chips: 10 * ctx.seqs } : null) },
+  { id: 'purse', rarity: 0, cost: 5, money: () => 3 },
+  { id: 'hermit', rarity: 0, cost: 5, hand: (ctx) => (ctx.discards === 0 ? { mult: 15 } : null) },
+  { id: 'flags', rarity: 0, cost: 5, hand: (ctx) => (ctx.discards > 0 ? { chips: 30 * ctx.discards } : null) },
+  { id: 'paper', rarity: 0, cost: 5, hand: () => ({ mult: 15 }), burn: 6 },
+  // ---- uncommon
+  { id: 'gold-leaf', rarity: 1, cost: 6, tile: (ctx, t, id) => (ctx.isDora(t, id) ? { mult: 3 } : null) },
+  { id: 'stick', rarity: 1, cost: 7, ippatsu: true },
+  { id: 'indicator', rarity: 1, cost: 6, mods: { dora: 1 } },
+  { id: 'pockets', rarity: 1, cost: 6, mods: { handSize: 1 } },
+  { id: 'sweep', rarity: 1, cost: 6, mods: { swap: 2 } },
+  { id: 'extra-wall', rarity: 1, cost: 6, mods: { discards: 1 } },
+  { id: 'tide', rarity: 1, cost: 6, onDiscard: (run, ids, c) => { c.n = (c.n || 0) + 3 * ids.length; }, hand: (ctx, c) => (c.n ? { chips: c.n } : null) },
+  { id: 'chain', rarity: 1, cost: 7, grow: (ctx, c) => { if (ctx.win) c.n = (c.n || 0) + 1; }, hand: (ctx, c) => (c.n ? { mult: c.n } : null) },
+  { id: 'scholar', rarity: 1, cost: 6, hand: (ctx) => (ctx.yakuCount ? { mult: 3 * ctx.yakuCount } : null) },
+  { id: 'thread', rarity: 1, cost: 7, hand: (ctx) => (has(ctx, 'Half Flush', 'Full Flush') ? { xmult: 2 } : null) },
+  { id: 'bell', rarity: 1, cost: 6, again: (ctx, t) => (isHonor(t) ? 1 : 0) },
+  { id: 'closed-door', rarity: 1, cost: 6, hand: (ctx) => (ctx.win && !ctx.open ? { xmult: 2 } : null) },
+  { id: 'open-road', rarity: 1, cost: 6, hand: (ctx) => (ctx.open ? { mult: 12 } : null) },
+  { id: 'fu', rarity: 1, cost: 6, hand: (ctx) => (ctx.fu ? { chips: ctx.fu } : null) },
+  { id: 'lender', rarity: 1, cost: 5, hand: (ctx) => (ctx.money >= 5 ? { mult: 2 * Math.floor(ctx.money / 5) } : null) },
+  { id: 'seasons', rarity: 1, cost: 6, hand: (ctx) => ([0, 1, 2].every((s) => ctx.tiles.some((t) => t < 27 && suitOf(t) === s)) && ctx.tiles.some(isHonor) ? { xmult: 3 } : null) },
+  { id: 'stargazer', rarity: 1, cost: 6, onScroll: (run, c) => { c.n = (c.n || 0) + 1; }, hand: (ctx, c) => (c.n ? { xmult: 1 + c.n / 10 } : null) },
+  // ---- rare
+  { id: 'golden', rarity: 2, cost: 8, hand: (ctx) => (ctx.han >= 5 ? { xmult: 3 } : null) },
+  { id: 'kirin', rarity: 2, cost: 8, hand: (ctx) => (ctx.yakuCount >= 3 ? { xmult: 2 } : null) },
+  { id: 'mirror', rarity: 2, cost: 10, mirror: true },
+  { id: 'crane', rarity: 2, cost: 9, tile: (ctx, t) => (isTerminal(t) || isHonor(t) ? { xmult: 1.2 } : null) },
+];
+export const charmById = (id) => CHARMS.find((c) => c.id === id);
+// the picture on each charm and voucher card
+export const ICONS = {
+  'lucky-cat': '🐱', abacus: '🧮', bamboo: '🎋', circles: '🌕', characters: '🖌️', vane: '🌬️', pearl: '🐉', gate: '⛩️',
+  odd: '🎲', even: '⚖️', rice: '🍚', calm: '🍵', twins: '🎎', stone: '🪨', ladder: '🪜', purse: '👛', hermit: '🏔️',
+  flags: '🎏', paper: '🏮', 'gold-leaf': '✨', stick: '🥢', indicator: '🔦', pockets: '👘', sweep: '🪭', 'extra-wall': '🧱',
+  tide: '🌊', chain: '⛓️', scholar: '🎓', thread: '🧵', bell: '🔔', 'closed-door': '🚪', 'open-road': '🛤️', fu: '🀄',
+  lender: '💰', seasons: '🍂', stargazer: '🔭', golden: '🐲', kirin: '🦄', mirror: '🪞', crane: '🦢',
+  broom: '🧹', tray: '🗄️', shelf: '🪑', haggler: '🏷️', reshuffle: '🔄', savings: '🏦', case: '🧰', lamp: '💡',
+  coin: '🪙', 'charm-pack': '🎁', 'scroll-pack': '📜', coupon: '🎟️', charm: '🎁', scroll: '📜',
+};
+export const RARITY_WEIGHTS = [70, 25, 5];
+
+export const VOUCHERS = [
+  { id: 'broom', mods: { discards: 1 } },
+  { id: 'tray', mods: { handSize: 1 } },
+  { id: 'shelf', mods: { slots: 1 } },
+  { id: 'haggler', discount: 0.25 },
+  { id: 'reshuffle', rerollOff: 2 },
+  { id: 'savings', interestCap: 10 },
+  { id: 'case', mods: { consumables: 1 } },
+  { id: 'lamp', mods: { dora: 1 } },
+];
+export const VOUCHER_COST = 10;
+export const voucherById = (id) => VOUCHERS.find((v) => v.id === id);
+
+// Boss blinds. `target` replaces the boss's 2× when it has one; closedOnly bars group plays.
+export const BOSSES = [
+  { id: 'wall', target: 4, minAnte: 2 },
+  { id: 'hush', honorChips: 0 },
+  { id: 'drought', mods: { discards: -2 }, minAnte: 2 },
+  { id: 'gate', closedOnly: true, minAnte: 2 },
+  { id: 'fog', noDora: true },
+  { id: 'flint', halveBase: true },
+  { id: 'river', deadSuit: true },
+  { id: 'pinch', mods: { handSize: -2 }, minAnte: 2 },
+  { id: 'hook', hook: 2 },
+  { id: 'tax', discardFee: 1 },
+];
+export const bossById = (id) => BOSSES.find((b) => b.id === id);
+
+// Skipping a small or big blind earns one of these.
+export const TAGS = ['coin', 'charm-pack', 'scroll-pack', 'coupon'];
+
+export const PACKS = [
+  { id: 'charm', cost: 4, choices: 3 },
+  { id: 'scroll', cost: 4, choices: 3 },
+];
+export const SCROLL_COST = 3;

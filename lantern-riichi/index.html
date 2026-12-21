@@ -57,6 +57,7 @@
     <div class="menu-btns" data-g="7">
       <button class="btn big" id="startBtn"></button>
       <button class="btn big ghost" id="continueBtn" data-t-html="menu.continue" hidden>Continue<small>Your saved game</small></button>
+      <button class="btn big ghost rogue-btn" id="rogueBtn" hidden></button>
     </div>
     <div class="menu-links" data-g="7">
       <button class="btn ghost" id="historyBtn" data-t="menu.history">Game History</button>
@@ -108,6 +109,8 @@
   <aside id="hudL" class="hud-side" hidden><div class="fx-head"><div class="fx-tabs"></div></div><div class="fx-body"></div></aside>
   <aside id="hudR" class="hud-side" hidden><div class="fx-head"><div class="fx-tabs"></div></div><div class="fx-body"></div></aside>
 </div>
+
+<div id="rogue" class="screen" hidden></div>
 
 <div id="history" class="screen" hidden>
   <header class="page-bar"><button class="icon-btn" id="historyBack" data-t-aria="history.back" aria-label="Back">←</button><h1 data-t="menu.history">Game History</h1><span></span></header>

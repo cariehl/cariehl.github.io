@@ -13,6 +13,8 @@ export const KEYS = [
   'lantern-riichi.save.v1',
   'lantern-riichi.cards.v1',
   'lantern-riichi.amcard.v1',
+  'lantern-riichi.rogue.v1',
+  'lantern-riichi.roguestats.v1',
 ];
 // When you last exported. Not itself backed up.
 export const META_KEY = 'lantern-riichi.backup.v1';

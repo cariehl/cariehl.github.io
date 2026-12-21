@@ -227,8 +227,8 @@
    ]
   },
   "lantern-riichi": {
-   "version": "9ee2b4b5c409",
-   "bytes": 754358,
+   "version": "9c0ce1b67cf8",
+   "bytes": 856053,
    "files": [
     "lantern-riichi/",
     "lantern-riichi/css/style.css",
@@ -257,6 +257,9 @@
     "lantern-riichi/js/morph.js",
     "lantern-riichi/js/replay-view.js",
     "lantern-riichi/js/replay.js",
+    "lantern-riichi/js/rogue/rules.js",
+    "lantern-riichi/js/rogue/run.js",
+    "lantern-riichi/js/rogue/score.js",
     "lantern-riichi/js/score-badge.js",
     "lantern-riichi/js/score.js",
     "lantern-riichi/js/shanten.js",
@@ -276,6 +279,7 @@
     "lantern-riichi/js/ui/menu.js",
     "lantern-riichi/js/ui/play.js",
     "lantern-riichi/js/ui/results.js",
+    "lantern-riichi/js/ui/rogue.js",
     "lantern-riichi/js/ui/settings-sheet.js",
     "lantern-riichi/js/ui/sheets.js",
     "lantern-riichi/js/ui/state.js",

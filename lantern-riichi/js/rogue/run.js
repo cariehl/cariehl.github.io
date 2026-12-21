@@ -1,0 +1,437 @@
+// A roguelite run of riichi: eight antes of three blinds each (small, big, boss). In a round you
+// hold a big hand of tiles and build one hand from it: discards swap tiles, groups played one at a
+// time sit on the table (opening the hand) and draw replacements, and the play that finishes the
+// hand scores chips × mult (js/rogue/score.js). The round is won if that reaches the blind's
+// target. Declaring riichi before your first move keeps the hand closed. Won rounds pay coins to spend in the shop on charms, scrolls (which level up
+// yaku), packs and vouchers.
+//
+// The run is a plain object, saved as JSON after every action; every random choice comes from
+// its own seeded generator (run.rng), so a saved run carries on exactly where it was.
+// No DOM.
+
+import { typeOf } from '../tiles.js';
+import { ANTES, ANTE_BASE, BASE, BLIND_MULT, BLIND_REWARD, BOSSES, CHARMS, PACKS, RARITY_WEIGHTS, SCROLLS, SCROLL_COST, TAGS, VOUCHERS, VOUCHER_COST, bossById, charmById, voucherById } from './rules.js';
+import { awayFromWin, completes, groupKind, hasGroup, scorePlay, splitGroups } from './score.js';
+
+export const RUN_VERSION = 1;
+
+// ---------------------------------------------------------------- randomness
+
+export function rand(run) {
+  run.rng = (run.rng + 0x6d2b79f5) >>> 0;
+  let t = run.rng;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const randInt = (run, n) => Math.floor(rand(run) * n);
+const pickOne = (run, list) => list[randInt(run, list.length)];
+function shuffle(run, a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = randInt(run, i + 1); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+// ---------------------------------------------------------------- a new run
+
+export function newRun(seed = (Math.random() * 2 ** 32) >>> 0, seat = 0) {
+  const run = {
+    v: RUN_VERSION, seed, rng: seed >>> 0, ante: 1, blind: 0, phase: 'select',
+    seat, money: BASE.money, charms: [], scrolls: [], levels: {}, vouchers: [],
+    boss: null, deadSuit: 0, voucherOffer: null, coupon: false, tags: [],
+    shop: null, pack: null, round: null, cashout: null, endless: false, usedBosses: [],
+    stats: { best: 0, bestName: null, played: 0, wins: 0, rounds: 0 },
+  };
+  newAnte(run);
+  return run;
+}
+
+function newAnte(run) {
+  const fresh = BOSSES.filter((b) => (b.minAnte || 1) <= run.ante && !run.usedBosses.includes(b.id));
+  const pool = fresh.length ? fresh : BOSSES.filter((b) => (b.minAnte || 1) <= run.ante);
+  const boss = pickOne(run, pool);
+  run.boss = boss.id;
+  run.usedBosses.push(boss.id);
+  run.deadSuit = randInt(run, 3);
+  const left = VOUCHERS.filter((v) => !run.vouchers.includes(v.id));
+  run.voucherOffer = left.length ? pickOne(run, left).id : null;
+}
+
+// ---------------------------------------------------------------- what the run allows now
+
+// Hands, discards, hand size and so on, after charms, vouchers and (in a boss round) the boss.
+export function limits(run, blind = run.blind) {
+  const m = { ...BASE };
+  const add = (mods) => { for (const k in mods || {}) m[k] += mods[k]; };
+  for (const c of run.charms) add(charmById(c.id).mods);
+  for (const v of run.vouchers) {
+    const d = voucherById(v);
+    add(d.mods);
+    if (d.interestCap) m.interestCap = d.interestCap;
+    if (d.rerollOff) m.reroll -= d.rerollOff;
+  }
+  if (blind === 2) add(bossById(run.boss).mods);
+  m.discards = Math.max(0, m.discards);
+  m.handSize = Math.max(14, m.handSize);
+  m.reroll = Math.max(1, m.reroll);
+  return m;
+}
+
+export const discountOf = (run) => run.vouchers.reduce((s, v) => s + (voucherById(v).discount || 0), 0);
+export const priceOf = (run, cost) => Math.max(1, Math.floor(cost * (1 - discountOf(run))));
+export const sellPrice = (id) => Math.max(1, Math.floor(charmById(id).cost / 2));
+
+function niceNumber(x) {
+  const p = 10 ** Math.max(0, Math.floor(Math.log10(x)) - 1);
+  return Math.round(x / p) * p;
+}
+export function anteBase(ante) {
+  if (ante <= ANTES) return ANTE_BASE[ante - 1];
+  return niceNumber(ANTE_BASE[ANTES - 1] * 1.6 ** (ante - ANTES));
+}
+export function blindTarget(run, ante = run.ante, blind = run.blind) {
+  const mult = blind === 2 ? (bossById(run.boss).target ?? BLIND_MULT[2]) : BLIND_MULT[blind];
+  return Math.round(anteBase(ante) * mult);
+}
+export const roundWind = (ante) => (ante - 1) % 4;
+export const seatWind = (run) => run.seat || 0;
+
+// Your seat wind (0 East .. 3 North) is picked before the run's first blind and then stays.
+export const canPickSeat = (run) => run.phase === 'select' && run.ante === 1 && run.blind === 0 && !run.stats.rounds && !run.endless;
+export function pickSeat(run, seat) {
+  if (!canPickSeat(run) || !(seat >= 0 && seat < 4)) return false;
+  run.seat = seat;
+  return true;
+}
+
+// ---------------------------------------------------------------- blinds
+
+export function selectBlind(run) {
+  if (run.phase !== 'select') return false;
+  const lim = limits(run);
+  const wall = shuffle(run, [...Array(136).keys()]);
+  const dora = wall.splice(0, lim.dora).map(typeOf);
+  const ura = wall.splice(0, lim.dora).map(typeOf);
+  run.round = {
+    target: blindTarget(run), score: 0, discards: lim.discards,
+    wall, dora, ura, hand: [], melds: [], riichi: false, acted: false,
+  };
+  draw(run);
+  run.phase = 'round';
+  checkStuck(run);
+  return true;
+}
+
+// Skipping the small or big blind earns a tag.
+export function skipBlind(run) {
+  if (run.phase !== 'select' || run.blind === 2) return null;
+  const tag = pickOne(run, TAGS);
+  run.blind++;
+  run.stats.skipped = (run.stats.skipped || 0) + 1;
+  if (tag === 'coin') run.money += 10;
+  else if (tag === 'coupon') run.coupon = true;
+  else openPack(run, tag === 'charm-pack' ? 'charm' : 'scroll', 'select');
+  return tag;
+}
+
+function draw(run) {
+  const r = run.round;
+  const size = limits(run).handSize;
+  while (r.hand.length < size && r.wall.length) r.hand.push(r.wall.shift());
+}
+
+// What score.js needs to know about the run right now.
+export function scoreContext(run) {
+  const r = run.round;
+  const boss = run.blind === 2 ? bossById(run.boss) : null;
+  return {
+    charms: run.charms, levels: run.levels, wind: roundWind(run.ante), seat: seatWind(run), dora: r.dora, ura: r.ura,
+    riichi: r.riichi, ippatsu: run.charms.some((c) => charmById(c.id).ippatsu), noDora: !!boss?.noDora, boss, deadSuit: run.deadSuit,
+    money: run.money, discards: r.discards, melds: r.melds,
+  };
+}
+
+const inHand = (run, ids) => ids.length && new Set(ids).size === ids.length && ids.every((id) => run.round.hand.includes(id));
+
+const discardFee = (run) => (run.blind === 2 ? bossById(run.boss).discardFee || 0 : 0);
+const canAnyDiscard = (run) => run.round.discards > 0 && run.money >= discardFee(run);
+
+export function canDiscard(run, ids) {
+  if (run.phase !== 'round' || !canAnyDiscard(run) || !inHand(run, ids)) return false;
+  return ids.length <= limits(run).swap;
+}
+
+// Riichi: only before your first discard or play, and only while the hand is closed. It keeps the
+// hand closed: no more groups played on their own.
+export const canRiichi = (run) => run.phase === 'round' && !run.round.acted && !run.round.riichi && !run.round.melds.length;
+export function declareRiichi(run) {
+  if (!canRiichi(run)) return false;
+  run.round.riichi = true;
+  return true;
+}
+
+// Whether groups may be played on their own right now.
+export const groupsAllowed = (run) => !run.round.riichi && run.round.melds.length < 4 && !(run.blind === 2 && bossById(run.boss).closedOnly);
+
+// What playing `ids` would do: 'win' (finishes the hand), 'group' (one or more whole runs,
+// triplets or quads set on the table) or null (not a play you can make).
+export function playKind(run, ids) {
+  if (run.phase !== 'round' || !inHand(run, ids)) return null;
+  const r = run.round;
+  if (completes(ids, r.melds.length)) return 'win';
+  if (groupsAllowed(run) && playGroups(run, ids)) return 'group';
+  return null;
+}
+
+// The groups `ids` would go down as, or null; never more than the table has room for.
+export const playGroups = (run, ids) => splitGroups(ids, 4 - run.round.melds.length);
+
+// Out of moves: no discards left, nothing finishes the hand, and no group can be played.
+export function stuck(run) {
+  const r = run.round;
+  if (canAnyDiscard(run)) return false;
+  if (awayFromWin(r.hand, r.melds.length) < 0) return false;
+  return !(groupsAllowed(run) && hasGroup(r.hand));
+}
+function checkStuck(run) {
+  if (run.phase === 'round' && stuck(run)) { run.phase = 'over'; run.lost = 'stuck'; }
+}
+
+export function discard(run, ids) {
+  if (!canDiscard(run, ids)) return false;
+  const r = run.round;
+  r.discards--;
+  r.acted = true;
+  run.money -= discardFee(run);
+  r.hand = r.hand.filter((id) => !ids.includes(id));
+  for (const c of run.charms) charmById(c.id).onDiscard?.(run, ids, c);
+  draw(run);
+  checkStuck(run);
+  return true;
+}
+
+export const canPlay = (run, ids) => !!playKind(run, ids);
+
+// Plays the tiles. Groups go on the table and the hand refills; returns { kind: 'group', groups }.
+// The play that finishes the hand scores it (see score.js) and ends the round; returns the score
+// with kind 'win' and outcome 'won' or 'lost'.
+export function play(run, ids) {
+  const kind = playKind(run, ids);
+  if (!kind) return null;
+  const r = run.round;
+  r.acted = true;
+  if (kind === 'group') {
+    const groups = playGroups(run, ids);
+    for (const g of groups) r.melds.push({ kind: groupKind(g), tiles: g });
+    r.hand = r.hand.filter((id) => !ids.includes(id));
+    const hook = run.blind === 2 ? bossById(run.boss).hook || 0 : 0;
+    let hooked = [];
+    if (hook) {
+      hooked = shuffle(run, r.hand.slice()).slice(0, hook);
+      r.hand = r.hand.filter((id) => !hooked.includes(id));
+    }
+    draw(run);
+    checkStuck(run);
+    return { kind, groups, hooked, outcome: run.phase === 'over' ? 'lost' : null };
+  }
+  const res = scorePlay(ids, scoreContext(run));
+  for (const g of res.grown) run.charms[g.at].n = g.n;
+  r.score = res.total;
+  r.hand = r.hand.filter((id) => !ids.includes(id));
+  run.stats.played++;
+  if (res.total > run.stats.best) { run.stats.best = res.total; run.stats.bestName = res.yaku.filter((y) => y.fam !== 'dora').map((y) => y.name); }
+  let outcome;
+  if (r.score >= r.target) { run.stats.wins++; winRound(run); outcome = 'won'; }
+  else { run.phase = 'over'; run.lost = 'short'; outcome = 'lost'; }
+  return { ...res, kind, outcome };
+}
+
+function winRound(run) {
+  const r = run.round;
+  const lim = limits(run);
+  const lines = [];
+  lines.push({ k: 'blind', n: BLIND_REWARD[run.blind] });
+  if (r.discards) lines.push({ k: 'discards', n: r.discards, count: r.discards });
+  for (const c of run.charms) {
+    const m = charmById(c.id).money?.(run, c);
+    if (m) lines.push({ k: 'charm', id: c.id, n: m });
+  }
+  const interest = Math.min(lim.interestCap, Math.floor(run.money / 5));
+  if (interest) lines.push({ k: 'interest', n: interest });
+  // charms that may break do so now
+  const burnt = [];
+  run.charms = run.charms.filter((c) => {
+    const b = charmById(c.id).burn;
+    if (b && randInt(run, b) === 0) { burnt.push(c.id); return false; }
+    return true;
+  });
+  run.stats.rounds++;
+  run.cashout = { lines, total: lines.reduce((s, l) => s + l.n, 0), burnt, score: r.score, target: r.target };
+  run.phase = 'cashout';
+}
+
+export function cashOut(run) {
+  if (run.phase !== 'cashout') return false;
+  run.money += run.cashout.total;
+  run.cashout = null;
+  run.round = null;
+  if (run.blind === 2) {
+    if (run.ante === ANTES && !run.endless) {
+      run.phase = 'won';
+      run.stats.wonAt = run.stats.played;
+      return true;
+    }
+    run.ante++;
+    run.blind = 0;
+    newAnte(run);
+  } else run.blind++;
+  openShop(run);
+  return true;
+}
+
+// After winning ante 8: keep playing past it.
+export function goEndless(run) {
+  if (run.phase !== 'won') return false;
+  run.endless = true;
+  run.ante++;
+  run.blind = 0;
+  newAnte(run);
+  openShop(run);
+  return true;
+}
+
+// ---------------------------------------------------------------- the shop
+
+function weightedCharm(run, exclude) {
+  const owned = new Set(run.charms.map((c) => c.id).concat(exclude));
+  const roll = rand(run) * 100;
+  let rarity = roll < RARITY_WEIGHTS[0] ? 0 : roll < RARITY_WEIGHTS[0] + RARITY_WEIGHTS[1] ? 1 : 2;
+  for (; rarity >= 0; rarity--) {
+    const pool = CHARMS.filter((c) => c.rarity === rarity && !owned.has(c.id));
+    if (pool.length) return pickOne(run, pool).id;
+  }
+  const any = CHARMS.filter((c) => !owned.has(c.id));
+  return any.length ? pickOne(run, any).id : null;
+}
+
+export const scrollPool = () => SCROLLS;
+
+function shopItems(run) {
+  const items = [];
+  for (let i = 0; i < 2; i++) {
+    if (rand(run) < 0.75) {
+      const id = weightedCharm(run, items.map((x) => x.id));
+      if (id) { items.push({ kind: 'charm', id, price: priceOf(run, charmById(id).cost) }); continue; }
+    }
+    items.push({ kind: 'scroll', id: pickOne(run, scrollPool(run)), price: priceOf(run, SCROLL_COST) });
+  }
+  if (run.coupon) { for (const it of items) it.price = 0; run.coupon = false; }
+  return items;
+}
+
+function openShop(run) {
+  run.shop = {
+    items: shopItems(run),
+    packs: [0, 1].map(() => { const p = pickOne(run, PACKS); return { id: p.id, price: priceOf(run, p.cost) }; }),
+    voucher: run.voucherOffer ? { id: run.voucherOffer, price: priceOf(run, VOUCHER_COST) } : null,
+    rerolls: 0,
+  };
+  run.phase = 'shop';
+}
+
+export const rerollCost = (run) => limits(run).reroll + run.shop.rerolls;
+
+export function reroll(run) {
+  if (run.phase !== 'shop' || run.money < rerollCost(run)) return false;
+  run.money -= rerollCost(run);
+  run.shop.rerolls++;
+  run.shop.items = shopItems(run);
+  return true;
+}
+
+export const charmRoom = (run) => run.charms.length < limits(run).slots;
+export const scrollRoom = (run) => run.scrolls.length < limits(run).consumables;
+
+export function canBuy(run, kind, i) {
+  if (run.phase !== 'shop') return false;
+  const it = kind === 'voucher' ? run.shop.voucher : run.shop[kind === 'pack' ? 'packs' : 'items'][i];
+  if (!it || it.sold || run.money < it.price) return false;
+  if (it.kind === 'charm') return charmRoom(run);
+  if (it.kind === 'scroll') return scrollRoom(run);
+  return true;
+}
+
+export function buy(run, kind, i) {
+  if (!canBuy(run, kind, i)) return false;
+  const it = kind === 'voucher' ? run.shop.voucher : run.shop[kind === 'pack' ? 'packs' : 'items'][i];
+  run.money -= it.price;
+  it.sold = true;
+  if (kind === 'voucher') { run.vouchers.push(it.id); run.voucherOffer = null; }
+  else if (kind === 'pack') openPack(run, it.id, 'shop');
+  else if (it.kind === 'charm') run.charms.push({ id: it.id });
+  else run.scrolls.push(it.id);
+  return true;
+}
+
+export function sell(run, i) {
+  const c = run.charms[i];
+  if (!c || !['shop', 'select', 'round'].includes(run.phase)) return false;
+  run.money += sellPrice(c.id);
+  run.charms.splice(i, 1);
+  return true;
+}
+
+export function moveCharm(run, from, to) {
+  if (!run.charms[from] || to < 0 || to >= run.charms.length) return false;
+  const [c] = run.charms.splice(from, 1);
+  run.charms.splice(to, 0, c);
+  return true;
+}
+
+function levelUp(run, fam) {
+  run.levels[fam] = (run.levels[fam] || 1) + 1;
+  for (const c of run.charms) charmById(c.id).onScroll?.(run, c);
+}
+
+export function readScroll(run, i) {
+  const fam = run.scrolls[i];
+  if (!fam || !['shop', 'select', 'round'].includes(run.phase)) return false;
+  run.scrolls.splice(i, 1);
+  levelUp(run, fam);
+  return true;
+}
+
+function openPack(run, kind, back) {
+  const choices = [];
+  for (let i = 0; i < 3; i++) {
+    if (kind === 'charm') { const id = weightedCharm(run, choices); if (id) choices.push(id); }
+    else {
+      const pool = scrollPool(run).filter((f) => !choices.includes(f));
+      choices.push(pickOne(run, pool));
+    }
+  }
+  run.pack = { kind, choices, back };
+  run.phase = 'pack';
+}
+
+// Takes one thing from an open pack (charms need a free slot; scrolls are read at once),
+// or none with i = -1.
+export function pickFromPack(run, i) {
+  if (run.phase !== 'pack') return false;
+  const p = run.pack;
+  if (i >= 0) {
+    const id = p.choices[i];
+    if (!id) return false;
+    if (p.kind === 'charm') { if (!charmRoom(run)) return false; run.charms.push({ id }); }
+    else levelUp(run, id);
+  }
+  run.phase = p.back;
+  run.pack = null;
+  return true;
+}
+
+export function leaveShop(run) {
+  if (run.phase !== 'shop') return false;
+  run.shop = null;
+  run.phase = 'select';
+  return true;
+}

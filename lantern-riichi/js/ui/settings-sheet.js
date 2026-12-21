@@ -12,7 +12,8 @@ import { tileEl } from './tile-els.js';
 import { txt } from '../text.js';
 
 // Settings in sections: General, then the ones for each mode. only: 'riichi', 'american' or 'chinese'
-// shows General and that mode's section (the pause menu, during a game of that mode).
+// shows General and that mode's section (the pause menu, during a game of that mode); 'rogue' only
+// the tile looks the roguelite uses.
 // Rows show rather than tell: most carry a small live example (demo) of what they change, drawn
 // with the table's own tiles and buttons, and only a short line of text where a picture can't say it.
 export function settingToggles(card, only = null) {
@@ -73,6 +74,13 @@ export function settingToggles(card, only = null) {
     card.appendChild(row);
   };
 
+  // the roguelite has no opponents or turns, so it shows only how its tiles look
+  if (only === 'rogue') {
+    styleRow(card);
+    tog('redTint', txt('settings.redTint'), { demo: () => tileRow([16, 52, 88]) });
+    tog('doraTint', txt('settings.doraTint'), { demo: () => tileRow([60, 16], [60, 16]) });
+    return;
+  }
   const mode = only || 'riichi';
   section(txt('settings.general'), txt('settings.generalNote'));
   tog('showWaits', txt('settings.showWaits'), {

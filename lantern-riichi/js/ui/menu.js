@@ -14,6 +14,7 @@ import { settingsSheet } from './settings-sheet.js';
 import { ask, openSheet, sheetHead } from './sheets.js';
 import { PER_POINT, SAVE_KEY, blurbOf, cast, isAm, modeName, myAvatar, myName, myOpps, oppKey, readJSON, saveSettings, saveWallet, settings, wallet } from './state.js';
 import { bankSheet, profileSheet, shopSheet } from './wallet-sheets.js';
+import { openRogue, savedRun } from './rogue.js';
 import { txt } from '../text.js';
 
 export function renderMenu() {
@@ -39,6 +40,10 @@ export function renderMenu() {
   }
   for (const b of document.querySelectorAll('#lengthSeg button')) b.classList.toggle('on', b.dataset.v === settings.length);
   $('#continueBtn').hidden = !readJSON(SAVE_KEY);
+  // the roguelite is a riichi mode: its button shows under Riichi, with the saved run if there is one
+  const rs = savedRun();
+  $('#rogueBtn').hidden = settings.mode !== 'riichi';
+  $('#rogueBtn').innerHTML = rs ? txt('menu.rogue.continue', { ante: rs.ante }) : txt('menu.rogue.start');
   const stakeBox = $('#stakeSeg');
   stakeBox.innerHTML = '';
   stakeBox.classList.toggle('endless', endless);
@@ -229,6 +234,7 @@ function cashOutSave(save) {
   try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
 }
 $('#continueBtn').onclick = () => { const s = readJSON(SAVE_KEY); if (s) startGame(s); };
+$('#rogueBtn').onclick = () => openRogue({ exit: () => { renderMenu(); show('menu'); } });
 $('#historyBtn').onclick = () => openHistory(settings.mode);
 $('#historyBack').onclick = () => { renderMenu(); show('menu'); };
 $('#bankBtn').onclick = () => bankSheet();
