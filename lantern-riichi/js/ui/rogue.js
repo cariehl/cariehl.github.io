@@ -20,6 +20,8 @@ export const STATS_KEY = 'lantern-riichi.roguestats.v1';
 let run = null;
 let sel = [];
 let busy = false;
+// out of moves: the last hand stays on screen until you tap Game over
+let review = false;
 let fast = false;
 let onExit = () => {};
 
@@ -47,6 +49,7 @@ export function openRogue({ exit, fresh = false } = {}) {
   if (fresh || !savedRun()) { const s = rogueStats(); s.runs++; first = s.runs === 1; writeJSON(STATS_KEY, s); }
   sel = [];
   busy = false;
+  review = false;
   save();
   show('rogue');
   render();
@@ -65,11 +68,13 @@ function leave() {
 function render() {
   const root = $('#rogue');
   root.innerHTML = '';
-  root.className = 'screen rgp-' + run.phase;
+  const looking = review && run.phase === 'over' && run.round;
+  root.className = 'screen rgp-' + (looking ? 'review' : run.phase);
   root.appendChild(topBar());
-  if (!['over', 'won'].includes(run.phase)) root.appendChild(charmRow());
+  if (looking || !['over', 'won'].includes(run.phase)) root.appendChild(charmRow());
   const body = el('div', 'rg-body');
   root.appendChild(body);
+  if (looking) { roundView(body); return; }
   ({ select: blindsView, round: roundView, cashout: (b) => b.appendChild(cashoutPanel()), shop: shopView, pack: packView, over: endView, won: endView })[run.phase](body);
 }
 
@@ -342,6 +347,12 @@ function drawPreview() {
   $('#rgAway').innerHTML = away < 0 ? txt('rogue.awayWin') : txt('rogue.away', { n: away + 1 });
   $('#rgAway').classList.toggle('win', away < 0);
   const cm = $('.rg-cm');
+  if (run.phase === 'over') {
+    cm.hidden = true;
+    name.textContent = txt('rogue.outOfMoves');
+    yk.innerHTML = `<p class="rg-note2">${txt('rogue.outOfMovesNote')}</p>`;
+    return;
+  }
   cm.hidden = false;
   yk.innerHTML = '';
   if (!sel.length) {
@@ -381,6 +392,10 @@ function drawActions() {
   const acts = $('#rgActs');
   if (!acts) return;
   acts.innerHTML = '';
+  if (run.phase === 'over') {
+    acts.appendChild(btn(txt('rogue.gameOver'), 'danger solid rg-gameover', () => { review = false; render(); }));
+    return;
+  }
   const lim = R.limits(run);
   const wins = winsInside(r.hand, r.melds.length);
   const find = btn(txt('rogue.findWin'), 'ghost small rg-find', () => {
@@ -419,7 +434,7 @@ function drawActions() {
 function afterMove() {
   sel = [];
   save();
-  if (run.phase === 'over') endRun();
+  if (run.phase === 'over') { endRun(); review = run.lost === 'stuck'; }
   render();
 }
 

@@ -7,7 +7,7 @@
 // hand gets. With groups on the table it is open, as if those sets were called.
 //
 // The hand starts from its riichi reading: chips = fu, and mult = 1 plus each yaku's han (plus its
-// family's level bonus). Then every tile of the hand adds its chips (its number, 10 for honors),
+// family's level bonus). Then every tile of the hand adds its chips (9 for 1s and 9s, 8 for 2s and 8s, down to 5 for 5s; 10 for honors),
 // and charms add theirs, tile by tile and then for the hand.
 //
 // ctx, as charms see it: { win, open, names (Set of yaku names), yakuCount (yaku other than dora),

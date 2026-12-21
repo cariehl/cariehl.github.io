@@ -21,8 +21,9 @@ export const ANTE_BASE = [240, 640, 1400, 3200, 6400, 12000, 20000, 32000];
 export const BLIND_MULT = [1, 1.5, 2];
 export const BLIND_REWARD = [3, 4, 5];
 
-// a scored tile's chips: its number, or 10 for winds and dragons
-export const tileChips = (t) => (isHonor(t) ? 10 : numOf(t));
+// a scored tile's chips: more toward the ends (1 and 9 give 9, 2 and 8 give 8, down to 5 for a 5),
+// or 10 for winds and dragons
+export const tileChips = (t) => (isHonor(t) ? 10 : Math.max(numOf(t), 10 - numOf(t)));
 
 // Yaku families: each scroll levels one up. Above level 1, every yaku of the family in a played
 // hand adds `chips` and `mult` again for each extra level.
