@@ -17,6 +17,8 @@ export function applyLooks() {
   document.body.classList.toggle('labels', settings.tileStyle === 'labels');
   document.body.classList.toggle('red-tint', !!settings.redTint);
   document.body.classList.toggle('dora-tint', !!settings.doraTint);
+  // two rows of bigger tiles in your hand, on a phone held upright (css/style.css, body.large-tiles)
+  document.body.classList.toggle('large-tiles', !!settings.largeTiles);
   // on a wide desktop screen focus mode keeps the table and puts its panels either side (the HUD)
   const focus = focusAllowed() && !!settings.focus;
   const hud = focus && matchMedia(HUD).matches;

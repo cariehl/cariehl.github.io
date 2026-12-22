@@ -25,6 +25,11 @@ export function arrangeHand(sorted, drawn, settings, ui) {
   return { ids: ui.order.slice(), drawn };
 }
 
+// With the Larger tiles setting the hand takes two rows, until calls leave so few tiles that one
+// row of big ones holds them all. `full` is the hand counted with a drawn tile, so the row count
+// changes only when you call, not each time you draw and discard.
+export const fitsOneRow = (full) => full <= 8;
+
 // Drag to rearrange the tiles in `hand` (an element whose children are .tile[data-id]). A press
 // that moves more than a few pixels becomes a drag: the tile follows the finger and the others
 // make room. On drop, onDrop(order, movedId) gets the new order of tile ids. A drag never

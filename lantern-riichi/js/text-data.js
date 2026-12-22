@@ -1272,6 +1272,8 @@ export default {
   "settings.tileStyle.classic": "Classic",
   "settings.tileStyle.labels": "Corner labels",
   "settings.tileStyle.clear": "Clear",
+  "settings.largeTiles": "Larger tiles",
+  "settings.largeTiles.hint": "When you hold your phone upright, your hand takes up two rows so its tiles can be bigger.",
   "settings.speed": "Bot speed",
   "settings.speed.slow": "Slow",
   "settings.speed.normal": "Normal",

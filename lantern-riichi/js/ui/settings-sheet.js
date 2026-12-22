@@ -93,6 +93,8 @@ export function settingToggles(card, only = null) {
   tog('autoWin', txt('settings.autoWin'), { hint: txt('settings.autoWin.hint') });
   tog('noCalls', txt('settings.noCalls'), { demo: (on) => callsDemo(mode, on) });
   styleRow(card);
+  // only an upright phone has a two-row hand, so bigger screens don't get the switch
+  tog('largeTiles', txt('settings.largeTiles'), { hint: txt('settings.largeTiles.hint'), demo: largeDemo, when: () => Math.min(screen.width, screen.height) <= 600 });
   sel('speed', txt('settings.speed'), [['slow', txt('settings.speed.slow')], ['normal', txt('settings.speed.normal')], ['fast', txt('settings.speed.fast')]], { demo: speedDemo });
   sel('tapMode', txt('settings.tapMode'), [['one', txt('settings.tapMode.one')], ['two', txt('settings.tapMode.two')], ['button', txt('settings.tapMode.button')]], { demo: tapDemo });
   tog('dragSort', txt('settings.dragSort'), { hint: (on) => (on ? txt('settings.dragSort.hint') : txt('settings.dragSort.off')), demo: dragDemo });
@@ -181,6 +183,13 @@ function tapDemo(v) {
   if (v === 'button') { box.appendChild(arrow()); box.appendChild(step(true, '')); box.appendChild(el('span', 'sd-btn primary', txt('table.discard'))); }
   box.appendChild(arrow());
   box.appendChild(river());
+  return box;
+}
+
+// Your hand in a phone's width: one row of small tiles, or two rows of bigger ones.
+function largeDemo(on) {
+  const box = el('span', 'sd-large' + (on ? ' on' : ''));
+  for (const id of [0, 4, 8, 40, 44, 48, 76, 80, 84, 108, 112, 124, 128, 132]) box.appendChild(demoTile(id));
   return box;
 }
 

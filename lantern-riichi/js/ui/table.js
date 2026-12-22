@@ -2,7 +2,7 @@
 // strip, and the table buttons (hint, Sort, ◎).
 
 import { roundName } from '../game.js';
-import { arrangeHand, arranging, dragToArrange } from '../hand-order.js';
+import { arrangeHand, arranging, dragToArrange, fitsOneRow } from '../hand-order.js';
 import { commit, draft, morph, morphHTML, setText } from '../morph.js';
 import { scoreWin } from '../score.js';
 import { shanten, waitsOf } from '../shanten.js';
@@ -125,6 +125,7 @@ function renderHand() {
   const H = game.h, p = H.players[0];
   const hand = draft($('#hand'));
   hand.classList.toggle('mine', !!ui.turn);
+  hand.classList.toggle('one-row', fitsOneRow(14 - 3 * p.melds.length));
   const t = ui.turn;
   let ids = p.hand.slice().sort((a, b) => a - b);
   let drawn = null;

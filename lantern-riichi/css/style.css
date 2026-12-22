@@ -437,6 +437,9 @@ h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; letter-sp
 .sd-river { padding: 2px; border-radius: 5px; background: rgba(0, 0, 0, 0.22); }
 .sd-river .tile { --w: 17px; }
 .sd-drag { position: relative; gap: 2px; padding-top: 12px; }
+.sd-large { width: 175px; gap: 1px !important; padding: 5px; border-radius: 7px; background: rgba(0, 0, 0, 0.22); box-sizing: border-box; }
+.sd-large .tile { --w: 10.8px; }
+.sd-large.on .tile { --w: 22.7px; }
 .sd-gap { width: 22px; height: 29px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px rgba(232, 163, 61, 0.6); background: rgba(232, 163, 61, 0.08); }
 .sd-drag .tile.sd-moving { transform: translate(4px, -7px) rotate(5deg); margin-left: 4px; }
 .sd-drag-arrow { position: absolute; left: 28px; top: -2px; width: 100px; height: 13px; color: var(--accent); }
@@ -1139,6 +1142,42 @@ body.american:not(.focus) #cardFab { display: block; }
 }
 @media (min-aspect-ratio: 1/1) and (max-height: 520px) {
   body:not(.focus) #dock { --hw: min(44px, calc((100vw - 150px) / 15), 11vh); }
+}
+/* the Larger tiles setting, on a phone held upright: your hand takes two rows of seven (a drawn tile
+   sits apart at the end of the second), or one row once calls leave eight tiles or fewer. The table
+   keeps clear of the corner buttons above it (54px) and of the buttons and waits above your hand
+   (--below). On a very short screen the tiles give way before the table drops under 72% of the width. */
+@media (max-aspect-ratio: 1/1) and (max-width: 600px) {
+  body.large-tiles:not(.focus) #game { --below: 136px; }
+  body.large-tiles:not(.focus) #dock { --hw: clamp((100vw - 18px) / 14.8, (100dvh - 72vw - 150px) / 2.9, min(56px, (100vw - 27px) / 7.35)); }
+  body.large-tiles:not(.focus) #dock:has(.one-row) { --hw: min(56px, (100vw - 29px) / 8.35); }
+  body.large-tiles:not(.focus) #hand { flex-wrap: wrap; justify-content: flex-start; align-content: flex-start; row-gap: calc(var(--hw) * 0.22); box-sizing: border-box; max-width: calc(var(--hw) * 7.35 + 15px); min-height: calc(var(--hw) * 2.9 + 12px); margin: 0 auto; }
+  body.large-tiles:not(.focus) #hand.one-row { max-width: calc(var(--hw) * 8.35 + 17px); min-height: calc(var(--hw) * 1.34 + 12px); }
+  body.large-tiles:not(.focus) #hand:has(.rx-kp), body.large-tiles:not(.focus) #hand:has(.str) { row-gap: calc(var(--hw) * 0.42); }
+  body.large-tiles:not(.focus) #tableWrap { padding: calc(54px + env(safe-area-inset-top)) 0 var(--below); }
+}
+/* three or more chows get slimmer buttons, so they and Skip stay on one row clear of the table */
+@media (max-aspect-ratio: 1/1) and (max-width: 600px) {
+  body.large-tiles:not(.focus) #actions:has(.chi-opt ~ .chi-opt ~ .chi-opt) { gap: 5px; }
+  body.large-tiles:not(.focus) #actions:has(.chi-opt ~ .chi-opt ~ .chi-opt) .btn { padding: 6px min(6px, 1.2vw); min-width: 44px; min-height: 40px; gap: 1px; font-size: min(13px, 3.4vw); }
+  body.large-tiles:not(.focus) #actions:has(.chi-opt ~ .chi-opt ~ .chi-opt) .btn .tile { --w: min(16px, 3.7vw); }
+}
+/* shorter phones have no room for a row of buttons between the table and the hand, so the dora
+   panel, Card, the hint button and ◎ join ⚙ in the row above the table */
+@media (min-aspect-ratio: 13/25) and (max-aspect-ratio: 1/1) and (max-width: 600px) {
+  body.large-tiles:not(.focus) #game { --below: 72px; }
+  body.large-tiles:not(.focus) #tableDora { top: calc(max(8px, env(safe-area-inset-top)) + 1px); bottom: auto; left: 8px; }
+  body.large-tiles:not(.focus) #cardFab { top: max(8px, env(safe-area-inset-top)); bottom: auto; left: 8px; }
+  /* all five buttons share the row: three 40px ones on the right, then the hint button and ◎ */
+  body.large-tiles:not(.focus) .bar-btns, body.large-tiles:not(.focus) #tableBtns { gap: 6px; }
+  body.large-tiles:not(.focus) .bar-btns .icon-btn, body.large-tiles:not(.focus) #tableBtns .icon-btn { width: 40px; height: 40px; }
+  body.large-tiles:not(.focus) #tableBtns { top: max(8px, env(safe-area-inset-top)); bottom: auto; right: calc(max(8px, env(safe-area-inset-right)) + 138px); }
+}
+@media (min-aspect-ratio: 13/25) and (max-width: 400px) {
+  body.large-tiles:not(.focus) #tableDora small { display: none; }
+}
+@media (min-aspect-ratio: 13/25) and (max-width: 370px) {
+  body.large-tiles:not(.focus) #tableDora .tile { --w: 18px; }
 }
 /* opponents' cards pop up by their seats */
 body:not(.focus) #opps { grid-area: table; position: relative; display: block; padding: 0; z-index: 5; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0.25s; }

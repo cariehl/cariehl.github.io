@@ -3,7 +3,7 @@
 // ui/play.js creates it and passes in what this needs (see createAmericanTable's argument).
 
 import { amType, amCounts, amSort, isJoker, JOKER } from './tiles.js';
-import { arrangeHand, arranging } from '../hand-order.js';
+import { arrangeHand, arranging, fitsOneRow } from '../hand-order.js';
 import { parseGroups, missing, exposuresFit, compileCard, strengthScores } from './hands.js';
 import { amBotTurn, amBotReaction, amBotPass, amBotVote, amBotCourtesy, closestTargets } from './bots.js';
 import { morph, morphHTML, draft, commit, setText } from '../morph.js';
@@ -235,6 +235,7 @@ export function createAmericanTable(d) {
     const H = game().h, p = H.players[0];
     const hand = draft($('#hand'));
     hand.classList.toggle('mine', !!(ui.turn || ui.pass));
+    hand.classList.toggle('one-row', fitsOneRow(14 - p.exposures.reduce((n, e) => n + e.n, 0)));
     let ids = amSort(p.hand);
     let drawn = null;
     const ld = H.lastDraw;
