@@ -4,7 +4,8 @@
 // A round builds one hand. Groups played one at a time along the way (runs, triplets, quads) sit
 // on the table as open sets; the play that completes the hand scores it. Played all at once, the
 // hand is closed: a self-drawn closed win, with Fully Concealed Hand and everything else a closed
-// hand gets. With groups on the table it is open, as if those sets were called.
+// hand gets. With groups on the table it is open, as if those sets were called; only a kan played
+// from the hand (all four tiles at once) stays concealed and leaves the hand closed.
 //
 // The hand starts from its riichi reading: chips = fu, and mult = 1 plus each yaku's han (plus its
 // family's level bonus). Then every tile of the hand adds its chips (9 for 1s and 9s, 8 for 2s and 8s, down to 5 for 5s; 10 for honors),
@@ -49,12 +50,28 @@ export function groupKind(ids) {
   return null;
 }
 
+// `ids` as nothing but kans, or null.
+export function onlyKans(ids) {
+  const c = counts(ids);
+  if (!ids.length || c.some((n) => n && n !== 4)) return null;
+  return c.flatMap((n, t) => (n ? [ids.filter((id) => typeOf(id) === t)] : []));
+}
+
+// Whether `ids` hold all four of some tile.
+export const hasKan = (ids) => counts(ids).includes(4);
+
+// Whether the groups on the table opened the hand (a concealed kan doesn't).
+export const isOpen = (melds) => melds.some((m) => m.kind !== 'ankan');
+
 // Splits `ids` into whole groups (runs, triplets, quads), using every tile, at most `max` of
 // them; returns the list of tile lists, or null when the tiles don't split that way. Triplets
-// are tried before runs, so 111222333 is played as three triplets.
+// are tried before runs, so 111222333 is played as three triplets, and tiles that are all kans
+// are always played as kans.
 export function splitGroups(ids, max = 4) {
   if (!ids.length || ids.length > 4 * max) return null;
   const sorted = ids.slice().sort((a, b) => typeOf(a) - typeOf(b) || a - b);
+  const kans = onlyKans(sorted);
+  if (kans) return kans.length <= max ? kans : null;
   const out = [];
   const go = (left) => {
     if (!left.length) return true;
@@ -95,6 +112,26 @@ export function completes(ids, m = 0) {
   return (m ? shantenRegular(c, m) : shanten(c)) === -1;
 }
 
+// The ways `ids` finish the hand with kans among them, each a list of the kans' tiles: a hand is
+// one tile longer for each kan. No kans is one way ([]); an empty list means they don't finish it.
+export function winKans(ids, m = 0) {
+  const k = ids.length - (14 - 3 * m);
+  if (k < 0 || k > 4 - m) return [];
+  if (!k) return completes(ids, m) ? [[]] : [];
+  const c = counts(ids);
+  const quads = c.flatMap((n, t) => (n === 4 ? [t] : []));
+  const out = [];
+  const pick = (from, chosen) => {
+    if (chosen.length === k) {
+      if (completes(ids.filter((id) => !chosen.includes(typeOf(id))), m + k)) out.push(chosen.map((t) => ids.filter((id) => typeOf(id) === t)));
+      return;
+    }
+    for (let i = from; i < quads.length; i++) pick(i + 1, chosen.concat(quads[i]));
+  };
+  pick(0, []);
+  return out;
+}
+
 // Tiles away from the best complete hand inside `ids`, with `m` groups on the table (-1: one is there).
 export function awayFromWin(ids, m = 0) {
   const c = counts(ids);
@@ -109,7 +146,7 @@ export function awayFromWin(ids, m = 0) {
 }
 
 // Every way to finish the hand from `ids` with `m` groups on the table, as lists of ids
-// (red tiles preferred).
+// (red tiles preferred). A win that could use a kan is listed both without and with it.
 export function winsInside(ids, m = 0, reds = []) {
   const c = counts(ids);
   const found = new Map();
@@ -121,6 +158,21 @@ export function winsInside(ids, m = 0, reds = []) {
     const pick = [];
     for (const id of order) if (left[typeOf(id)] > 0) { left[typeOf(id)]--; pick.push(id); }
     found.set(key, ids.filter((id) => pick.includes(id)));
+  };
+  // the wins found so far, then the same ones with the fourth tile of their triplets
+  const done = () => {
+    const wins = [...found.values()];
+    for (const w of wins.slice()) {
+      const n = counts(w);
+      let more = w;
+      for (let t = 0; t < 34; t++) {
+        if (n[t] !== 3 || c[t] !== 4) continue;
+        const next = ids.filter((id) => more.includes(id) || typeOf(id) === t);
+        if (winKans(next, m).length) more = next;
+      }
+      if (more !== w) wins.push(more);
+    }
+    return wins;
   };
   // a pair and the sets still needed
   const use = new Array(34).fill(0);
@@ -139,7 +191,7 @@ export function winsInside(ids, m = 0, reds = []) {
     if (m >= 4) add(use); else rec(0, 4 - m);
     use[p] -= 2;
   }
-  if (m) return [...found.values()];
+  if (m) return done();
   // seven pairs
   const pairTypes = [];
   for (let t = 0; t < 34; t++) if (c[t] >= 2) pairTypes.push(t);
@@ -153,9 +205,10 @@ export function winsInside(ids, m = 0, reds = []) {
   // thirteen orphans
   const yao = [0, 8, 9, 17, 18, 26, 27, 28, 29, 30, 31, 32, 33];
   if (yao.every((t) => c[t])) for (const p of yao) if (c[p] >= 2) { const u = new Array(34).fill(0); for (const t of yao) u[t] = 1; u[p] = 2; add(u); }
-  return [...found.values()];
+  return done();
 }
 
+// ('kan' is an open kan in runs saved before kans could be concealed)
 const meldFor = (m) => ({ kind: m.kind === 'kan' ? 'minkan' : m.kind, tiles: m.tiles });
 
 // The riichi readings of a finished hand, one per tile it could have been won on.
@@ -163,13 +216,15 @@ function readings(ids, r) {
   const out = [];
   const seen = new Set();
   const melds = (r.melds || []).map(meldFor);
-  for (const id of ids) {
+  const seats = r.allSeats ? [false, true] : [false];
+  for (const id of ids) for (const allSeatWinds of seats) {
     const t = typeOf(id);
-    if (seen.has(t)) continue;
-    seen.add(t);
+    const key = t + (allSeatWinds ? 34 : 0);
+    if (seen.has(key)) continue;
+    seen.add(key);
     const w = scoreWin({
       hand: ids, melds, winTile: id, tsumo: true, haitei: true, seatWind: r.seat || 0, roundWind: r.wind,
-      riichi: r.riichi, ippatsu: r.riichi && r.ippatsu, dora: r.noDora ? [] : r.dora, ura: r.noDora ? [] : r.ura, reds: r.reds,
+      allSeatWinds, riichi: r.riichi, doubleRiichi: r.riichi && r.doubleRiichi, ippatsu: r.riichi && r.ippatsu, dora: r.noDora ? [] : r.dora, ura: r.noDora ? [] : r.ura, reds: r.reds,
     });
     if (!w) continue;
     let yaku = w.yaku.filter((y) => y.name !== STAND_IN);
@@ -181,15 +236,22 @@ function readings(ids, r) {
 }
 
 // Scores the play that finishes the hand. r, what scoring needs to know about the run:
-// { charms, levels, wind, dora, ura, riichi, ippatsu, noDora, boss, deadSuit, money, discards, melds, reds }.
-// Returns the best-scoring reading, or null when `ids` don't finish the hand.
+// { charms, levels, wind, dora, ura, riichi, doubleRiichi, ippatsu, allSeats, noDora, boss, deadSuit, money, discards, melds, reds }.
+// Returns the best-scoring reading, or null when `ids` don't finish the hand. Its `kans` are the
+// kans among `ids` (lists of tiles), scored as concealed kans.
 export function scorePlay(ids, r) {
   const melds = r.melds || [];
-  if (!completes(ids, melds.length)) return null;
-  const results = readings(ids, r).map((w) => build(ids, w, r));
+  const results = winKans(ids, melds.length).flatMap((kans) => {
+    const rest = kans.length ? ids.filter((id) => !kans.some((k) => k.includes(id))) : ids;
+    const ctx = kans.length ? { ...r, melds: melds.concat(kans.map((tiles) => ({ kind: 'ankan', tiles }))) } : r;
+    return readings(rest, ctx).map((w) => ({ ...build(rest, w, ctx), ids, kans }));
+  });
   results.sort((a, b) => b.total - a.total);
   return results[0] || null;
 }
+
+// The tile types that are dora right now, with the ura dora once riichi has turned them over.
+export const doraTypesOf = (r) => new Set(r.noDora ? [] : r.dora.concat(r.riichi ? r.ura : []).map(doraOf));
 
 function build(ids, w, r) {
   const boss = r.boss || {};
@@ -199,7 +261,7 @@ function build(ids, w, r) {
   let chips = 0, mult = 1;
   // each step carries what it added and the running totals after it (tc, tm)
   const push = (s) => { steps.push({ ...s, tc: chips, tm: mult }); };
-  const doraTypes = new Set(r.noDora ? [] : r.dora.map(doraOf));
+  const doraTypes = doraTypesOf(r);
   const isDora = (t, id) => doraTypes.has(t) || (!r.noDora && isRedIn(id, r.reds));
   const yaku = [];
   let han = 0;
@@ -232,7 +294,7 @@ function build(ids, w, r) {
   }
   const base = { chips, mult };
   const ctx = {
-    win: true, open: melds.length > 0, names: new Set(yaku.map((y) => y.name)), yakuCount: yaku.filter((y) => !DORA_NAMES.has(y.name)).length,
+    win: true, open: isOpen(melds), names: new Set(yaku.map((y) => y.name)), yakuCount: yaku.filter((y) => !DORA_NAMES.has(y.name)).length,
     han, fu, trips, seqs, tiles: scored.map(typeOf), discards: r.discards, single: !!r.single, money: r.money, isDora,
   };
   const active = activeCharms(r.charms);

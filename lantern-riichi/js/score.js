@@ -67,7 +67,7 @@ export function totalFor(base, dealer, tsumo) {
 /*
  w = {
    hand: closed tile ids including the winning tile, melds: [{kind, tiles}], winTile: id, tsumo,
-   seatWind, roundWind (0-3), dealer, riichi, doubleRiichi, ippatsu, haitei, houtei, rinshan,
+   seatWind, roundWind (0-3), allSeatWinds (every wind is your seat wind), dealer, riichi, doubleRiichi, ippatsu, haitei, houtei, rinshan,
    chankan, tenhou, chiihou, dora: [indicator types], ura: [indicator types]
  }
  Returns the highest-scoring reading, or null when the hand isn't complete or has no yaku.
@@ -78,7 +78,7 @@ export function scoreWin(w) {
   const melds = w.melds || [];
   const closed = melds.every((m) => m.kind === 'ankan');
   const meldSets = melds.map(meldToSet);
-  const seatT = 27 + w.seatWind, roundT = 27 + w.roundWind;
+  const seatTs = w.allSeatWinds ? [27, 28, 29, 30] : [27 + w.seatWind], roundT = 27 + w.roundWind;
   const allIds = w.hand.concat(...melds.map((m) => m.tiles));
   const allTypes = allIds.map(typeOf);
   const ac = counts(allIds);
@@ -200,7 +200,7 @@ export function scoreWin(w) {
       }
 
       // fu
-      const pairFu = (isDragon(pair) ? 2 : 0) + (pair === seatT ? 2 : 0) + (pair === roundT ? 2 : 0);
+      const pairFu = (isDragon(pair) ? 2 : 0) + (seatTs.includes(pair) ? 2 : 0) + (pair === roundT ? 2 : 0);
       const pinfu = closed && seqs.length === 4 && pairFu === 0 && wait === 'ryanmen';
       let fu = 20;
       if (closed && !w.tsumo) fu += 10;
@@ -231,7 +231,7 @@ export function scoreWin(w) {
         else if (peiko === 1) yaku.push(['Pure Double Sequence', 1]);
       }
       for (const t of [31, 32, 33]) if (tripTypes.has(t)) yaku.push([['White Dragon', 'Green Dragon', 'Red Dragon'][t - 31], 1]);
-      if (tripTypes.has(seatT)) yaku.push([`Seat Wind`, 1]);
+      for (const t of seatTs) if (tripTypes.has(t)) yaku.push([`Seat Wind`, 1]);
       if (tripTypes.has(roundT)) yaku.push([`Round Wind`, 1]);
       // mixed triple sequence / pure straight
       for (let n = 0; n < 7; n++) if ([0, 9, 18].every((b) => seqs.some((s) => s.t === b + n))) { yaku.push(['Mixed Triple Sequence', closed ? 2 : 1]); break; }

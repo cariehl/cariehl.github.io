@@ -4,12 +4,12 @@
 
 import * as R from '../rogue/run.js';
 import { BLIND_REWARD, BONUSES, FAMILIES, ICONS, PIG_MAX, RABBIT_TILES, TIGER_CUT, charmById, zodiacById } from '../rogue/rules.js';
-import { awayFromWin, groupKind, isRedIn, scorePlay, winsInside } from '../rogue/score.js';
-import { WIND_NAMES, doraOf } from '../tiles.js';
+import { awayFromWin, doraTypesOf, groupKind, isOpen, isRedIn, scorePlay, winsInside } from '../rogue/score.js';
+import { WIND_NAMES } from '../tiles.js';
 import { yakuName } from '../yaku-names.js';
 import { hasTxt, txt, paras } from '../text.js';
 import { $, btn, el, fmt, show, sleep } from './dom.js';
-import { setDoraTypes, setExtraReds, tileEl, tilesRow, typeTile } from './tile-els.js';
+import { setCnTiles, setDoraTypes, setExtraReds, tileEl, tilesRow, typeTile } from './tile-els.js';
 import { ask, openSheet, sheetHead } from './sheets.js';
 import { readJSON, settings, writeJSON } from './state.js';
 import { settingToggles } from './settings-sheet.js';
@@ -69,6 +69,7 @@ export function openRogue({ exit, fresh = false } = {}) {
 function leave() {
   if (busy) return;
   save();
+  setCnTiles(false);
   setExtraReds([]);
   onExit();
 }
@@ -79,6 +80,8 @@ function render() {
   const root = $('#rogue');
   setExtraReds(run.reds);
   root.innerHTML = '';
+  // The Fog hides dora and red fives; everywhere else red fives are drawn red
+  setCnTiles(!!run.round && R.scoreContext(run).noDora);
   const looking = review && run.phase === 'over' && run.round;
   root.className = 'screen rgp-' + (looking ? 'review' : run.phase);
   root.appendChild(topBar());
@@ -318,7 +321,6 @@ function skipBox(b, now) {
 
 function roundView(body) {
   const r = run.round;
-  setDoraTypes(new Set(R.scoreContext(run).noDora ? [] : r.dora.map(doraOf)));
   // what this blind needs, and what your hand scored
   const head = el('div', 'rg-round');
   const pct = Math.min(100, (r.score / r.target) * 100);
@@ -330,13 +332,7 @@ function roundView(body) {
   // discards, dora, wall
   const stats = el('div', 'rg-stats');
   stats.innerHTML = `<span class="rg-stat discards"><b>${r.discards}</b><small>${txt('rogue.discards', { n: r.discards })}</small></span>`;
-  const dora = el('span', 'rg-stat dora');
-  const dt = el('div', 'tiles');
-  for (const t of r.dora) dt.appendChild(typeTile(t, { dora: false, red: false }));
-  if (R.scoreContext(run).noDora) dt.classList.add('off');
-  dora.appendChild(dt);
-  dora.appendChild(el('small', '', txt('rogue.doraIndicator', { n: r.dora.length })));
-  stats.appendChild(dora);
+  stats.appendChild(doraStat());
   const wall = el('button', 'rg-stat wall', `<b>${r.wall.length}</b><small>${txt('rogue.wall')}</small>`);
   wall.type = 'button';
   wall.setAttribute('aria-label', txt('rogue.wallOpen', { n: r.wall.length }));
@@ -359,6 +355,26 @@ function roundView(body) {
   acts.id = 'rgActs';
   body.appendChild(acts);
   drawHand();
+}
+
+// The dora indicators, and under them the ura dora indicators once riichi has turned them over.
+// Also sets which tiles are drawn as dora.
+function doraStat() {
+  const r = run.round;
+  const ctx = R.scoreContext(run);
+  setDoraTypes(doraTypesOf(ctx));
+  const box = el('span', 'rg-stat dora' + (r.riichi ? ' both' : ''));
+  const line = (types, label) => {
+    const l = el('span', 'rg-dora');
+    const dt = el('div', 'tiles' + (ctx.noDora ? ' off' : ''));
+    for (const t of types) dt.appendChild(typeTile(t, { dora: false, red: false }));
+    l.appendChild(dt);
+    l.appendChild(el('small', '', label));
+    box.appendChild(l);
+  };
+  line(r.dora, txt('rogue.doraIndicator', { n: r.dora.length }));
+  if (r.riichi) line(r.ura, txt('rogue.uraIndicator', { n: r.ura.length }));
+  return box;
 }
 
 // The scores that earn bonus money, lit once your hand reaches them.
@@ -402,18 +418,25 @@ function wallSheet() {
   });
 }
 
-// Whether the hand is closed, open (groups on the table, shown in four slots) or in riichi.
+// Whether the hand is closed, open or in riichi, with the groups on the table in four slots.
+// A concealed kan shows its outer tiles face down.
 function meldsRow() {
   const r = run.round;
-  const row = el('div', 'rg-melds ' + (r.riichi ? 'riichi' : r.melds.length ? 'open' : 'closed'));
-  const state = r.riichi ? 'riichi' : r.melds.length ? 'open' : 'closed';
-  row.appendChild(el('div', 'rg-hstate', `<b>${txt(`rogue.state.${state}`)}</b><small>${txt(`rogue.state.${state}.note`)}</small>`));
+  const state = r.riichi ? 'riichi' : isOpen(r.melds) ? 'open' : 'closed';
+  const row = el('div', 'rg-melds ' + state);
+  row.appendChild(el('div', 'rg-hstate', `<b>${txt(r.doubleRiichi ? 'rogue.riichiDouble' : `rogue.state.${state}`)}</b><small>${txt(`rogue.state.${state}.note`)}</small>`));
   const slots = el('div', 'rg-mslots');
   if (r.riichi) slots.appendChild(el('div', 'rg-stick', '<i></i>'));
-  else for (let i = 0; i < 4; i++) {
+  if (!r.riichi || r.melds.length) for (let i = 0; i < 4; i++) {
     const m = r.melds[i];
-    const slot = el('div', 'rg-mslot' + (m ? '' : ' empty'));
-    if (m) for (const id of m.tiles.slice().sort((a, b) => a - b)) slot.appendChild(tileEl(id));
+    const slot = el('div', 'rg-mslot' + (m ? '' : ' empty') + (m?.tiles.length === 4 ? ' kan' : ''));
+    if (m) {
+      const hidden = m.kind === 'ankan';
+      // a red five goes in the middle, where it shows
+      const ids = m.tiles.slice().sort((a, b) => (hidden ? isRedIn(b, run.reds) - isRedIn(a, run.reds) : 0) || a - b);
+      if (hidden) ids.unshift(ids.pop());
+      ids.forEach((id, k) => slot.appendChild(tileEl(id, { back: hidden && (k === 0 || k === 3) })));
+    }
     slots.appendChild(slot);
   }
   row.appendChild(slots);
@@ -427,7 +450,7 @@ function drawHand() {
   hand.innerHTML = '';
   sel = sel.filter((id) => r.hand.includes(id));
   for (const id of r.hand.slice().sort((a, b) => a - b)) {
-    const t = tileEl(id, { cls: sel.includes(id) ? 'sel' : '' });
+    const t = tileEl(id, { cls: (sel.includes(id) ? 'sel' : '') + (r.fresh?.includes(id) ? ' new' : '') });
     t.setAttribute('role', 'button');
     t.setAttribute('aria-pressed', String(sel.includes(id)));
     t.onclick = () => {
@@ -495,18 +518,22 @@ function drawPreview() {
     name.textContent = handName(p);
     chips.textContent = fmt(p.base.chips);
     mult.textContent = fmt(p.base.mult);
-    yk.innerHTML = p.yaku.map((y) => yakuChip(y)).join('');
+    yk.innerHTML = p.yaku.map((y) => yakuChip(y)).join('') + (p.kans.length && R.doraLeft(run) ? `<p class="rg-note2">${txt('rogue.kanWinNote', { n: Math.min(p.kans.length, R.doraLeft(run)) })}</p>` : '');
     return;
   }
   cm.hidden = true;
+  const kanNote = () => txt(R.doraLeft(run) ? 'rogue.kanNote' : 'rogue.kanNoteFull');
+  const note = (s) => { yk.innerHTML = `<p class="rg-note2">${s}</p>`; };
+  if (kind === 'upgrade') { name.textContent = txt('rogue.upgrade'); note(kanNote()); return; }
   if (kind === 'group') {
     const gs = R.playGroups(run, sel);
     name.textContent = gs.length === 1 ? txt(GROUP_NAME[groupKind(gs[0])]) : txt('rogue.groupsN', { n: gs.length, list: gs.map((g) => txt(GROUP_SHORT[groupKind(g)])).join(', ') });
-    yk.innerHTML = `<p class="rg-note2">${r.melds.length ? txt('rogue.groupNoteOpen') : txt('rogue.groupNote')}</p>`;
+    note(gs.every((g) => g.length === 4) ? kanNote() : isOpen(r.melds) ? txt('rogue.groupNoteOpen') : txt('rogue.groupNote'));
     return;
   }
   name.textContent = txt('rogue.notAPlay');
-  yk.innerHTML = `<p class="rg-note2">${r.riichi ? txt('rogue.notAPlay.riichi') : !R.groupsAllowed(run) && r.melds.length < 4 ? txt('rogue.notAPlay.closed') : txt('rogue.notAPlay.hint', { n: 14 - 3 * r.melds.length })}</p>`;
+  const n = 14 - 3 * r.melds.length;
+  note(R.owesDiscard(run) ? txt('rogue.notAPlay.owes') : r.riichi ? txt('rogue.notAPlay.riichi', { n }) : txt('rogue.notAPlay.hint', { n }));
 }
 
 function handName(p) {
@@ -534,15 +561,16 @@ function drawActions() {
     drawHand();
   });
   find.hidden = !wins.length;
-  const riichi = btn(txt('rogue.riichi'), 'small rg-riichi', async () => {
+  const riichiName = txt(R.isDoubleRiichi(run) ? 'rogue.riichiDouble' : 'rogue.riichi');
+  const riichi = btn(riichiName, 'small rg-riichi', async () => {
     if (busy || !R.canRiichi(run)) return;
-    if (!await ask({ title: txt('rogue.riichiTitle'), body: txt('rogue.riichiBody'), ok: txt('rogue.riichi') })) return;
+    if (!await ask({ title: txt('rogue.riichiTitle', { riichi: riichiName }), body: txt(R.isDoubleRiichi(run) ? 'rogue.riichiBody.double' : run.single ? 'rogue.riichiBody.single' : 'rogue.riichiBody'), ok: riichiName })) return;
     R.declareRiichi(run); save(); render();
   });
   riichi.hidden = !R.canRiichi(run);
   const kind = R.playKind(run, sel);
-  const playB = btn(kind === 'win' ? txt('rogue.playHand') : kind === 'group' ? txt('rogue.playGroup', { n: R.playGroups(run, sel).length }) : txt('rogue.play'), 'rg-play', () => doPlay());
-  if (kind === 'group' && !r.melds.length) playB.appendChild(el('small', '', txt('rogue.opensHand')));
+  const playB = btn(kind === 'win' ? txt('rogue.playHand') : kind === 'upgrade' ? txt('rogue.addKan') : kind === 'group' ? txt('rogue.playGroup', { n: R.playGroups(run, sel).length }) : txt('rogue.play'), 'rg-play', () => doPlay());
+  if (kind === 'group' && !isOpen(r.melds) && R.playGroups(run, sel).some((g) => g.length === 3)) playB.appendChild(el('small', '', txt('rogue.opensHand')));
   playB.disabled = busy || !kind;
   const fee = R.discardFee(run);
   const disB = btn(sel.length > lim.swap ? (lim.swap === 1 ? txt('rogue.discardOne') : txt('rogue.discardMax', { n: lim.swap })) : sel.length ? txt('rogue.discardN', { n: sel.length }) : txt('rogue.discard'), 'rg-discard', () => doDiscard());
@@ -575,12 +603,14 @@ async function doPlay() {
   if (busy || !R.canPlay(run, sel)) return;
   // tiles count in hand order, so the count-up runs left to right
   const ids = sel.slice().sort((a, b) => a - b);
-  if (R.playKind(run, ids) === 'group') { R.play(run, ids); afterMove(); return; }
+  if (R.playKind(run, ids) !== 'win') { R.play(run, ids); afterMove(); return; }
   busy = true;
   fast = false;
   const res = R.play(run, ids);
   save();
   sel = [];
+  // kans in the hand have just turned over more indicators
+  if (res.kans.length) $('.rg-stat.dora').replaceWith(doraStat());
   await countUp(res);
   busy = false;
   if (res.outcome === 'lost') endRun();
@@ -599,6 +629,7 @@ async function countUp(res) {
   $('#rogue').addEventListener('pointerdown', skip);
   const wait = (ms) => (fast ? Promise.resolve() : sleep(ms));
   stage.innerHTML = '';
+  stage.style.setProperty('--n', Math.max(15, res.scored.length + 1));
   $('.rg-cm').hidden = false;
   const tiles = new Map();
   for (const id of res.scored) {
@@ -811,7 +842,7 @@ function runInfoSheet() {
     const tb = el('tbody');
     for (const f of FAMILIES) {
       const lvl = run.levels[f.id] || 1;
-      tb.appendChild(el('tr', lvl > 1 ? 'up' : '', `<td>${famName(f.id)}</td><td>${lvl}</td><td>${lvl > 1 ? `${chipsTag(`+${(lvl - 1) * f.chips}`)} ${multTag(`+${(lvl - 1) * f.mult}`)}` : '–'}</td>`));
+      tb.appendChild(el('tr', lvl > 1 ? 'up' : '', `<td>${f.id === 'dora' ? txt('rogue.levels.dora') : famName(f.id)}</td><td>${lvl}</td><td>${lvl > 1 ? `${chipsTag(`+${(lvl - 1) * f.chips}`)} ${multTag(`+${(lvl - 1) * f.mult}`)}` : '–'}</td>`));
     }
     t.appendChild(tb);
     card.appendChild(t);

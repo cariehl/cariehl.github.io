@@ -2,7 +2,8 @@
 // hold a big hand of tiles and build one hand from it: discards swap tiles, groups played one at a
 // time sit on the table (opening the hand) and draw replacements, and the play that finishes the
 // hand scores chips × mult (js/rogue/score.js). The round is won if that reaches the blind's
-// target. Declaring riichi before your first move keeps the hand closed. Won rounds pay coins to spend in the shop on charms, scrolls (which level up
+// target. A kan played from the hand stays concealed, and every kan turns over another dora and
+// ura dora indicator. Riichi keeps the hand closed. Won rounds pay coins to spend in the shop on charms, scrolls (which level up
 // yaku), zodiac cards (used once, whenever you like), packs and vouchers.
 //
 // The run is a plain object, saved as JSON after every action; every random choice comes from
@@ -11,7 +12,7 @@
 
 import { typeOf } from '../tiles.js';
 import { ALL_DORA, ANTES, ANTE_BASE, BASE, BONUSES, PIG_MAX, RABBIT_TILES, SINGLE, TIGER_CUT, ZODIAC, ZODIAC_COST, zodiacById, BLIND_MULT, BLIND_REWARD, BOSSES, CHARMS, PACKS, RARITY_WEIGHTS, SCROLLS, SCROLL_COST, TAGS, VOUCHERS, VOUCHER_COST, bossById, charmById, voucherById } from './rules.js';
-import { awayFromWin, completes, groupKind, hasGroup, isRedIn, scorePlay, splitGroups } from './score.js';
+import { awayFromWin, groupKind, hasGroup, hasKan, isOpen, isRedIn, onlyKans, scorePlay, splitGroups, winKans } from './score.js';
 
 export const RUN_VERSION = 1;
 
@@ -154,10 +155,13 @@ export function selectBlind(run) {
   const ura = wall.splice(0, lim.dora).map(typeOf);
   run.round = {
     target: blindTarget(run), score: 0, discards: lim.discards,
-    wall, dora, ura, hand: [], melds: [], discarded: [], riichi: false, acted: false, used: 0,
+    wall, dora, ura, hand: [], melds: [], discarded: [], riichi: false, acted: false, used: 0, fresh: [],
   };
   run.shop = null;
   draw(run);
+  run.round.fresh = [];
+  // The Gate calls riichi for you
+  if (run.blind === 2 && bossById(run.boss).forcedRiichi) run.round.riichi = true;
   run.phase = 'round';
   checkStuck(run);
   return true;
@@ -175,10 +179,24 @@ export function skipBlind(run) {
   return tag;
 }
 
+// Fills the hand back up; r.fresh holds the tiles just drawn, which the table marks.
 function draw(run) {
   const r = run.round;
+  const had = r.hand.length;
   const size = limits(run).handSize;
   while (r.hand.length < size && r.wall.length) r.hand.push(r.wall.shift());
+  r.fresh = r.hand.slice(had);
+}
+
+// How many more dora indicators a kan could still turn over.
+export const doraLeft = (run) => Math.max(0, Math.min(ALL_DORA - run.round.dora.length, Math.floor(run.round.wall.length / 2)));
+
+// Each kan turns over one more dora indicator and the ura dora under it, up to ALL_DORA.
+function kanDora(run) {
+  const r = run.round;
+  if (!doraLeft(run)) return;
+  r.dora.push(typeOf(r.wall.pop()));
+  r.ura.push(typeOf(r.wall.pop()));
 }
 
 // What score.js needs to know about the run right now.
@@ -187,7 +205,8 @@ export function scoreContext(run) {
   const boss = run.blind === 2 ? bossById(run.boss) : null;
   return {
     charms: run.charms, levels: run.levels, wind: roundWind(run.ante), seat: seatWind(run), dora: r.dora, ura: r.ura,
-    riichi: r.riichi, ippatsu: run.charms.some((c) => charmById(c.id).ippatsu), noDora: !!boss?.noDora, boss, deadSuit: run.deadSuit,
+    riichi: r.riichi, doubleRiichi: !!r.doubleRiichi,
+    ippatsu: run.charms.some((c) => charmById(c.id).ippatsu) || sinceRiichi(run) === 1, allSeats: run.charms.some((c) => charmById(c.id).allSeats), noDora: !!boss?.noDora, boss, deadSuit: run.deadSuit,
     money: run.money, discards: r.discards, melds: r.melds, single: !!run.single, reds: run.reds,
   };
 }
@@ -208,37 +227,64 @@ export function canDiscard(run, ids) {
   return ids.length <= limits(run).swap;
 }
 
-// Riichi: only before your first discard or play, and only while the hand is closed. It keeps the
-// hand closed: no more groups played on their own.
-export const canRiichi = (run) => run.phase === 'round' && !run.round.acted && !run.round.riichi && !run.round.melds.length;
+// Riichi, only while the hand is closed. It keeps the hand closed: from then on only kans can be
+// played before the whole hand. Usually it can be called before your first discard or open group.
+// In single discard mode it is called when you are one tile from winning (or closer), with a
+// discard left to make: you win on a later draw. Called before the first discard it is Double
+// Riichi, and winning after just one discard adds Ippatsu.
+export function canRiichi(run) {
+  const r = run.round;
+  if (run.phase !== 'round' || r.riichi || isOpen(r.melds)) return false;
+  return run.single ? canAnyDiscard(run) && awayFromWin(r.hand, r.melds.length) <= 0 : !r.acted;
+}
+export const isDoubleRiichi = (run) => run.single && !run.round.acted;
 export function declareRiichi(run) {
   if (!canRiichi(run)) return false;
-  run.round.riichi = true;
+  const r = run.round;
+  if (isDoubleRiichi(run)) r.doubleRiichi = true;
+  r.riichi = true;
+  if (run.single) r.riichiAt = r.used || 0;
   return true;
 }
+// Discards made since riichi was called in single discard mode; null when that doesn't apply.
+const sinceRiichi = (run) => (run.round.riichi && run.round.riichiAt !== undefined ? run.round.used - run.round.riichiAt : null);
+// Whether riichi was only just called, so a discard has to come before the winning hand.
+export const owesDiscard = (run) => sinceRiichi(run) === 0;
 
-// Whether groups may be played on their own right now.
-export const groupsAllowed = (run) => !run.round.riichi && run.round.melds.length < 4 && !(run.blind === 2 && bossById(run.boss).closedOnly);
+// Whether groups may be played on their own right now (in riichi, only kans may).
+export const groupsAllowed = (run) => !run.round.riichi && run.round.melds.length < 4;
 
 // What playing `ids` would do: 'win' (finishes the hand), 'group' (one or more whole runs,
-// triplets or quads set on the table) or null (not a play you can make).
+// triplets or kans set on the table), 'upgrade' (the fourth tile of a triplet on the table) or
+// null (not a play you can make).
 export function playKind(run, ids) {
   if (run.phase !== 'round' || !inHand(run, ids)) return null;
   const r = run.round;
-  if (completes(ids, r.melds.length)) return 'win';
-  if (groupsAllowed(run) && playGroups(run, ids)) return 'group';
+  if (!owesDiscard(run) && winKans(ids, r.melds.length).length) return 'win';
+  if (playGroups(run, ids)) return 'group';
+  if (ids.every((id) => upgradeOf(run, id))) return 'upgrade';
   return null;
 }
 
 // The groups `ids` would go down as, or null; never more than the table has room for.
-export const playGroups = (run, ids) => splitGroups(ids, 4 - run.round.melds.length);
+export function playGroups(run, ids) {
+  const room = 4 - run.round.melds.length;
+  if (groupsAllowed(run)) return splitGroups(ids, room);
+  const kans = onlyKans(ids);
+  return kans && kans.length <= room ? kans : null;
+}
+
+// The open triplet on the table that tile `id` would turn into a kan.
+const upgradeOf = (run, id) => run.round.melds.find((m) => m.kind === 'pon' && typeOf(m.tiles[0]) === typeOf(id));
 
 // Out of moves: no discards left, nothing finishes the hand, and no group can be played.
 export function stuck(run) {
   const r = run.round;
   if (canAnyDiscard(run)) return false;
   if (awayFromWin(r.hand, r.melds.length) < 0) return false;
-  return !(groupsAllowed(run) && hasGroup(r.hand));
+  if (r.hand.some((id) => upgradeOf(run, id))) return false;
+  if (groupsAllowed(run)) return !hasGroup(r.hand);
+  return !(r.melds.length < 4 && hasKan(r.hand));
 }
 // Whether a zodiac card you hold could still get you out of that: one that draws tiles or gives
 // a discard, or a Monkey that would copy one.
@@ -271,17 +317,29 @@ function throwAway(run, ids) {
 
 export const canPlay = (run, ids) => !!playKind(run, ids);
 
-// Plays the tiles. Groups go on the table and the hand refills; returns { kind: 'group', groups }.
+// Plays the tiles. Groups go on the table and the hand refills; returns { kind: 'group', groups }
+// (or kind 'upgrade' for the fourth tile of a triplet already there).
 // The play that finishes the hand scores it (see score.js) and ends the round; returns the score
 // with kind 'win' and outcome 'won' or 'lost'.
 export function play(run, ids) {
   const kind = playKind(run, ids);
   if (!kind) return null;
   const r = run.round;
-  r.acted = true;
-  if (kind === 'group') {
-    const groups = playGroups(run, ids);
-    for (const g of groups) r.melds.push({ kind: groupKind(g), tiles: g });
+  if (kind !== 'win') {
+    const groups = kind === 'group' ? playGroups(run, ids) : [];
+    for (const g of groups) {
+      const k = groupKind(g);
+      r.melds.push({ kind: k === 'kan' ? 'ankan' : k, tiles: g });
+      if (k === 'kan') kanDora(run);
+    }
+    if (kind === 'upgrade') for (const id of ids) {
+      const m = upgradeOf(run, id);
+      m.kind = 'kakan';
+      m.tiles = m.tiles.concat(id);
+      kanDora(run);
+    }
+    // a concealed kan leaves the hand closed, so riichi can still come after it
+    if (isOpen(r.melds)) r.acted = true;
     r.hand = r.hand.filter((id) => !ids.includes(id));
     const hook = run.blind === 2 ? bossById(run.boss).hook || 0 : 0;
     let hooked = [];
@@ -293,7 +351,13 @@ export function play(run, ids) {
     checkStuck(run);
     return { kind, groups, hooked, outcome: run.phase === 'over' ? 'lost' : null };
   }
-  const res = scorePlay(ids, scoreContext(run));
+  let res = scorePlay(ids, scoreContext(run));
+  // kans in the winning hand turn over their indicators before it is scored
+  if (res.kans.length) {
+    for (const tiles of res.kans) { r.melds.push({ kind: 'ankan', tiles }); kanDora(run); }
+    const rest = ids.filter((id) => !res.kans.some((k) => k.includes(id)));
+    res = { ...scorePlay(rest, scoreContext(run)), ids, kans: res.kans };
+  }
   for (const g of res.grown) run.charms[g.at].n = g.n;
   r.score = res.total;
   r.hand = r.hand.filter((id) => !ids.includes(id));
@@ -442,6 +506,9 @@ export function buy(run, kind, i) {
   if (kind === 'voucher') {
     run.vouchers.push(it.id);
     run.voucherOffer = null;
+    // a discount also covers what is still for sale here
+    const d = voucherById(it.id).discount;
+    if (d) for (const x of [...run.shop.items, ...run.shop.packs]) if (!x.sold && x.price) x.price = Math.max(1, Math.floor(x.price * (1 - d)));
     if (voucherById(it.id).gives === 'zodiac') run.zodiac.push(randomZodiac(run));
   }
   else if (kind === 'pack') openPack(run, it.id, 'shop');
@@ -547,6 +614,7 @@ export function useZodiac(run, i, ids = []) {
       const at = r.wall.findIndex((x) => typeOf(x) === typeOf(ids[0]));
       out.tiles = r.wall.splice(at, 1);
       r.hand.push(...out.tiles);
+      r.fresh = out.tiles.slice();
       break;
     }
     case 'pig': run.money += Math.min(PIG_MAX, run.money); break;

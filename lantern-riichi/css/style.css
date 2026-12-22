@@ -1437,6 +1437,8 @@ button.rg-stat small { text-decoration: underline; text-underline-offset: 2px; }
 .rg-stat.discards b { color: #f08a75; }
 .rg-stat.dora .tiles { display: flex; gap: 2px; }
 .rg-stat.dora .tile { --w: 20px; }
+.rg-stat.dora.both { flex-direction: row; flex-wrap: wrap; gap: 4px 12px; }
+.rg-dora { display: flex; flex-direction: column; align-items: center; }
 .rg-stat.dora .tiles.off { opacity: 0.35; }
 
 .rg-scorebox { flex: 1; justify-content: center; background: rgba(0, 0, 0, 0.25); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; align-items: center; gap: 5px; min-height: 120px; box-shadow: inset 0 0 0 1px var(--line); }
@@ -1453,11 +1455,14 @@ button.rg-stat small { text-decoration: underline; text-underline-offset: 2px; }
 .rg-y small { color: var(--gold); margin-left: 4px; }
 .rg-stage { display: flex; gap: 2px; justify-content: center; flex-wrap: wrap; padding-top: 22px; }
 .rg-stage:empty { display: none; }
-.rg-stage .tile { --w: min(22px, calc((100vw - 60px) / 15)); position: relative; }
+.rg-stage .tile { --w: min(22px, calc((100vw - 60px) / var(--n, 15))); position: relative; }
 .rg-away { text-align: center; font-size: 13px; color: var(--muted); }
 .rg-away.win { color: var(--good); font-weight: 650; }
 .rg-hand { display: grid; grid-template-columns: repeat(var(--cols, 10), 1fr); gap: 12px 3px; justify-items: center; padding-top: 10px; }
 .rg-hand .tile { --w: min(40px, calc((min(100vw, 640px) - 50px) / var(--cols, 10))); cursor: pointer; transition: transform 0.12s; }
+/* tiles just drawn: a blue face and ring (dora and red fives keep their own face) */
+.rg-hand .tile.new { outline: 2px solid #3f9be8; outline-offset: -1px; }
+.rg-hand .tile.new:not(.dora):not(.red), .rg-hand .tile.new:not(.dora):not(.red) .lbl { background: color-mix(in srgb, var(--tile) 76%, #3f9be8); }
 .rg-hand .tile.sel { transform: translateY(-9px); box-shadow: inset 0 calc(var(--w) * -0.07) 0 var(--tile-edge), 0 0 0 2px var(--accent), 0 6px 10px rgba(0, 0, 0, 0.45); }
 .rg-hand .tile.gone { opacity: 0.12; transform: translateY(-14px); }
 .rg-acts { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; margin-top: 4px; }
@@ -1549,6 +1554,7 @@ button.rg-stat small { text-decoration: underline; text-underline-offset: 2px; }
 .rg-mslot { display: flex; justify-content: center; gap: 1px; min-height: 38px; align-items: center; border-radius: 7px; }
 .rg-mslot.empty { box-shadow: inset 0 0 0 1.5px var(--line); }
 .rg-mslot .tile { --w: min(19px, calc((min(100vw, 640px) - 170px) / 13)); }
+.rg-mslot.kan .tile { --w: min(15px, calc((min(100vw, 640px) - 175px) / 17.5)); }
 .rg-stick { grid-column: 1 / -1; display: flex; justify-content: center; }
 .rg-stick i { display: block; width: 70%; height: 10px; border-radius: 5px; background: #f6f1e4; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); position: relative; }
 .rg-stick i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; border-radius: 50%; background: #c0392b; transform: translate(-50%, -50%); }
