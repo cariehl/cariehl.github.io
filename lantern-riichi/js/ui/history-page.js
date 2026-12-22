@@ -148,7 +148,7 @@ function gameRow(g) {
   const when = d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const money = g.money && g.money.buyIn ? `<span class="${g.money.profit >= 0 ? 'pos' : 'neg'}">🪙 ${signed(g.money.profit)}</span>` : `<span class="meta">${txt('history.friendly')}</span>`;
   head.innerHTML = `<span class="medal p${me.place}">${me.place}</span>` +
-    `<span class="gr-mid"><b>${lengthName(g.mode, g.length)}</b><span class="meta">${g.tournament ? txt('history.tournament', { when }) : when}</span></span>` +
+    `<span class="gr-mid"><b>${lengthName(g.mode, g.length)}</b><span class="meta">${g.online ? txt('history.online', { when }) : g.tournament ? txt('history.tournament', { when }) : when}</span></span>` +
     `<span class="opp">${opp}</span>` +
     `<span class="pts"><b class="${me.points >= 0 ? 'pos' : 'neg'}">${me.points > 0 ? '+' : ''}${me.points.toFixed(1)}</b>${money}</span>`;
   const star = el('button', 'star-btn' + (g.starred ? ' on' : ''), g.starred ? '★' : '☆');

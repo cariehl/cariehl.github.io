@@ -172,6 +172,15 @@ export function endSheet(res, g, money) {
       else if (wallet.debt) card.appendChild(el('p', 'sub', txt('results.debt', { debt: coins(wallet.debt) })));
     }
     const btns = el('div', 'sheet-btns');
+    if (g.online) {
+      // the host goes back to the table's lobby with the same friends; a friend waits there
+      const host = g.online.role === 'host';
+      if (!host) card.appendChild(el('p', 'sub', txt('online.nextGame')));
+      btns.appendChild(btn(txt(host ? 'online.closeTable' : 'online.leaveTable'), 'ghost', () => { done(); g.online.leave(); setGame(null); renderMenu(); show('menu'); }));
+      if (host) btns.appendChild(btn(txt('results.playAgain'), 'big', () => { done(); setGame(null); renderMenu(); show('menu'); g.online.again(); }));
+      card.appendChild(btns);
+      return;
+    }
     btns.appendChild(btn(txt('results.history'), 'ghost', () => { done(); setGame(null); openHistory(modeName(g.mode)); }));
     btns.appendChild(btn(txt('results.mainMenu'), 'ghost', () => { done(); setGame(null); renderMenu(); show('menu'); }));
     btns.appendChild(btn(txt('results.playAgain'), 'big', () => {

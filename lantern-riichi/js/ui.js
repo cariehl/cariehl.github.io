@@ -14,6 +14,7 @@
 //   data.js           Your data: backup export and import
 //   history-page.js   the history page and replays
 //   tour.js           the guided tours of the menu and the table (the menu's ? button)
+//   online-table.js   Play with friends: online tables (js/online.js) in the page
 // Here: the help panel, then boot.
 
 import { RULES } from './game.js';
@@ -34,6 +35,7 @@ import { renderMenu } from './ui/menu.js';
 import { playMenuIntro } from './ui/menu-intro.js';
 import { profileSheet } from './ui/wallet-sheets.js';
 import { menuTour } from './ui/tour.js';
+import { joinFromLink } from './ui/online-table.js';
 
 // ---------------------------------------------------------------- help (js/help.js)
 
@@ -57,5 +59,7 @@ show('menu');
 // the menu's entrance plays only on this first load, once it is drawn (js/ui/menu-intro.js)
 playMenuIntro($('#menu'));
 // first launch (or the first since names arrived): ask who's playing, then show them around the
-// menu, unless they've seen that tour before
-if (!settings.playerName) profileSheet().then(() => { if (!settings.menuTourSeen) setTimeout(menuTour, 450); });
+// menu, unless they've seen that tour before. An invite link (?join=ABCD) opens the join sheet
+// with its code instead of the tour.
+if (!settings.playerName) profileSheet().then(() => { if (!joinFromLink() && !settings.menuTourSeen) setTimeout(menuTour, 450); });
+else joinFromLink();

@@ -8,16 +8,22 @@ import { txt } from '../text.js';
 // its back arrow does, or its close button when it has no back arrow. Result sheets have no
 // head and stay open until you press their button.
 let sheetDismiss = null;
+let sheetFinish = null;
 export function openSheet(build) {
   return new Promise((resolve) => {
     const card = $('#sheetCard');
     card.innerHTML = '';
     card.scrollTop = 0;
     sheetDismiss = null;
-    build(card, (v) => { $('#sheet').hidden = true; sheetDismiss = null; resolve(v); });
+    const finish = (v) => { $('#sheet').hidden = true; sheetDismiss = null; if (sheetFinish === finish) sheetFinish = null; resolve(v); };
+    sheetFinish = finish;
+    build(card, finish);
     $('#sheet').hidden = false;
   });
 }
+
+// Close whatever sheet is open as if it were done (an online game moving on without you).
+export function closeSheet() { if (sheetFinish) sheetFinish(); }
 
 // The one header every menu panel uses: back arrow on the left (when there is somewhere to
 // go back to), a title that stays put while the panel scrolls, and ✕ on the right.

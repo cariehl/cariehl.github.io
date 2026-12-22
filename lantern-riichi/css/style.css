@@ -174,10 +174,16 @@ h1 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; letter-sp
 .shop-item .pv { height: 46px; display: grid; place-items: center; }
 .shop-item .pv .tile { --w: 32px; }
 .shop-item .pv.felt { width: 64px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--line); }
-.menu-btns { display: grid; gap: 8px; margin-top: 16px; }
-.menu-btns:has(#continueBtn:not([hidden])) { grid-template-columns: 1fr 1fr; }
+/* two columns: Sit down beside Continue, and Play with friends beside the roguelite. A button left alone on
+   its row takes all of it; with neither Continue nor the roguelite, Sit down and Play with friends share one. */
+.menu-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+#continueBtn:not([hidden]) + #friendsBtn:has(+ #rogueBtn[hidden]) { grid-column: 1 / -1; }
+.menu-btns:has(#rogueBtn:not([hidden])) #startBtn:has(+ #continueBtn[hidden]) { grid-column: 1 / -1; }
 .menu-btns .btn.big { padding: 9px 12px; line-height: 1.2; }
 .menu-btns .btn small { display: block; font-size: 12.5px; font-weight: 500; opacity: 0.8; }
+/* alone on its row, Play with friends is one line, so the menu still fits a phone without scrolling */
+#continueBtn:not([hidden]) + #friendsBtn:has(+ #rogueBtn[hidden]) { padding: 6px 12px; }
+#continueBtn:not([hidden]) + #friendsBtn:has(+ #rogueBtn[hidden]) small { display: inline; margin-left: 8px; }
 .wallet-txt b { white-space: nowrap; }
 @media (max-height: 800px) {
   .lanterns { height: 36px; font-size: 24px; }
@@ -1361,7 +1367,7 @@ div.tour-opt:hover { border-color: var(--line); }
 /* Chips are blue and Mult red everywhere in the roguelite: the score boxes, the bumps over
    tiles and charms, and the words in charm texts. Card edges show rarity: common blue,
    uncommon green, rare red; scrolls are violet, packs teal and vouchers gold. */
-.menu-btns .rogue-btn { grid-column: 1 / -1; box-shadow: inset 0 0 0 1px rgba(91, 156, 230, 0.55); background: linear-gradient(100deg, rgba(58, 120, 200, 0.16), rgba(214, 72, 52, 0.14)); }
+.menu-btns .rogue-btn { box-shadow: inset 0 0 0 1px rgba(91, 156, 230, 0.55); background: linear-gradient(100deg, rgba(58, 120, 200, 0.16), rgba(214, 72, 52, 0.14)); }
 #rogue { --chips: #3f8fe0; --mult: #e0533d; position: fixed; inset: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: max(6px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)); background: radial-gradient(ellipse at 50% 0%, rgba(63, 143, 224, 0.14), transparent 55%), radial-gradient(ellipse at 50% 100%, rgba(224, 83, 61, 0.12), transparent 50%), var(--felt-2); display: flex; flex-direction: column; align-items: center; }
 #rogue > * { width: 100%; max-width: 640px; }
 .rg-chips-t { color: #7db8f2; font-weight: 700; }
@@ -1560,3 +1566,24 @@ button.rg-stat small { text-decoration: underline; text-underline-offset: 2px; }
 .rg-stick i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; border-radius: 50%; background: #c0392b; transform: translate(-50%, -50%); }
 .rg-riichi { background: var(--mult) !important; color: #fff !important; }
 .rg-note2 { margin: 0; font-size: 12.5px; color: var(--muted); text-align: center; max-width: 300px; }
+
+/* ---------------------------------------------------------------- online tables (js/online.js) */
+.join-code { display: flex; justify-content: center; gap: 8px; margin: 6px 0 4px; }
+.join-code span { width: 52px; height: 62px; display: grid; place-items: center; border-radius: 10px; background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line); font: 700 34px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--accent); }
+.code-input { display: block; width: 100%; max-width: 240px; margin: 8px auto; padding: 10px; text-align: center; font: 700 34px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.35em; text-transform: uppercase; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.06); color: inherit; }
+.ol-h { margin: 14px 0 6px; font-size: 14px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.ol-seats { display: grid; gap: 6px; margin-bottom: 12px; }
+.ol-len { margin-top: 8px; }
+.ol-share { justify-content: center; }
+.ol-seat { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); }
+.ol-seat .av { width: 34px; height: 34px; font-size: 19px; }
+.ol-seat .who { display: flex; flex-direction: column; min-width: 0; }
+.ol-seat .who small { color: var(--muted); font-size: 12.5px; }
+.ol-seat.bot { border-style: dashed; }
+.ol-seat .dir { font-size: 12px; color: var(--muted); }
+.ol-choice { display: grid; gap: 8px; margin: 10px 0; }
+.ol-choice .btn small { display: block; font-size: 12.5px; font-weight: 500; opacity: 0.8; }
+.ol-status { min-height: 1.3em; text-align: center; }
+#netNote { position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 54px); transform: translateX(-50%); z-index: 40; width: max-content; max-width: 90vw; box-sizing: border-box; padding: 7px 14px; border-radius: 18px; background: rgba(10, 20, 17, 0.92); border: 1px solid var(--line); font-size: 14px; text-align: center; pointer-events: none; }
+#netNote.waiting::after { content: ''; display: inline-block; width: 1.2em; text-align: left; animation: netdots 1.2s steps(4) infinite; }
+@keyframes netdots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
