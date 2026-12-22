@@ -12,6 +12,11 @@ import { txt } from '../text.js';
 let doraTypes = new Set();
 export function setDoraTypes(s) { doraTypes = s; }
 
+// Tiles a roguelite run has turned red (ids). They're drawn like red fives, with a red corner so
+// tiles that have no red version of their own (like the red dragon) show it too.
+let extraReds = new Set();
+export function setExtraReds(ids) { extraReds = new Set(ids); }
+
 // Hong Kong tiles have no red fives: while a Hong Kong game (or its history) is on screen,
 // tiles draw every five plain. `cn` asks for that on one tile.
 let cnTiles = false;
@@ -21,11 +26,12 @@ export function setCnTiles(on) { cnTiles = !!on; }
 // `am` also turns off red fives and dora shading. `dora`: true shades by the hand on the table,
 // a Set of tile types shades those, false shades nothing.
 export const tType = (id) => (id >= 152 ? cnType(id) : id >= 136 ? amType(id) : typeOf(id));
-export function tileEl(id, { back = false, side = false, cls = '', dora = true, am = false, cn = false } = {}) {
+export function tileEl(id, { back = false, side = false, cls = '', dora = true, red: showRed = true, am = false, cn = false } = {}) {
   const face = !back && id !== null && id !== undefined;
-  const red = face && !am && !cn && !cnTiles && isRed(id);
+  const made = face && showRed && !am && !cn && !cnTiles && extraReds.has(id);
+  const red = made || (face && showRed && !am && !cn && !cnTiles && isRed(id));
   const isDora = face && !am && dora && (dora === true ? doraTypes : dora).has(typeOf(id));
-  const e = el('div', 'tile' + (back ? ' back' : '') + (side ? ' side' : '') + (red ? ' red' : '') + (isDora ? ' dora' : '') + (cls ? ' ' + cls : ''));
+  const e = el('div', 'tile' + (back ? ' back' : '') + (side ? ' side' : '') + (red ? ' red' : '') + (made ? ' made-red' : '') + (isDora ? ' dora' : '') + (cls ? ' ' + cls : ''));
   if (face) {
     const t = tType(id);
     const f = el('i');

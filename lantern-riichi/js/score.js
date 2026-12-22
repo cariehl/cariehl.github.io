@@ -113,7 +113,7 @@ export function scoreWin(w) {
     for (const ind of w.dora || []) d += ac[doraOf(ind)];
     let u = 0;
     if (w.riichi || w.doubleRiichi) for (const ind of w.ura || []) u += ac[doraOf(ind)];
-    const r = allIds.filter(isRed).length;
+    const r = allIds.filter((id) => isRed(id) || w.reds?.includes(id)).length;
     return { d, u, r };
   };
 

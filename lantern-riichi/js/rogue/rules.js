@@ -1,5 +1,5 @@
-// The roguelite's pieces: yaku families (levelled up by scrolls), charms, vouchers, boss blinds,
-// skip tags, and the numbers a run is built on. No DOM. Their names and descriptions are in
+// The roguelite's pieces: yaku families (levelled up by scrolls), charms, zodiac cards, vouchers,
+// boss blinds, skip tags, and the numbers a run is built on. No DOM. Their names and descriptions are in
 // text/rogue.md (rogue.charm.<id>.name and .text, and so on).
 //
 // Each charm can have:
@@ -23,6 +23,8 @@ export const ANTES = 8;
 export const ANTE_BASE = [240, 640, 1400, 3200, 6400, 12000, 20000, 32000];
 export const BLIND_MULT = [1, 1.5, 2];
 export const BLIND_REWARD = [3, 4, 5];
+// extra money for beating a target by 1, 2 or 4 times over; only the best one reached pays
+export const BONUSES = [{ over: 1, money: 2 }, { over: 2, money: 4 }, { over: 4, money: 6 }];
 
 // a scored tile's chips: more toward the ends (1 and 9 give 9, 2 and 8 give 8, down to 5 for a 5),
 // or 10 for winds and dragons
@@ -55,6 +57,32 @@ export const SCROLLS = FAMILIES.map((f) => f.id);
 
 const has = (ctx, ...names) => names.some((n) => ctx.names.has(n));
 const count = (tiles, f) => tiles.filter(f).length;
+
+// Zodiac cards: held in their own slots and used once. `when` is 'round' for the ones that only
+// work during a round. `pick` is the fewest and most tiles of your hand to pick first. `draws`
+// marks the ones that can get you out of a hand with no moves left. What each one does is in
+// useZodiac (js/rogue/run.js).
+export const ZODIAC = [
+  { id: 'rat' },
+  { id: 'ox', when: 'round', draws: true },
+  { id: 'tiger', when: 'round' },
+  { id: 'rabbit', when: 'round', draws: true },
+  { id: 'dragon', when: 'round', pick: [1, 1] },
+  { id: 'snake', when: 'round', draws: true },
+  { id: 'horse' },
+  { id: 'goat', when: 'round', pick: [1, 3], draws: true },
+  { id: 'monkey' },
+  { id: 'rooster', when: 'round' },
+  { id: 'dog', when: 'round', pick: [1, 1], draws: true },
+  { id: 'pig' },
+];
+export const zodiacById = (id) => ZODIAC.find((z) => z.id === id);
+export const ZODIAC_COST = 3;
+export const RABBIT_TILES = 2;
+export const TIGER_CUT = 0.2;
+export const PIG_MAX = 10;
+// The Rooster turns up every dora indicator, as many as a riichi table can ever show
+export const ALL_DORA = 5;
 
 export const CHARMS = [
   // ---- common
@@ -104,15 +132,17 @@ export const CHARMS = [
   { id: 'crane', rarity: 2, cost: 9, tile: (ctx, t) => (isTerminal(t) || isHonor(t) ? { xmult: 1.2 } : null) },
 ];
 export const charmById = (id) => CHARMS.find((c) => c.id === id);
-// the picture on each charm and voucher card
+// the picture on each card
 export const ICONS = {
-  'lucky-cat': '🐱', abacus: '🧮', bamboo: '🎋', circles: '🌕', characters: '🖌️', vane: '🌬️', pearl: '🐉', gate: '⛩️',
+  'lucky-cat': '🐱', abacus: '🧮', bamboo: '🎋', circles: '🌕', characters: '🖌️', vane: '🌬️', pearl: '🔮', gate: '⛩️',
   odd: '🎲', even: '⚖️', rice: '🍚', calm: '🍵', twins: '🎎', stone: '🪨', ladder: '🪜', purse: '👛', hermit: '🏔️',
   flags: '🎏', paper: '🏮', 'gold-leaf': '✨', stick: '🥢', indicator: '🔦', pockets: '👘', sweep: '🪭', 'extra-wall': '🧱',
   tide: '🌊', bucket: '🪣', chain: '⛓️', scholar: '🎓', thread: '🧵', bell: '🔔', 'closed-door': '🚪', 'open-road': '🛤️', fu: '🀄',
   lender: '💰', seasons: '🍂', stargazer: '🔭', golden: '🐲', kirin: '🦄', mirror: '🪞', crane: '🦢',
-  broom: '🧹', tray: '🗄️', shelf: '🪑', haggler: '🏷️', reshuffle: '🔄', savings: '🏦', case: '🧰', lamp: '💡',
+  broom: '🧹', tray: '🗄️', shelf: '🪑', haggler: '🏷️', reshuffle: '🔄', savings: '🏦', case: '🧭', lamp: '💡',
   coin: '🪙', 'charm-pack': '🎁', 'scroll-pack': '📜', coupon: '🎟️', charm: '🎁', scroll: '📜',
+  zodiac: '🎴', 'zodiac-pack': '🎴',
+  rat: '🐀', ox: '🐂', tiger: '🐅', rabbit: '🐇', dragon: '🐉', snake: '🐍', horse: '🐎', goat: '🐐', monkey: '🐒', rooster: '🐓', dog: '🐕', pig: '🐖',
 };
 export const RARITY_WEIGHTS = [70, 25, 5];
 
@@ -123,7 +153,7 @@ export const VOUCHERS = [
   { id: 'haggler', discount: 0.25 },
   { id: 'reshuffle', rerollOff: 2 },
   { id: 'savings', interestCap: 10 },
-  { id: 'case', mods: { consumables: 1 } },
+  { id: 'case', mods: { consumables: 1 }, gives: 'zodiac' },
   { id: 'lamp', mods: { dora: 1 } },
 ];
 export const VOUCHER_COST = 10;
@@ -145,10 +175,11 @@ export const BOSSES = [
 export const bossById = (id) => BOSSES.find((b) => b.id === id);
 
 // Skipping a small or big blind earns one of these.
-export const TAGS = ['coin', 'charm-pack', 'scroll-pack', 'coupon'];
+export const TAGS = ['coin', 'charm-pack', 'scroll-pack', 'zodiac-pack', 'coupon'];
 
 export const PACKS = [
   { id: 'charm', cost: 4, choices: 3 },
   { id: 'scroll', cost: 4, choices: 3 },
+  { id: 'zodiac', cost: 4, choices: 3 },
 ];
 export const SCROLL_COST = 3;

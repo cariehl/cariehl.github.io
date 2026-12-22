@@ -3,15 +3,15 @@
 // time sit on the table (opening the hand) and draw replacements, and the play that finishes the
 // hand scores chips × mult (js/rogue/score.js). The round is won if that reaches the blind's
 // target. Declaring riichi before your first move keeps the hand closed. Won rounds pay coins to spend in the shop on charms, scrolls (which level up
-// yaku), packs and vouchers.
+// yaku), zodiac cards (used once, whenever you like), packs and vouchers.
 //
 // The run is a plain object, saved as JSON after every action; every random choice comes from
 // its own seeded generator (run.rng), so a saved run carries on exactly where it was.
 // No DOM.
 
 import { typeOf } from '../tiles.js';
-import { ANTES, ANTE_BASE, BASE, SINGLE, BLIND_MULT, BLIND_REWARD, BOSSES, CHARMS, PACKS, RARITY_WEIGHTS, SCROLLS, SCROLL_COST, TAGS, VOUCHERS, VOUCHER_COST, bossById, charmById, voucherById } from './rules.js';
-import { awayFromWin, completes, groupKind, hasGroup, scorePlay, splitGroups } from './score.js';
+import { ALL_DORA, ANTES, ANTE_BASE, BASE, BONUSES, PIG_MAX, RABBIT_TILES, SINGLE, TIGER_CUT, ZODIAC, ZODIAC_COST, zodiacById, BLIND_MULT, BLIND_REWARD, BOSSES, CHARMS, PACKS, RARITY_WEIGHTS, SCROLLS, SCROLL_COST, TAGS, VOUCHERS, VOUCHER_COST, bossById, charmById, voucherById } from './rules.js';
+import { awayFromWin, completes, groupKind, hasGroup, isRedIn, scorePlay, splitGroups } from './score.js';
 
 export const RUN_VERSION = 1;
 
@@ -36,8 +36,8 @@ function shuffle(run, a) {
 export function newRun(seed = (Math.random() * 2 ** 32) >>> 0, seat = 0, single = false) {
   const run = {
     v: RUN_VERSION, seed, rng: seed >>> 0, ante: 1, blind: 0, phase: 'select',
-    seat, single: !!single, money: BASE.money, charms: [], scrolls: [], levels: {}, vouchers: [],
-    boss: null, deadSuit: 0, voucherOffer: null, coupon: false, tags: [],
+    seat, single: !!single, money: BASE.money, charms: [], zodiac: [], lastZodiac: null, reds: [], gone: [], levels: {}, vouchers: [],
+    boss: null, deadSuit: 0, voucherOffer: null, coupon: false, skipTags: [],
     shop: null, pack: null, round: null, cashout: null, endless: false, usedBosses: [],
     stats: { best: 0, bestName: null, played: 0, wins: 0, rounds: 0 },
   };
@@ -46,14 +46,44 @@ export function newRun(seed = (Math.random() * 2 ** 32) >>> 0, seat = 0, single 
 }
 
 function newAnte(run) {
+  newBoss(run);
+  run.skipTags = [pickOne(run, TAGS), pickOne(run, TAGS)];
+  const left = VOUCHERS.filter((v) => !run.vouchers.includes(v.id));
+  run.voucherOffer = left.length ? pickOne(run, left).id : null;
+}
+
+// Picks a boss you haven't met yet for this ante (all of them again once they've all been).
+function newBoss(run) {
   const fresh = BOSSES.filter((b) => (b.minAnte || 1) <= run.ante && !run.usedBosses.includes(b.id));
-  const pool = fresh.length ? fresh : BOSSES.filter((b) => (b.minAnte || 1) <= run.ante);
+  const pool = fresh.length ? fresh : BOSSES.filter((b) => (b.minAnte || 1) <= run.ante && b.id !== run.boss);
   const boss = pickOne(run, pool);
   run.boss = boss.id;
   run.usedBosses.push(boss.id);
   run.deadSuit = randInt(run, 3);
-  const left = VOUCHERS.filter((v) => !run.vouchers.includes(v.id));
-  run.voucherOffer = left.length ? pickOne(run, left).id : null;
+}
+
+// Brings a run saved by an older version up to date: scrolls it still held are read, and what
+// it didn't keep track of yet is filled in.
+export function upgradeRun(run) {
+  if (run.zodiac) return run;
+  Object.assign(run, { zodiac: [], lastZodiac: null, reds: [], gone: [] });
+  for (const fam of run.scrolls || []) levelUp(run, fam);
+  delete run.scrolls;
+  delete run.tags;
+  run.skipTags = [pickOne(run, TAGS), pickOne(run, TAGS)];
+  const r = run.round;
+  if (r) {
+    // the tiles thrown away so far: every one that isn't anywhere else
+    const here = new Set(r.hand.concat(r.wall, r.melds.flatMap((m) => m.tiles)));
+    const shown = r.dora.concat(r.ura);
+    r.discarded = [...Array(136).keys()].filter((id) => {
+      if (here.has(id)) return false;
+      const at = shown.indexOf(typeOf(id));
+      if (at >= 0) shown.splice(at, 1);
+      return at < 0;
+    });
+  }
+  return run;
 }
 
 // ---------------------------------------------------------------- what the run allows now
@@ -70,6 +100,8 @@ export function limits(run, blind = run.blind) {
     if (d.rerollOff) m.reroll -= d.rerollOff;
   }
   if (blind === 2) add(bossById(run.boss).mods);
+  // The Rabbit's extra tiles last for the round
+  m.handSize += run.round?.extraTiles || 0;
   // single discard mode: every discard (and every discard a charm, voucher or boss adds or takes)
   // becomes SINGLE one-tile discards
   if (run.single) { m.discards *= SINGLE; m.swap = 1; }
@@ -117,28 +149,29 @@ export function pickSeat(run, seat) {
 export function selectBlind(run) {
   if (run.phase !== 'select') return false;
   const lim = limits(run);
-  const wall = shuffle(run, [...Array(136).keys()]);
+  const wall = shuffle(run, [...Array(136).keys()].filter((id) => !run.gone.includes(id)));
   const dora = wall.splice(0, lim.dora).map(typeOf);
   const ura = wall.splice(0, lim.dora).map(typeOf);
   run.round = {
     target: blindTarget(run), score: 0, discards: lim.discards,
-    wall, dora, ura, hand: [], melds: [], riichi: false, acted: false, used: 0,
+    wall, dora, ura, hand: [], melds: [], discarded: [], riichi: false, acted: false, used: 0,
   };
+  run.shop = null;
   draw(run);
   run.phase = 'round';
   checkStuck(run);
   return true;
 }
 
-// Skipping the small or big blind earns a tag.
+// Skipping the small or big blind earns the tag shown on it.
 export function skipBlind(run) {
   if (run.phase !== 'select' || run.blind === 2) return null;
-  const tag = pickOne(run, TAGS);
+  const tag = run.skipTags[run.blind];
   run.blind++;
   run.stats.skipped = (run.stats.skipped || 0) + 1;
   if (tag === 'coin') run.money += 10;
   else if (tag === 'coupon') run.coupon = true;
-  else openPack(run, tag === 'charm-pack' ? 'charm' : 'scroll', 'select');
+  else openPack(run, tag.replace('-pack', ''), 'select');
   return tag;
 }
 
@@ -155,7 +188,7 @@ export function scoreContext(run) {
   return {
     charms: run.charms, levels: run.levels, wind: roundWind(run.ante), seat: seatWind(run), dora: r.dora, ura: r.ura,
     riichi: r.riichi, ippatsu: run.charms.some((c) => charmById(c.id).ippatsu), noDora: !!boss?.noDora, boss, deadSuit: run.deadSuit,
-    money: run.money, discards: r.discards, melds: r.melds, single: !!run.single,
+    money: run.money, discards: r.discards, melds: r.melds, single: !!run.single, reds: run.reds,
   };
 }
 
@@ -207,8 +240,14 @@ export function stuck(run) {
   if (awayFromWin(r.hand, r.melds.length) < 0) return false;
   return !(groupsAllowed(run) && hasGroup(r.hand));
 }
+// Whether a zodiac card you hold could still get you out of that: one that draws tiles or gives
+// a discard, or a Monkey that would copy one.
+export function canRescue(run) {
+  const works = (id) => zodiacById(id).draws && !zodiacBlock(run, id, null);
+  return run.zodiac.some((id) => works(id) || (id === 'monkey' && run.lastZodiac && works(run.lastZodiac)));
+}
 function checkStuck(run) {
-  if (run.phase === 'round' && stuck(run)) { run.phase = 'over'; run.lost = 'stuck'; }
+  if (run.phase === 'round' && stuck(run) && !canRescue(run)) { run.phase = 'over'; run.lost = 'stuck'; }
 }
 
 export function discard(run, ids) {
@@ -218,11 +257,16 @@ export function discard(run, ids) {
   r.discards--;
   r.used = (r.used || 0) + 1;
   r.acted = true;
-  r.hand = r.hand.filter((id) => !ids.includes(id));
+  throwAway(run, ids);
   for (const c of run.charms) charmById(c.id).onDiscard?.(run, ids, c);
   draw(run);
   checkStuck(run);
   return true;
+}
+function throwAway(run, ids) {
+  const r = run.round;
+  r.hand = r.hand.filter((id) => !ids.includes(id));
+  r.discarded.push(...ids);
 }
 
 export const canPlay = (run, ids) => !!playKind(run, ids);
@@ -243,7 +287,7 @@ export function play(run, ids) {
     let hooked = [];
     if (hook) {
       hooked = shuffle(run, r.hand.slice()).slice(0, hook);
-      r.hand = r.hand.filter((id) => !hooked.includes(id));
+      throwAway(run, hooked);
     }
     draw(run);
     checkStuck(run);
@@ -261,11 +305,16 @@ export function play(run, ids) {
   return { ...res, kind, outcome };
 }
 
+// The bonus a score earns against a target: the best of BONUSES it reaches, or null.
+export const bonusFor = (score, target) => BONUSES.filter((b) => score >= target * (1 + b.over)).at(-1) || null;
+
 function winRound(run) {
   const r = run.round;
   const lim = limits(run);
   const lines = [];
   lines.push({ k: 'blind', n: BLIND_REWARD[run.blind] });
+  const bonus = bonusFor(r.score, r.target);
+  if (bonus) lines.push({ k: 'bonus', n: bonus.money, count: bonus.over });
   // $1 a discard left, or in single discard mode $1 for every 5 left
   const pay = run.single ? Math.floor(r.discards / SINGLE) : r.discards;
   if (pay) lines.push({ k: run.single ? 'discardsSingle' : 'discards', n: pay, count: r.discards });
@@ -335,16 +384,20 @@ function weightedCharm(run, exclude) {
 
 export const scrollPool = () => SCROLLS;
 
+// a random zodiac card you don't hold and that isn't in `exclude`
+const randomZodiac = (run, exclude = []) => pickOne(run, ZODIAC.filter((z) => !run.zodiac.includes(z.id) && !exclude.includes(z.id))).id;
+
 function shopItems(run) {
   const items = [];
   for (let i = 0; i < 2; i++) {
-    if (rand(run) < 0.75) {
+    const roll = rand(run);
+    if (roll < 0.6) {
       const id = weightedCharm(run, items.map((x) => x.id));
       if (id) { items.push({ kind: 'charm', id, price: priceOf(run, charmById(id).cost) }); continue; }
     }
+    if (roll < 0.8) { items.push({ kind: 'zodiac', id: randomZodiac(run, items.map((x) => x.id)), price: priceOf(run, ZODIAC_COST) }); continue; }
     items.push({ kind: 'scroll', id: pickOne(run, scrollPool(run)), price: priceOf(run, SCROLL_COST) });
   }
-  if (run.coupon) { for (const it of items) it.price = 0; run.coupon = false; }
   return items;
 }
 
@@ -355,6 +408,7 @@ function openShop(run) {
     voucher: run.voucherOffer ? { id: run.voucherOffer, price: priceOf(run, VOUCHER_COST) } : null,
     rerolls: 0,
   };
+  if (run.coupon) { for (const it of run.shop.items) it.price = 0; run.coupon = false; }
   run.phase = 'shop';
 }
 
@@ -369,14 +423,14 @@ export function reroll(run) {
 }
 
 export const charmRoom = (run) => run.charms.length < limits(run).slots;
-export const scrollRoom = (run) => run.scrolls.length < limits(run).consumables;
+export const zodiacRoom = (run) => run.zodiac.length < limits(run).consumables;
 
 export function canBuy(run, kind, i) {
   if (run.phase !== 'shop') return false;
   const it = kind === 'voucher' ? run.shop.voucher : run.shop[kind === 'pack' ? 'packs' : 'items'][i];
   if (!it || it.sold || run.money < it.price) return false;
   if (it.kind === 'charm') return charmRoom(run);
-  if (it.kind === 'scroll') return scrollRoom(run);
+  if (it.kind === 'zodiac') return zodiacRoom(run);
   return true;
 }
 
@@ -385,16 +439,24 @@ export function buy(run, kind, i) {
   const it = kind === 'voucher' ? run.shop.voucher : run.shop[kind === 'pack' ? 'packs' : 'items'][i];
   run.money -= it.price;
   it.sold = true;
-  if (kind === 'voucher') { run.vouchers.push(it.id); run.voucherOffer = null; }
+  if (kind === 'voucher') {
+    run.vouchers.push(it.id);
+    run.voucherOffer = null;
+    if (voucherById(it.id).gives === 'zodiac') run.zodiac.push(randomZodiac(run));
+  }
   else if (kind === 'pack') openPack(run, it.id, 'shop');
   else if (it.kind === 'charm') run.charms.push({ id: it.id });
-  else run.scrolls.push(it.id);
+  else if (it.kind === 'zodiac') run.zodiac.push(it.id);
+  else levelUp(run, it.id); // scrolls are read at once
   return true;
 }
 
+// when you can sell and use what you hold
+const HOLDING = ['shop', 'select', 'round', 'pack'];
+
 export function sell(run, i) {
   const c = run.charms[i];
-  if (!c || !['shop', 'select', 'round'].includes(run.phase)) return false;
+  if (!c || !HOLDING.includes(run.phase)) return false;
   run.money += sellPrice(c.id);
   run.charms.splice(i, 1);
   return true;
@@ -412,12 +474,86 @@ function levelUp(run, fam) {
   for (const c of run.charms) charmById(c.id).onScroll?.(run, c);
 }
 
-export function readScroll(run, i) {
-  const fam = run.scrolls[i];
-  if (!fam || !['shop', 'select', 'round'].includes(run.phase)) return false;
-  run.scrolls.splice(i, 1);
-  levelUp(run, fam);
+// ---------------------------------------------------------------- zodiac cards
+
+export const ZODIAC_SELL = 1;
+export function sellZodiac(run, i) {
+  if (!run.zodiac[i] || !HOLDING.includes(run.phase)) return false;
+  run.zodiac.splice(i, 1);
+  run.money += ZODIAC_SELL;
+  checkStuck(run);
   return true;
+}
+
+// Why a zodiac card can't be used right now, or null when it can: 'later' (not on this screen),
+// 'round' (only during a round), 'pick' (pick tiles of your hand first), 'red' (already red),
+// 'noCopy' (no copy left in the wall), 'wall' (too few tiles left), 'room' (no charm slot),
+// 'last' (nothing to copy yet), 'dora' (every indicator is already up), 'boss' (the boss is already here), 'fee' (can't pay The Tax) or
+// 'broke' (no money to double).
+// With ids null it answers for the best tiles you could pick.
+export function zodiacBlock(run, id, ids = []) {
+  const z = zodiacById(id), r = run.round;
+  if (!HOLDING.includes(run.phase)) return 'later';
+  if (z.when === 'round' && run.phase !== 'round') return 'round';
+  if (z.pick && ids && !(ids.length >= z.pick[0] && ids.length <= z.pick[1] && inHand(run, ids))) return 'pick';
+  switch (id) {
+    case 'rat': return charmRoom(run) ? null : 'room';
+    case 'ox': return run.money >= discardFee(run) ? null : 'fee';
+    case 'dragon': return ids && isRedIn(ids[0], run.reds) ? 'red' : null;
+    case 'snake': return r.wall.length >= r.hand.length ? null : 'wall';
+    case 'rabbit': return r.wall.length >= RABBIT_TILES ? null : 'wall';
+    case 'rooster': return r.dora.length >= ALL_DORA ? 'dora' : r.wall.length >= 2 * (ALL_DORA - r.dora.length) ? null : 'wall';
+    case 'goat': return r.wall.length >= (ids?.length || 1) ? null : 'wall';
+    case 'dog': return r.wall.some((x) => (ids || r.hand).some((y) => typeOf(x) === typeOf(y))) ? null : 'noCopy';
+    case 'horse': return run.phase === 'round' && run.blind === 2 ? 'boss' : null;
+    case 'monkey': return run.lastZodiac ? null : 'last';
+    case 'pig': return run.money > 0 ? null : 'broke';
+    default: return null;
+  }
+}
+
+// Uses the card in slot i on the picked tiles `ids`. Returns { id } with what it brought: a charm
+// id (Rat), a boss id (Horse), a zodiac id (Monkey) or tile ids (Dog); or null if it can't be used.
+export function useZodiac(run, i, ids = []) {
+  const id = run.zodiac[i];
+  if (!id || zodiacBlock(run, id, ids)) return null;
+  const r = run.round;
+  const out = { id };
+  run.zodiac.splice(i, 1);
+  switch (id) {
+    case 'rat': out.charm = weightedCharm(run, []); run.charms.push({ id: out.charm }); break;
+    case 'ox': r.discards += run.single ? SINGLE : 1; break;
+    case 'tiger': r.target = Math.round(r.target * (1 - TIGER_CUT)); break;
+    case 'rabbit': r.extraTiles = (r.extraTiles || 0) + RABBIT_TILES; draw(run); break;
+    case 'dragon': run.reds.push(ids[0]); break;
+    case 'snake': {
+      const all = r.hand.slice();
+      throwAway(run, all);
+      for (const c of run.charms) charmById(c.id).onDiscard?.(run, all, c);
+      draw(run);
+      break;
+    }
+    case 'horse': newBoss(run); out.boss = run.boss; break;
+    case 'goat':
+      run.gone.push(...ids);
+      r.hand = r.hand.filter((x) => !ids.includes(x));
+      draw(run);
+      break;
+    case 'monkey': out.zodiac = run.lastZodiac; run.zodiac.push(run.lastZodiac); break;
+    case 'rooster':
+      while (r.dora.length < ALL_DORA) { r.dora.push(typeOf(r.wall.shift())); r.ura.push(typeOf(r.wall.shift())); }
+      break;
+    case 'dog': {
+      const at = r.wall.findIndex((x) => typeOf(x) === typeOf(ids[0]));
+      out.tiles = r.wall.splice(at, 1);
+      r.hand.push(...out.tiles);
+      break;
+    }
+    case 'pig': run.money += Math.min(PIG_MAX, run.money); break;
+  }
+  if (id !== 'monkey') run.lastZodiac = id;
+  checkStuck(run);
+  return out;
 }
 
 function openPack(run, kind, back) {
@@ -425,6 +561,7 @@ function openPack(run, kind, back) {
   for (let i = 0; i < 3; i++) {
     if (kind === 'charm') { const id = weightedCharm(run, choices); if (id) choices.push(id); }
     else {
+      if (kind === 'zodiac') { choices.push(randomZodiac(run, choices)); continue; }
       const pool = scrollPool(run).filter((f) => !choices.includes(f));
       choices.push(pickOne(run, pool));
     }
@@ -433,7 +570,7 @@ function openPack(run, kind, back) {
   run.phase = 'pack';
 }
 
-// Takes one thing from an open pack (charms need a free slot; scrolls are read at once),
+// Takes one thing from an open pack (charms and zodiac cards need a free slot; scrolls are read at once),
 // or none with i = -1.
 export function pickFromPack(run, i) {
   if (run.phase !== 'pack') return false;
@@ -442,6 +579,7 @@ export function pickFromPack(run, i) {
     const id = p.choices[i];
     if (!id) return false;
     if (p.kind === 'charm') { if (!charmRoom(run)) return false; run.charms.push({ id }); }
+    else if (p.kind === 'zodiac') { if (!zodiacRoom(run)) return false; run.zodiac.push(id); }
     else levelUp(run, id);
   }
   run.phase = p.back;
@@ -451,7 +589,27 @@ export function pickFromPack(run, i) {
 
 export function leaveShop(run) {
   if (run.phase !== 'shop') return false;
-  run.shop = null;
   run.phase = 'select';
   return true;
+}
+
+// Back to the shop from the blinds: it stays as you left it until you play the next blind.
+export const canReturnToShop = (run) => run.phase === 'select' && !!run.shop;
+export function returnToShop(run) {
+  if (!canReturnToShop(run)) return false;
+  run.phase = 'shop';
+  return true;
+}
+
+// ---------------------------------------------------------------- the wall
+
+// How many of each tile type you haven't seen yet: the wall, plus the ura dora indicators while
+// they're face down (so they can't be worked out from the counts). `hidden` is how many those are.
+export function unseen(run) {
+  const r = run.round;
+  const left = new Array(34).fill(0);
+  for (const id of r.wall) left[typeOf(id)]++;
+  const hidden = r.riichi ? 0 : r.ura.length;
+  if (hidden) for (const t of r.ura) left[t]++;
+  return { left, hidden };
 }

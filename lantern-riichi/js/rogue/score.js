@@ -19,6 +19,9 @@ import { basePoints, decompositions, scoreWin } from '../score.js';
 import { shanten, shantenRegular } from '../shanten.js';
 import { CHARMS, FAMILIES, charmById, familyOf, tileChips } from './rules.js';
 
+// red fives, and the tiles a run has turned red (reds, a list of ids)
+export const isRedIn = (id, reds) => isRed(id) || !!reds?.includes(id);
+
 const FAMILY = new Map(FAMILIES.map((f) => [f.id, f]));
 const DORA_NAMES = new Set(['Dora', 'Red Five', 'Ura Dora']);
 // Every hand is scored as won on the last tile of the wall, so that an open hand with no yaku
@@ -106,15 +109,15 @@ export function awayFromWin(ids, m = 0) {
 }
 
 // Every way to finish the hand from `ids` with `m` groups on the table, as lists of ids
-// (red fives preferred).
-export function winsInside(ids, m = 0) {
+// (red tiles preferred).
+export function winsInside(ids, m = 0, reds = []) {
   const c = counts(ids);
   const found = new Map();
   const add = (use) => {
     const key = use.join(',');
     if (found.has(key)) return;
     const left = use.slice();
-    const order = ids.slice().sort((a, b) => (isRed(b) ? 1 : 0) - (isRed(a) ? 1 : 0));
+    const order = ids.slice().sort((a, b) => (isRedIn(b, reds) ? 1 : 0) - (isRedIn(a, reds) ? 1 : 0));
     const pick = [];
     for (const id of order) if (left[typeOf(id)] > 0) { left[typeOf(id)]--; pick.push(id); }
     found.set(key, ids.filter((id) => pick.includes(id)));
@@ -166,7 +169,7 @@ function readings(ids, r) {
     seen.add(t);
     const w = scoreWin({
       hand: ids, melds, winTile: id, tsumo: true, haitei: true, seatWind: r.seat || 0, roundWind: r.wind,
-      riichi: r.riichi, ippatsu: r.riichi && r.ippatsu, dora: r.noDora ? [] : r.dora, ura: r.noDora ? [] : r.ura,
+      riichi: r.riichi, ippatsu: r.riichi && r.ippatsu, dora: r.noDora ? [] : r.dora, ura: r.noDora ? [] : r.ura, reds: r.reds,
     });
     if (!w) continue;
     let yaku = w.yaku.filter((y) => y.name !== STAND_IN);
@@ -178,7 +181,7 @@ function readings(ids, r) {
 }
 
 // Scores the play that finishes the hand. r, what scoring needs to know about the run:
-// { charms, levels, wind, dora, ura, riichi, ippatsu, noDora, boss, deadSuit, money, discards, melds }.
+// { charms, levels, wind, dora, ura, riichi, ippatsu, noDora, boss, deadSuit, money, discards, melds, reds }.
 // Returns the best-scoring reading, or null when `ids` don't finish the hand.
 export function scorePlay(ids, r) {
   const melds = r.melds || [];
@@ -197,7 +200,7 @@ function build(ids, w, r) {
   // each step carries what it added and the running totals after it (tc, tm)
   const push = (s) => { steps.push({ ...s, tc: chips, tm: mult }); };
   const doraTypes = new Set(r.noDora ? [] : r.dora.map(doraOf));
-  const isDora = (t, id) => doraTypes.has(t) || (!r.noDora && isRed(id));
+  const isDora = (t, id) => doraTypes.has(t) || (!r.noDora && isRedIn(id, r.reds));
   const yaku = [];
   let han = 0;
   const fu = w.fu;

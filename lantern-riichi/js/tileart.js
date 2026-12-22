@@ -179,18 +179,19 @@ function face(t, red, v) {
     const n = t - 17;
     body = n === 1 ? souOne() : SOU[n].map(([x, y, col]) => stick(x, y, red ? RED : col)).join('');
   } else if (t < 31) {
-    body = `<text x="30" y="55" font-size="40" text-anchor="middle" font-family="${FONT}" font-weight="700" fill="${INK}" stroke="${INK}" stroke-width="${STROKE}" stroke-linejoin="round">${'東南西北'[t - 27]}</text>`;
+    body = `<text x="30" y="55" font-size="40" text-anchor="middle" font-family="${FONT}" font-weight="700" fill="${red ? RED : INK}" stroke="${red ? RED : INK}" stroke-width="${STROKE}" stroke-linejoin="round">${'東南西北'[t - 27]}</text>`;
   } else if (t === 31) {
-    body = `<rect x="11" y="13" width="38" height="54" rx="3" fill="none" stroke="${BLUE}" stroke-width="3.2"/><rect x="16" y="18" width="28" height="44" rx="2" fill="none" stroke="${BLUE}" stroke-width="1.2"/>`;
+    const col = red ? RED : BLUE;
+    body = `<rect x="11" y="13" width="38" height="54" rx="3" fill="none" stroke="${col}" stroke-width="3.2"/><rect x="16" y="18" width="28" height="44" rx="2" fill="none" stroke="${col}" stroke-width="1.2"/>`;
   } else {
-    const col = t === 32 ? GREEN : RED;
+    const col = t === 32 && !red ? GREEN : RED;
     body = `<text x="30" y="56" font-size="42" text-anchor="middle" font-family="${FONT}" font-weight="700" fill="${col}" stroke="${col}" stroke-width="${STROKE}" stroke-linejoin="round">${t === 32 ? '發' : '中'}</text>`;
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 80">${body}</svg>`;
 }
 
 // "Clear" style: the suit symbol in the top-left, a big black number (or letter) in the bottom-right;
-// red fives get a red number.
+// red tiles get a red number.
 const NUM_FONT = `system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif`;
 function clearFace(t, red, v) {
   let suit = '', mark = '', markColor = INK, size = 41;
@@ -212,13 +213,14 @@ function clearFace(t, red, v) {
     else if (s === 1) suit = circle(21, 21, 17, red ? RED : BLUE);
     else suit = stick(12, 22, red ? RED : GREEN, 36, 9) + stick(27, 22, red ? RED : GREEN, 36, 9);
   } else if (t < 31) {
-    suit = `<text x="3" y="36" font-size="34" font-family="${FONT}" font-weight="700" fill="${INK}" stroke="${INK}" stroke-width="${STROKE}" stroke-linejoin="round">${'東南西北'[t - 27]}</text>`;
-    mark = 'ESWN'[t - 27];
+    suit = `<text x="3" y="36" font-size="34" font-family="${FONT}" font-weight="700" fill="${red ? RED : INK}" stroke="${red ? RED : INK}" stroke-width="${STROKE}" stroke-linejoin="round">${'東南西北'[t - 27]}</text>`;
+    mark = 'ESWN'[t - 27]; markColor = red ? RED : INK;
   } else if (t === 31) {
-    suit = `<rect x="5" y="5" width="28" height="34" rx="2" fill="none" stroke="${BLUE}" stroke-width="3.4"/>`;
-    mark = 'Wh'; size = 30;
+    suit = `<rect x="5" y="5" width="28" height="34" rx="2" fill="none" stroke="${red ? RED : BLUE}" stroke-width="3.4"/>`;
+    mark = 'Wh'; size = 30; markColor = red ? RED : INK;
   } else {
-    const col = t === 32 ? GREEN : RED;
+    if (red) markColor = RED;
+    const col = t === 32 && !red ? GREEN : RED;
     suit = `<text x="3" y="36" font-size="34" font-family="${FONT}" font-weight="700" fill="${col}" stroke="${col}" stroke-width="${STROKE}" stroke-linejoin="round">${t === 32 ? '發' : '中'}</text>`;
     mark = t === 32 ? 'G' : 'R';
   }

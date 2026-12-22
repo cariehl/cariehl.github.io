@@ -1,15 +1,15 @@
 // The riichi roguelite (js/rogue/): its own screen with the blind picker, the round (your big
-// hand, the score count-up), cashing out, the shop, packs and the end of a run. The run is saved
+// hand, the score count-up), cashing out, the shop, packs, zodiac cards, what's left in the wall and the end of a run. The run is saved
 // after every action, so leaving and coming back carries on where you were.
 
 import * as R from '../rogue/run.js';
-import { BLIND_REWARD, FAMILIES, ICONS, charmById } from '../rogue/rules.js';
-import { awayFromWin, groupKind, scorePlay, winsInside } from '../rogue/score.js';
+import { BLIND_REWARD, BONUSES, FAMILIES, ICONS, PIG_MAX, RABBIT_TILES, TIGER_CUT, charmById, zodiacById } from '../rogue/rules.js';
+import { awayFromWin, groupKind, isRedIn, scorePlay, winsInside } from '../rogue/score.js';
 import { WIND_NAMES, doraOf } from '../tiles.js';
 import { yakuName } from '../yaku-names.js';
 import { hasTxt, txt, paras } from '../text.js';
 import { $, btn, el, fmt, show, sleep } from './dom.js';
-import { setDoraTypes, tileEl } from './tile-els.js';
+import { setDoraTypes, setExtraReds, tileEl, tilesRow, typeTile } from './tile-els.js';
 import { ask, openSheet, sheetHead } from './sheets.js';
 import { readJSON, settings, writeJSON } from './state.js';
 import { settingToggles } from './settings-sheet.js';
@@ -30,6 +30,7 @@ let onExit = () => {};
 const money = (n) => txt('rogue.money', { n: fmt(n) });
 const famName = (id) => txt(`rogue.fam.${id}`);
 const charmName = (id) => txt(`rogue.charm.${id}.name`);
+const zodiacName = (id) => txt(`rogue.zodiac.${id}.name`);
 
 // In single discard mode a text with a .single version uses it (charms, bosses and vouchers
 // that work on discards).
@@ -41,10 +42,11 @@ function charmText(c) {
   return txt(modeKey(`rogue.charm.${c.id}.text`), { n, x: fmt(1 + n / 10) });
 }
 const bossText = (id) => txt(modeKey(`rogue.boss.${id}.text`), { suit: txt(`rogue.suit.${run.deadSuit}`) });
+const zodiacText = (id) => txt(modeKey(`rogue.zodiac.${id}.text`), { tiles: RABBIT_TILES, percent: TIGER_CUT * 100, max: money(PIG_MAX) });
 const voucherText = (id) => txt(modeKey(`rogue.voucher.${id}.text`));
 const blindName = (b) => (b === 2 ? txt(`rogue.boss.${run.boss}.name`) : txt(`rogue.blind.${b}`));
 
-export const savedRun = () => { const r = readJSON(RUN_KEY); return r && r.v === R.RUN_VERSION && !['over', 'won'].includes(r.phase) ? r : null; };
+export const savedRun = () => { const r = readJSON(RUN_KEY); return r && r.v === R.RUN_VERSION && !['over', 'won'].includes(r.phase) ? R.upgradeRun(r) : null; };
 const save = () => writeJSON(RUN_KEY, run);
 export const rogueStats = () => Object.assign({ runs: 0, bestAnte: 0, bestHand: 0, wins: 0 }, readJSON(STATS_KEY) || {});
 
@@ -67,6 +69,7 @@ export function openRogue({ exit, fresh = false } = {}) {
 function leave() {
   if (busy) return;
   save();
+  setExtraReds([]);
   onExit();
 }
 
@@ -74,6 +77,7 @@ function leave() {
 
 function render() {
   const root = $('#rogue');
+  setExtraReds(run.reds);
   root.innerHTML = '';
   const looking = review && run.phase === 'over' && run.round;
   root.className = 'screen rgp-' + (looking ? 'review' : run.phase);
@@ -134,17 +138,17 @@ function charmRow() {
   });
   for (let i = run.charms.length; i < lim.slots; i++) slots.appendChild(el('div', 'rg-card empty'));
   row.appendChild(slots);
-  const scrolls = el('div', 'rg-scrolls');
-  for (let i = 0; i < lim.consumables; i++) {
-    const f = run.scrolls[i];
-    if (!f) { scrolls.appendChild(el('div', 'rg-card scroll empty')); continue; }
-    const b = el('div', 'rg-card scroll', `<span class="rg-icon">📜</span><b>${famName(f)}</b>`);
+  const held = el('div', 'rg-held');
+  for (let i = 0; i < Math.max(lim.consumables, run.zodiac.length); i++) {
+    const id = run.zodiac[i];
+    if (!id) { held.appendChild(el('div', 'rg-card zodiac empty')); continue; }
+    const b = zodiacCard(id);
     b.setAttribute('role', 'button');
     b.tabIndex = 0;
-    b.onclick = () => scrollSheet(i);
-    scrolls.appendChild(b);
+    b.onclick = () => zodiacSheet(i);
+    held.appendChild(b);
   }
-  row.appendChild(scrolls);
+  row.appendChild(held);
   return row;
 }
 
@@ -176,29 +180,77 @@ function charmSheet(i) {
   });
 }
 
-function scrollSheet(i) {
+const zodiacCard = (id, extra = '') => el('div', `rg-card zodiac ${extra}`, `<span class="rg-icon">${ICONS[id]}</span><b>${zodiacName(id)}</b>`);
+const scrollCard = (id) => el('div', 'rg-card scroll', `<span class="rg-icon">📜</span><b>${famName(id)}</b>`);
+
+// One of your zodiac cards: what it does, the tiles you picked for it, and Use and Sell.
+function zodiacSheet(i) {
   if (busy) return;
-  const f = run.scrolls[i];
+  const id = run.zodiac[i];
+  const z = zodiacById(id);
   openSheet((card, done) => {
-    sheetHead(card, txt('rogue.scrollOf', { name: famName(f) }), { close: done });
-    card.appendChild(scrollInfo(f));
+    sheetHead(card, zodiacName(id), { close: done });
+    const top = el('div', 'rg-detail');
+    top.appendChild(zodiacCard(id, 'big'));
+    const t = el('div');
+    t.appendChild(el('p', '', zodiacText(id)));
+    if (id === 'monkey' && run.lastZodiac) t.appendChild(el('p', 'rg-lvl', txt('rogue.monkeyNow', { name: zodiacName(run.lastZodiac) })));
+    top.appendChild(t);
+    card.appendChild(top);
+    const picked = z.pick ? sel : [];
+    const why = R.zodiacBlock(run, id, picked);
+    if (z.pick && !why) {
+      const row = tilesRow(picked.slice().sort((a, b) => a - b));
+      row.classList.add('rg-picked');
+      card.appendChild(row);
+    }
+    // the reason in words, or for tile cards how many to pick
+    if (why) card.appendChild(el('p', 'rg-why', why === 'pick' ? txt('rogue.why.pick', { n: z.pick[1] }) : txt(`rogue.why.${why}`)));
     const btns = el('div', 'sheet-btns');
-    btns.appendChild(btn(txt('rogue.read'), '', () => { R.readScroll(run, i); save(); done(); render(); }));
+    btns.appendChild(btn(txt('rogue.sell', { money: money(R.ZODIAC_SELL) }), 'ghost', () => { R.sellZodiac(run, i); done(); afterHeld(); }));
+    const use = btn(txt('rogue.use'), '', () => {
+      const out = R.useZodiac(run, i, picked);
+      if (!out) return;
+      done();
+      if (z.pick) sel = [];
+      afterHeld();
+      zodiacShown(out);
+    });
+    use.disabled = !!why;
+    btns.appendChild(use);
     card.appendChild(btns);
   });
 }
 
-function scrollInfo(f) {
-  const fam = FAMILIES.find((x) => x.id === f);
-  const lvl = run.levels[f] || 1;
-  const box = el('div', 'rg-detail');
-  box.appendChild(el('div', 'rg-card scroll big', `<span class="rg-icon">📜</span><b>${famName(f)}</b>`));
-  const t = el('div');
-  t.appendChild(el('p', '', txt('rogue.scrollText', { name: famName(f), chips: chipsTag(`+${fam.chips}`), mult: multTag(`+${fam.mult}`) })));
-  if (fam.yaku.length > 1) t.appendChild(el('p', 'sub', txt('rogue.scrollCovers', { list: fam.yaku.map(yakuName).join(', ') })));
-  t.appendChild(el('p', 'rg-lvl', txt('rogue.levelNow', { from: lvl, to: lvl + 1 })));
-  box.appendChild(t);
-  return box;
+// After using or selling a held card: the run may have ended if that was the last way out.
+function afterHeld() {
+  if (run.phase === 'over') { afterMove(); return; }
+  save();
+  render();
+}
+
+// Shows what a card brought: The Rat's charm and The Horse's new boss in a sheet, The Dog's tile
+// and The Dragon's red one in your hand.
+function zodiacShown(out) {
+  if (out.tiles) for (const id of out.tiles) $(`#rgHand [data-id="${id}"]`)?.classList.add('pulse');
+  if (!out.charm && !out.boss) return;
+  openSheet((card, done) => {
+    sheetHead(card, out.charm ? charmName(out.charm) : txt(`rogue.boss.${out.boss}.name`), { close: done });
+    const box = el('div', 'rg-detail');
+    if (out.charm) box.appendChild(charmCard(out.charm, 'big'));
+    box.appendChild(el('p', '', out.charm ? charmText({ id: out.charm }) : bossText(out.boss)));
+    card.appendChild(box);
+    const b = el('div', 'sheet-btns');
+    b.appendChild(btn(txt('common.ok'), '', done));
+    card.appendChild(b);
+  });
+}
+
+// What a scroll does, with the level it takes the group to.
+function scrollText(id) {
+  const fam = FAMILIES.find((x) => x.id === id);
+  const lvl = run.levels[id] || 1;
+  return `${txt('rogue.scrollText', { name: famName(id), chips: chipsTag(`+${fam.chips}`), mult: multTag(`+${fam.mult}`) })} <b class="rg-lvl">${txt('rogue.levelNow', { from: lvl, to: lvl + 1 })}</b>`;
 }
 
 const chipsTag = (s) => `<span class="rg-chips-t">${s}</span>`;
@@ -219,16 +271,17 @@ function blindsView(body) {
     if (b === 2) card.appendChild(el('p', 'rg-bosstext', bossText(run.boss)));
     if (now) {
       card.appendChild(btn(txt('rogue.play'), '', () => { R.selectBlind(run); afterMove(); }));
-      if (b < 2) {
-        const s = btn(txt('rogue.skip'), 'ghost small', () => { const tag = R.skipBlind(run); save(); render(); if (tag && !tag.endsWith('pack')) tagNote(tag); });
-        card.appendChild(s);
-        card.appendChild(el('small', 'rg-skipnote', txt('rogue.skipNote')));
-      }
     } else if (past) card.appendChild(el('div', 'rg-done', txt('rogue.done')));
     else card.appendChild(el('div', 'rg-later', txt('rogue.upNext')));
+    if (b < 2 && !past) card.appendChild(skipBox(b, now));
     row.appendChild(card);
   }
   body.appendChild(row);
+  if (R.canReturnToShop(run)) {
+    const back = btn(txt('rogue.backToShop'), 'ghost rg-toshop', () => { R.returnToShop(run); save(); render(); });
+    body.appendChild(back);
+  }
+  if (run.coupon) body.appendChild(el('div', 'rg-coupon', `<span>${ICONS.coupon}</span> ${txt('rogue.tag.coupon.text')}`));
 }
 
 // Before the first blind: which seat you sit in. Each choice shows its wind tile.
@@ -240,7 +293,7 @@ function seatPicker() {
     const b = el('button', w === R.seatWind(run) ? 'on' : '');
     b.type = 'button';
     b.setAttribute('aria-pressed', String(w === R.seatWind(run)));
-    b.appendChild(tileEl((27 + w) * 4, { dora: false }));
+    b.appendChild(typeTile(27 + w, { dora: false, red: false }));
     b.appendChild(el('span', '', WIND_NAMES[w]));
     b.onclick = () => { if (R.pickSeat(run, w)) { save(); render(); } };
     seg.appendChild(b);
@@ -250,14 +303,15 @@ function seatPicker() {
   return box;
 }
 
-function tagNote(tag) {
-  openSheet((card, done) => {
-    sheetHead(card, txt(`rogue.tag.${tag}.name`), { close: done });
-    card.appendChild(el('div', 'rg-detail', `<div class="rg-card tag big"><span class="rg-icon">${ICONS[tag]}</span></div><p>${txt(`rogue.tag.${tag}.text`)}</p>`));
-    const b = el('div', 'sheet-btns');
-    b.appendChild(btn(txt('common.ok'), '', done));
-    card.appendChild(b);
-  });
+// The tag you get for skipping a small or big blind, with the Skip button on the one you're at.
+function skipBox(b, now) {
+  const tag = run.skipTags[b];
+  const box = el('div', 'rg-skip');
+  if (now) box.appendChild(btn(txt('rogue.skip'), 'ghost small', () => { R.skipBlind(run); save(); render(); }));
+  else box.appendChild(el('small', '', txt('rogue.skipFor')));
+  box.appendChild(el('div', 'rg-tag', `<span>${ICONS[tag]}</span><b>${txt(`rogue.tag.${tag}.name`)}</b>`));
+  box.appendChild(el('small', 'rg-tagtext', txt(`rogue.tag.${tag}.text`)));
+  return box;
 }
 
 // ---------------------------------------------------------------- the round
@@ -271,18 +325,23 @@ function roundView(body) {
   head.innerHTML = `<div class="rg-rname"><b>${blindName(run.blind)}</b>${run.blind === 2 ? `<small>${bossText(run.boss)}</small>` : ''}</div>`
     + `<div class="rg-goal"><span><small>${txt('rogue.roundScore')}</small><b id="rgScore">${fmt(r.score)}</b></span><span class="rg-of"><small>${txt('rogue.target')}</small><b>${fmt(r.target)}</b></span></div>`
     + `<div class="rg-bar-track"><i id="rgFill" style="width:${pct}%"></i></div>`;
+  head.appendChild(bonusRow(r.target, r.score));
   body.appendChild(head);
   // discards, dora, wall
   const stats = el('div', 'rg-stats');
   stats.innerHTML = `<span class="rg-stat discards"><b>${r.discards}</b><small>${txt('rogue.discards', { n: r.discards })}</small></span>`;
   const dora = el('span', 'rg-stat dora');
   const dt = el('div', 'tiles');
-  for (const t of r.dora) dt.appendChild(tileEl(t * 4 + 1, { dora: false }));
+  for (const t of r.dora) dt.appendChild(typeTile(t, { dora: false, red: false }));
   if (R.scoreContext(run).noDora) dt.classList.add('off');
   dora.appendChild(dt);
   dora.appendChild(el('small', '', txt('rogue.doraIndicator', { n: r.dora.length })));
   stats.appendChild(dora);
-  stats.appendChild(el('span', 'rg-stat wall', `<b>${r.wall.length}</b><small>${txt('rogue.wall')}</small>`));
+  const wall = el('button', 'rg-stat wall', `<b>${r.wall.length}</b><small>${txt('rogue.wall')}</small>`);
+  wall.type = 'button';
+  wall.setAttribute('aria-label', txt('rogue.wallOpen', { n: r.wall.length }));
+  wall.onclick = () => wallSheet();
+  stats.appendChild(wall);
   body.appendChild(stats);
   // the scoring box: what the picked tiles make, chips × mult
   const box = el('div', 'rg-scorebox');
@@ -300,6 +359,47 @@ function roundView(body) {
   acts.id = 'rgActs';
   body.appendChild(acts);
   drawHand();
+}
+
+// The scores that earn bonus money, lit once your hand reaches them.
+function bonusRow(target, score) {
+  const row = el('div', 'rg-bonus');
+  row.appendChild(el('small', '', txt('rogue.bonus')));
+  for (const b of BONUSES) {
+    const at = target * (1 + b.over);
+    const p = el('span', 'rg-bonus-at' + (score >= at ? ' on' : ''), `${fmt(at)} <b>+${money(b.money)}</b>`);
+    p.dataset.at = at;
+    row.appendChild(p);
+  }
+  return row;
+}
+
+// Every kind of tile with how many are left to draw, and the tiles thrown away this round.
+function wallSheet() {
+  if (busy) return;
+  const r = run.round;
+  const { left, hidden } = R.unseen(run);
+  openSheet((card, done) => {
+    sheetHead(card, txt('rogue.wallTitle'), { close: done });
+    const grid = el('div', 'rg-wall');
+    for (let t = 0; t < 34; t++) {
+      const cell = el('div', 'rg-wcell' + (left[t] ? '' : ' none'));
+      cell.appendChild(typeTile(t, { red: false }));
+      cell.appendChild(el('b', '', String(left[t])));
+      grid.appendChild(cell);
+    }
+    card.appendChild(grid);
+    if (hidden) card.appendChild(el('p', 'rg-note2 rg-wnote', txt('rogue.wallHidden', { n: hidden })));
+    const reds = r.wall.filter((id) => isRedIn(id, run.reds)).sort((a, b) => a - b);
+    if (reds.length) {
+      card.appendChild(el('h3', 'rg-sub', txt('rogue.wallReds')));
+      card.appendChild(tilesRow(reds)).classList.add('rg-thrown');
+    }
+    card.appendChild(el('h3', 'rg-sub', txt('rogue.thrown', { n: r.discarded.length })));
+    if (r.discarded.length) card.appendChild(tilesRow(r.discarded.slice().sort((a, b) => a - b)));
+    else card.appendChild(el('p', 'sub', txt('rogue.thrownNone')));
+    card.lastChild.classList.add('rg-thrown');
+  });
 }
 
 // Whether the hand is closed, open (groups on the table, shown in four slots) or in riichi.
@@ -376,6 +476,13 @@ function drawPreview() {
   }
   cm.hidden = false;
   yk.innerHTML = '';
+  if (R.stuck(run)) {
+    // nothing left but a zodiac card
+    cm.hidden = true;
+    name.textContent = txt('rogue.outOfMoves');
+    yk.innerHTML = `<p class="rg-note2">${txt('rogue.rescueNote')}</p>`;
+    return;
+  }
   if (!sel.length) {
     name.textContent = txt('rogue.pickTiles');
     chips.textContent = '0'; mult.textContent = '0';
@@ -418,7 +525,7 @@ function drawActions() {
     return;
   }
   const lim = R.limits(run);
-  const wins = settings.rogueHints ? winsInside(r.hand, r.melds.length) : [];
+  const wins = settings.rogueHints ? winsInside(r.hand, r.melds.length, run.reds) : [];
   const find = btn(txt('rogue.findWin'), 'ghost small rg-find', () => {
     if (busy) return;
     const ctx = R.scoreContext(run);
@@ -532,6 +639,7 @@ async function countUp(res) {
     const v = Math.round((res.total * i) / n);
     if (sc) sc.textContent = fmt(v);
     if (fill) fill.style.width = Math.min(100, (v / target) * 100) + '%';
+    for (const p of document.querySelectorAll('.rg-bonus-at')) p.classList.toggle('on', v >= +p.dataset.at);
     await wait(30);
   }
   await wait(fast ? 0 : 600);
@@ -561,6 +669,7 @@ function cashoutPanel() {
     list.appendChild(el('div', 'rg-line', `<span>${label}</span><b>${money(l.n)}</b>`));
   }
   p.appendChild(list);
+  p.appendChild(bonusRow(co.target, co.score));
   p.appendChild(btn(txt('rogue.cashOut', { money: money(co.total) }), 'big', () => { R.cashOut(run); save(); if (run.phase === 'won') endRun(); render(); }));
   return p;
 }
@@ -592,11 +701,12 @@ function offer(it, kind, i) {
   const o = el('div', 'rg-offer' + (it.sold ? ' sold' : ''));
   let card, name, text;
   if (it.kind === 'charm') { card = charmCard(it.id); name = charmName(it.id); text = charmText({ id: it.id }); }
+  else if (it.kind === 'zodiac') { card = zodiacCard(it.id); name = zodiacName(it.id); text = zodiacText(it.id); }
   else if (it.kind === 'scroll') {
-    card = el('div', 'rg-card scroll', `<span class="rg-icon">📜</span><b>${famName(it.id)}</b>`);
+    card = scrollCard(it.id);
     name = txt('rogue.scrollOf', { name: famName(it.id) });
-    const fam = FAMILIES.find((x) => x.id === it.id);
-    text = txt('rogue.scrollText', { name: famName(it.id), chips: chipsTag(`+${fam.chips}`), mult: multTag(`+${fam.mult}`) });
+    // once read, the level it reached
+    text = it.sold ? `<b class="rg-lvl">${txt('rogue.levelIs', { n: run.levels[it.id] || 1 })}</b>` : scrollText(it.id);
   } else if (kind === 'pack') {
     card = el('div', 'rg-card pack', `<span class="rg-icon">${ICONS[it.id]}</span><b>${txt(`rogue.pack.${it.id}.name`)}</b>`);
     name = txt(`rogue.pack.${it.id}.name`); text = txt(`rogue.pack.${it.id}.text`);
@@ -604,7 +714,7 @@ function offer(it, kind, i) {
     card = el('div', 'rg-card voucher', `<span class="rg-icon">${ICONS[it.id]}</span><b>${txt(`rogue.voucher.${it.id}.name`)}</b>`);
     name = txt(`rogue.voucher.${it.id}.name`); text = voucherText(it.id);
   }
-  o.appendChild(el('span', 'rg-price', it.sold ? txt('rogue.sold') : it.price ? money(it.price) : txt('rogue.free')));
+  o.appendChild(el('span', 'rg-price', it.sold ? txt(it.kind === 'scroll' ? 'rogue.readDone' : 'rogue.sold') : it.price ? money(it.price) : txt('rogue.free')));
   o.appendChild(card);
   const info = el('div', 'rg-otext');
   info.appendChild(el('b', '', name));
@@ -612,9 +722,9 @@ function offer(it, kind, i) {
   if (kind === 'voucher') info.appendChild(el('small', 'rg-tagline', txt('rogue.voucherNote')));
   o.appendChild(info);
   if (!it.sold) {
-    const b = btn(kind === 'pack' ? txt('rogue.open') : txt('rogue.buy'), 'small', () => { if (R.buy(run, kind, i)) { save(); render(); } });
+    const b = btn(kind === 'pack' ? txt('rogue.open') : it.kind === 'scroll' ? txt('rogue.read') : txt('rogue.buy'), 'small', () => { if (R.buy(run, kind, i)) { save(); render(); } });
     b.disabled = !R.canBuy(run, kind, i);
-    if (b.disabled && run.money >= it.price) o.appendChild(el('small', 'rg-full', it.kind === 'charm' ? txt('rogue.noRoom') : txt('rogue.noScrollRoom')));
+    if (b.disabled && run.money >= it.price) o.appendChild(el('small', 'rg-full', it.kind === 'charm' ? txt('rogue.noRoom') : txt('rogue.noZodiacRoom')));
     o.appendChild(b);
   }
   return o;
@@ -626,26 +736,22 @@ function packView(body) {
   const p = run.pack;
   const box = el('div', 'rg-shop rg-pack');
   box.appendChild(el('h2', 'rg-h', txt(`rogue.pack.${p.kind}.name`)));
-  box.appendChild(el('p', 'sub', p.kind === 'charm' ? txt('rogue.pickCharm') : txt('rogue.pickScroll')));
+  box.appendChild(el('p', 'sub', txt(`rogue.pickFrom.${p.kind}`)));
   const items = el('div', 'rg-items');
   p.choices.forEach((id, i) => {
     const o = el('div', 'rg-offer');
     let card, name, text;
     if (p.kind === 'charm') { card = charmCard(id); name = charmName(id); text = charmText({ id }); }
-    else {
-      card = el('div', 'rg-card scroll', `<span class="rg-icon">📜</span><b>${famName(id)}</b>`);
-      name = txt('rogue.scrollOf', { name: famName(id) });
-      const fam = FAMILIES.find((x) => x.id === id);
-      text = `${txt('rogue.scrollText', { name: famName(id), chips: chipsTag(`+${fam.chips}`), mult: multTag(`+${fam.mult}`) })} ${txt('rogue.levelNow', { from: run.levels[id] || 1, to: (run.levels[id] || 1) + 1 })}`;
-    }
+    else if (p.kind === 'zodiac') { card = zodiacCard(id); name = zodiacName(id); text = zodiacText(id); }
+    else { card = scrollCard(id); name = txt('rogue.scrollOf', { name: famName(id) }); text = scrollText(id); }
     o.appendChild(card);
     const info = el('div', 'rg-otext');
     info.appendChild(el('b', '', name));
     info.appendChild(el('p', '', text));
     o.appendChild(info);
-    const b = btn(p.kind === 'charm' ? txt('rogue.take') : txt('rogue.read'), 'small', () => { if (R.pickFromPack(run, i)) { save(); render(); } });
-    b.disabled = p.kind === 'charm' && !R.charmRoom(run);
-    if (b.disabled) o.appendChild(el('small', 'rg-full', txt('rogue.noRoom')));
+    const b = btn(p.kind === 'scroll' ? txt('rogue.read') : txt('rogue.take'), 'small', () => { if (R.pickFromPack(run, i)) { save(); render(); } });
+    b.disabled = (p.kind === 'charm' && !R.charmRoom(run)) || (p.kind === 'zodiac' && !R.zodiacRoom(run));
+    if (b.disabled) o.appendChild(el('small', 'rg-full', txt(p.kind === 'charm' ? 'rogue.noRoom' : 'rogue.noZodiacRoom')));
     o.appendChild(b);
     items.appendChild(o);
   });
@@ -687,7 +793,7 @@ function endView(body) {
   const btns = el('div', 'sheet-btns');
   if (won) btns.appendChild(btn(txt('rogue.endless'), 'ghost', () => { R.goEndless(run); save(); render(); }));
   btns.appendChild(btn(txt('rogue.newRun'), '', () => openRogue({ fresh: true })));
-  btns.appendChild(btn(txt('rogue.toMenu'), 'ghost', () => { try { localStorage.removeItem(RUN_KEY); } catch { /* ignore */ } onExit(); }));
+  btns.appendChild(btn(txt('rogue.toMenu'), 'ghost', () => { try { localStorage.removeItem(RUN_KEY); } catch { /* ignore */ } setExtraReds([]); onExit(); }));
   p.appendChild(btns);
   body.appendChild(p);
 }
