@@ -6,7 +6,7 @@ import { arrangeHand, arranging, dragToArrange } from '../hand-order.js';
 import { commit, draft, morph, morphHTML, setText } from '../morph.js';
 import { scoreWin } from '../score.js';
 import { shanten, waitsOf } from '../shanten.js';
-import { WIND_KANJI, WIND_NAMES, counts, doraOf, typeOf } from '../tiles.js';
+import { WIND_KANJI, WIND_NAMES, counts, doraTypesOf, typeOf } from '../tiles.js';
 import { $, btn, el, esc, fmt } from './dom.js';
 import { placeDora, setFocus, syncTableBtns } from './looks.js';
 import { AM, FOCUS } from './play.js';
@@ -61,7 +61,7 @@ export function render(fresh = false) {
   setText($('#centerRound'), roundName(g.round));
   setText($('#centerWall'), txt('table.wallCount', { n: H.wall.length }));
   morphHTML($('#centerCount'), counter);
-  setDoraTypes(new Set(H.doraInd.slice(0, H.doraShown).map((id) => doraOf(typeOf(id)))));
+  setDoraTypes(doraTypesOf(H.doraInd.slice(0, H.doraShown)));
   if (!cn) {
     for (const row of [$('#doraRow'), $('#tableDoraRow')]) {
       morph(row, (dr) => { for (let i = 0; i < 5; i++) dr.appendChild(i < H.doraShown ? tileEl(H.doraInd[i], { dora: false }) : tileEl(null, { back: true })); });

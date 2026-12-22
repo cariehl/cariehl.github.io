@@ -24,6 +24,13 @@ export function doraOf(indicator) {
   return 31 + ((indicator - 31 + 1) % 3);
 }
 
+// Tile types that are dora under these indicators (tile ids).
+export const doraTypesOf = (indicators) => new Set(indicators.map((id) => doraOf(typeOf(id))));
+
+// Dora types of a won hand from its game record: the indicators turned over, and the ura dora
+// when the winner had declared riichi (w.ura is empty otherwise).
+export const winDoraTypes = (record, w) => doraTypesOf([...(record.dora || []), ...(w.ura || [])]);
+
 export function counts(ids) {
   const c = new Array(34).fill(0);
   for (const id of ids) c[id >> 2]++;

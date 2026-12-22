@@ -4,6 +4,7 @@
 import { replayStates } from './replay.js';
 import { scoreBadge } from './score-badge.js';
 import { txt } from './text.js';
+import { doraTypesOf } from './tiles.js';
 
 const WIND = ['east', 'south', 'west', 'north'].map((k) => txt(`tiles.short.${k}`));
 const DIR = ['', txt('table.dir.right'), txt('table.dir.across'), txt('table.dir.left')];
@@ -182,13 +183,16 @@ export function createReplayView(d) {
     const m = st.move;
     const rep = game.replays[handIdx];
     const a = am();
-    const opts = { am: a, cn: cn(), dora: false };
+    // the dora showing at this step; a win can turn over a kan's indicator after the last move
+    const end = step === states.length - 1 && game.hands[handIdx];
+    const indicators = (end && end.dora) || st.dora;
+    const opts = { am: a, cn: cn(), dora: a || cn() ? false : doraTypesOf(indicators) };
     refs.mid.innerHTML = '';
     const info = el('div', 'rp-meta', `<b>${handTitle()}</b><span>${st.sticks ? txt('replay.wallSticks', { n: st.wall, sticks: st.sticks }) : txt('table.wallCount', { n: st.wall })}</span>`);
     refs.mid.appendChild(info);
-    if (!a && st.dora.length) {
+    if (!a && indicators.length) {
       const dr = el('div', 'rp-dora', `<small>${txt('table.dora')}</small>`);
-      for (const id of st.dora) dr.appendChild(tileEl(id, opts));
+      for (const id of indicators) dr.appendChild(tileEl(id, { ...opts, dora: false }));
       refs.mid.appendChild(dr);
     }
     for (let s = 0; s < 4; s++) {
@@ -214,7 +218,7 @@ export function createReplayView(d) {
       const ml = $('.rp-melds', p);
       ml.innerHTML = '';
       st.melds[s].forEach((x, i) => {
-        const e = a ? exposureEl(x) : meldEl(x);
+        const e = a ? exposureEl(x) : meldEl(x, opts);
         if (m && ((m.type === 'call' || m.type === 'kan') && m.seat === s && i === st.melds[s].length - 1 || m.type === 'swap' && m.owner === s && m.idx === i)) e.classList.add('hl');
         ml.appendChild(e);
       });

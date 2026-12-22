@@ -110,7 +110,7 @@ function riichiFocusInfo() {
     wall: H.wall.length,
     typeTile,
     tile: tileEl,
-    exposures: (s) => H.players[s].melds.map(meldEl).concat(H.players[s].flowers && H.players[s].flowers.length ? [flowersEl(H.players[s].flowers)] : []),
+    exposures: (s) => H.players[s].melds.map((m) => meldEl(m)).concat(H.players[s].flowers && H.players[s].flowers.length ? [flowersEl(H.players[s].flowers)] : []),
     discards: (s) => H.players[s].discards,
     seatLine: (s) => {
       const p = H.players[s], w = g.seatWind(s);

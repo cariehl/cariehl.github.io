@@ -7,7 +7,8 @@ import { isRed, tileLongName, tileName, typeOf } from '../tiles.js';
 import { el } from './dom.js';
 import { txt } from '../text.js';
 
-// Dora tile types of the hand on the table, for the gold shading.
+// Dora tile types of the hand on the table, for the gold shading. Hands from another game (history,
+// replays) pass their own set as tileEl's `dora` instead.
 let doraTypes = new Set();
 export function setDoraTypes(s) { doraTypes = s; }
 
@@ -17,12 +18,13 @@ let cnTiles = false;
 export function setCnTiles(on) { cnTiles = !!on; }
 
 // Ids 136-151 are American flowers and jokers, 152-159 Hong Kong flowers and seasons;
-// `am` also turns off red fives and dora shading.
+// `am` also turns off red fives and dora shading. `dora`: true shades by the hand on the table,
+// a Set of tile types shades those, false shades nothing.
 export const tType = (id) => (id >= 152 ? cnType(id) : id >= 136 ? amType(id) : typeOf(id));
 export function tileEl(id, { back = false, side = false, cls = '', dora = true, am = false, cn = false } = {}) {
   const face = !back && id !== null && id !== undefined;
   const red = face && !am && !cn && !cnTiles && isRed(id);
-  const isDora = face && !am && dora && doraTypes.has(typeOf(id));
+  const isDora = face && !am && dora && (dora === true ? doraTypes : dora).has(typeOf(id));
   const e = el('div', 'tile' + (back ? ' back' : '') + (side ? ' side' : '') + (red ? ' red' : '') + (isDora ? ' dora' : '') + (cls ? ' ' + cls : ''));
   if (face) {
     const t = tType(id);
@@ -43,11 +45,12 @@ export function tileEl(id, { back = false, side = false, cls = '', dora = true, 
 export const typeTile = (t, opts) => tileEl(t >= 36 ? t + 116 : t * 4 + 1, opts);
 
 // rel: 0 = taken from me (closed), 1 = from the player to the right, 2 = across, 3 = left
-export function meldEl(m) {
+// dora: as in tileEl
+export function meldEl(m, { dora = true } = {}) {
   const box = el('div', 'meld');
   const tiles = m.tiles.slice().sort((a, b) => a - b);
   if (m.kind === 'ankan') {
-    tiles.forEach((id, i) => box.appendChild(tileEl(id, { back: i === 0 || i === 3 })));
+    tiles.forEach((id, i) => box.appendChild(tileEl(id, { back: i === 0 || i === 3, dora })));
     return box;
   }
   let rest = tiles.filter((id) => id !== m.called && id !== m.added);
@@ -60,20 +63,20 @@ export function meldEl(m) {
     if (id === called) {
       if (m.kind === 'kakan') {
         const st = el('div', 'stack');
-        st.appendChild(tileEl(m.added, { side: true }));
-        st.appendChild(tileEl(called, { side: true }));
+        st.appendChild(tileEl(m.added, { side: true, dora }));
+        st.appendChild(tileEl(called, { side: true, dora }));
         box.appendChild(st);
-      } else box.appendChild(tileEl(id, { side: true }));
-    } else box.appendChild(tileEl(id));
+      } else box.appendChild(tileEl(id, { side: true, dora }));
+    } else box.appendChild(tileEl(id, { dora }));
   }
   return box;
 }
 
-export function handRow(hand, melds, winTile) {
+export function handRow(hand, melds, winTile, { dora = true } = {}) {
   const row = el('div', 'res-hand');
-  for (const id of hand.slice().sort((a, b) => a - b)) row.appendChild(tileEl(id));
-  if (winTile !== undefined && winTile !== null) { row.appendChild(el('span', 'gap')); row.appendChild(tileEl(winTile, { cls: 'hl' })); }
-  for (const m of melds || []) row.appendChild(meldEl(m));
+  for (const id of hand.slice().sort((a, b) => a - b)) row.appendChild(tileEl(id, { dora }));
+  if (winTile !== undefined && winTile !== null) { row.appendChild(el('span', 'gap')); row.appendChild(tileEl(winTile, { cls: 'hl', dora })); }
+  for (const m of melds || []) row.appendChild(meldEl(m, { dora }));
   return row;
 }
 

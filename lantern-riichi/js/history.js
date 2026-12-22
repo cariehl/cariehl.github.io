@@ -107,7 +107,7 @@ export function stats(list) {
           if (w.faan) s.winFaan = (s.winFaan || 0) + w.faan;
           if (w.jokerless) s.jokerless = (s.jokerless || 0) + 1;
           const better = g.mode === 'american' ? !s.best || w.points > s.best.points : !s.best || w.han > s.best.han || (w.yakuman && !s.best.yakuman);
-          if (better) s.best = { ...w, date: g.date };
+          if (better) s.best = { ...w, dora: h.dora, date: g.date };
         }
         if (w.from === 0) s.dealIns++;
       }

@@ -4,7 +4,7 @@ import { amSort, amTileLongName, amType } from '../american/tiles.js';
 import { roundName } from '../game.js';
 import { REPLAY_GAMES, clearHistory, deleteGame, loadHistory, losesReplays, modeOf, setStarred, stats } from '../history.js';
 import { createReplayView } from '../replay-view.js';
-import { tileLongName, typeOf } from '../tiles.js';
+import { tileLongName, typeOf, winDoraTypes } from '../tiles.js';
 import { cnTileLongName, cnType } from '../chinese/tiles.js';
 import { scoreBadge } from '../score-badge.js';
 import { $, btn, el, fmt, show, signed } from './dom.js';
@@ -106,12 +106,12 @@ function renderHistory() {
       const lim = s.best.items.some((x) => x.limit);
       b.appendChild(el('div', 'hb-head', `<span><b>${lim ? txt('results.cn.limitHand') : txt('results.cn.faan', { n: s.best.faan })}</b></span><span><b class="gold">${fmt(s.best.points)}</b> ${date}</span>`));
       b.appendChild(el('div', 'meta', s.best.items.map((y) => y.name).join(', ')));
-      const row = handRow(s.best.hand, s.best.melds, s.best.tile);
+      const row = handRow(s.best.hand, s.best.melds, s.best.tile, { dora: false });
       if (s.best.flowers && s.best.flowers.length) row.appendChild(flowersEl(s.best.flowers));
       b.appendChild(row);
     } else {
       b.appendChild(el('div', 'hb-head', `<span>${scoreBadge(s.best)}</span><span><b class="gold">${fmt(s.best.points)}</b> ${date}</span>`));
-      b.appendChild(handRow(s.best.hand, s.best.melds, s.best.tile));
+      b.appendChild(handRow(s.best.hand, s.best.melds, s.best.tile, { dora: winDoraTypes(s.best, s.best) }));
     }
     body.appendChild(b);
   }
@@ -211,7 +211,7 @@ function buildDetail(box, g) {
       for (const w of h.wins) {
         const lim = w.items.some((x) => x.limit);
         li.appendChild(el('div', 'yk', `<b>${fmt(w.points)}</b> · ${lim ? txt('results.cn.limitHand') : txt('results.cn.faan', { n: w.faan })}: ${w.items.map((y) => (y.faan > 1 && !y.limit ? `${y.name} ${y.faan}` : y.name)).join(', ')}`));
-        const row = handRow(w.hand, w.melds, w.tile);
+        const row = handRow(w.hand, w.melds, w.tile, { dora: false });
         if (w.flowers && w.flowers.length) row.appendChild(flowersEl(w.flowers));
         li.appendChild(row);
       }
@@ -229,7 +229,7 @@ function buildDetail(box, g) {
     li.appendChild(el('div', 'hl-head', `<span><b>${roundName(h.round)}${h.honba ? `-${h.honba}` : ''}</b> ${title}</span><span class="${myDelta > 0 ? 'pos' : myDelta < 0 ? 'neg' : 'meta'}">${signed(myDelta)}</span>`));
     for (const w of h.wins || []) {
       li.appendChild(el('div', 'yk', `${right ? `<b>${fmt(w.points)}</b>` : ''}${scoreBadge(w)}`));
-      li.appendChild(handRow(w.hand, w.melds, w.tile));
+      li.appendChild(handRow(w.hand, w.melds, w.tile, { dora: winDoraTypes(h, w) }));
     }
     replayBtn(li, i);
     ul.appendChild(li);
